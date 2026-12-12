@@ -276,3 +276,9 @@ textarea {
 }
 .sync-dot.ok { background: var(--accent); }
 .sync-dot.fout, .sync-dot.geen-toegang { background: #e5534b; }
+
+/* ---------- Gezin ---------- */
+.family-owner { display: flex; flex-direction: column; gap: 10px; }
+.family-row .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.family-row .role { display: block; font-size: var(--fs-small); color: var(--muted); }
+.small-btn { padding: 6px 10px; font-size: var(--fs-small); }

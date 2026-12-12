@@ -1,6 +1,7 @@
-// Padvinker - scherm Instellingen: "Waar bewaren we onze lijst?" en Account.
+// Padvinker - scherm Instellingen: "Waar bewaren we onze lijst?", Account en Gezin.
 import { getBackend, setBackend, clearBackend, validateBackend, makeLink, parseLink } from './settings.js';
-import { accountStatus, signIn, signUp, signOut, resetClient } from './account.js';
+import { accountStatus, signIn, signUp, signOut, resetClient,
+  loadFamily, inviteMember, cancelInvite, removeMember, leaveFamily } from './account.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -8,6 +9,29 @@ const ROLE_TEXT = {
   owner: 'eigenaar van deze lijst',
   member: 'lid van het gezin',
 };
+
+// Klein DOM-hulpje (tekst altijd via textContent).
+function el(tag, attrs = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) if (c != null) e.append(c);
+  return e;
+}
+
+// Het bericht dat je via WhatsApp, Berichten of mail stuurt.
+export function inviteText(email, link, appUrl) {
+  return [
+    'Je bent uitgenodigd voor onze Padvinker-lijst.',
+    `1. Open ${appUrl} in Safari en zet hem op je beginscherm (Deel → Zet op beginscherm).`,
+    '2. Open Padvinker vanaf je beginscherm, tik op ⚙ en plak deze koppellink:',
+    link,
+    `3. Kies "Account aanmaken" met ${email} en een wachtwoord.`,
+  ].join('\n');
+}
 
 export function initSettings({ onBack }) {
   let signupMode = false;
@@ -117,10 +141,11 @@ export function initSettings({ onBack }) {
 
   async function renderAccount() {
     const panel = $('#account-panel');
-    if (!getBackend()) { panel.hidden = true; return; }
+    if (!getBackend()) { panel.hidden = true; $('#family-panel').hidden = true; return; }
     panel.hidden = false;
     $('#account-in').hidden = true;
     $('#login-form').hidden = true;
+    $('#family-panel').hidden = true;
     msg($('#account-msg'), 'Bezig met controleren…');
     let st;
     try {
@@ -144,7 +169,100 @@ export function initSettings({ onBack }) {
       msg($('#account-msg'), '');
     }
     showSync();
+    if (st.role === 'owner' || st.role === 'member') renderFamily();
+    else $('#family-panel').hidden = true;
   }
+
+  // ---------- Gezin ----------
+  async function renderFamily() {
+    const panel = $('#family-panel');
+    let fam;
+    try {
+      fam = await loadFamily();
+    } catch (err) {
+      panel.hidden = false;
+      msg($('#family-msg'), err.message, 'error');
+      return;
+    }
+    panel.hidden = false;
+    const iAmOwner = fam.members.some((x) => x.user_id === fam.me && x.role === 'owner');
+    $('#family-count').textContent = `(${fam.members.length})`;
+    $('#family-members').replaceChildren(...fam.members.map((x) => {
+      const isMe = x.user_id === fam.me;
+      const label = `${x.email}${isMe ? ' (jij)' : ''}`;
+      return el('li', { class: 'row family-row' },
+        el('div', { class: 'row-main' },
+          el('span', { class: 'who' }, label, el('span', { class: 'role' }, x.role === 'owner' ? 'eigenaar' : 'lid')),
+          iAmOwner && !isMe
+            ? el('button', { type: 'button', class: 'icon-btn', title: 'Uit het gezin halen', 'aria-label': `${x.email} uit het gezin halen`, onclick: () => doRemove(x) }, '✕\uFE0E')
+            : null));
+    }));
+    $('#family-owner').hidden = !iAmOwner;
+    $('#family-leave').hidden = iAmOwner;
+    if (iAmOwner) {
+      $('#family-noinvites').hidden = fam.invites.length > 0;
+      $('#family-invites').replaceChildren(...fam.invites.map((x) =>
+        el('li', { class: 'row family-row' },
+          el('div', { class: 'row-main' },
+            el('span', { class: 'who' }, x.email),
+            el('button', { type: 'button', class: 'small-btn', onclick: () => shareInvite(x.email) }, 'Delen'),
+            el('button', { type: 'button', class: 'icon-btn', title: 'Uitnodiging intrekken', 'aria-label': `Uitnodiging voor ${x.email} intrekken`, onclick: () => doCancel(x.email) }, '✕\uFE0E')))));
+    }
+  }
+
+  async function shareInvite(email) {
+    const b = getBackend();
+    if (!b) return;
+    const text = inviteText(email, makeLink(b), location.origin + location.pathname);
+    try {
+      if (navigator.share) await navigator.share({ title: 'Uitnodiging Padvinker', text });
+      else {
+        await navigator.clipboard.writeText(text);
+        msg($('#family-msg'), 'Uitnodiging gekopieerd. Plak hem in een bericht of mail.', 'ok');
+      }
+    } catch (err) {
+      if (err?.name !== 'AbortError') msg($('#family-msg'), 'Delen lukte niet. Gebruik Koppellink delen hierboven.', 'error');
+    }
+  }
+
+  $('#invite-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const email = await inviteMember($('#invite-email').value);
+      $('#invite-email').value = '';
+      msg($('#family-msg'), `${email} is uitgenodigd. Tik op Delen om de uitnodiging te sturen.`, 'ok');
+      await renderFamily();
+    } catch (err) {
+      msg($('#family-msg'), err.message, 'error');
+    }
+  });
+
+  async function doCancel(email) {
+    if (!confirm(`Uitnodiging voor ${email} intrekken?`)) return;
+    try {
+      await cancelInvite(email);
+      msg($('#family-msg'), `Uitnodiging voor ${email} ingetrokken.`, 'ok');
+      await renderFamily();
+    } catch (err) { msg($('#family-msg'), err.message, 'error'); }
+  }
+
+  async function doRemove(member) {
+    if (!confirm(`${member.email} uit het gezin halen? Diegene kan de lijst daarna niet meer zien.`)) return;
+    try {
+      await removeMember(member.user_id);
+      msg($('#family-msg'), `${member.email} is uit het gezin gehaald.`, 'ok');
+      await renderFamily();
+    } catch (err) { msg($('#family-msg'), err.message, 'error'); }
+  }
+
+  $('#family-leave').addEventListener('click', async () => {
+    if (!confirm('Het gezin verlaten? Je ziet de gedeelde lijst daarna niet meer; wat op dit apparaat staat blijft bewaard.')) return;
+    try {
+      await leaveFamily();
+      accountChanged();
+      await renderAccount();
+    } catch (err) { msg($('#family-msg'), err.message, 'error'); }
+  });
 
   // ---------- Status van het delen ----------
   const time = (t) => new Date(t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });

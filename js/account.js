@@ -80,6 +80,59 @@ export async function signOut() {
   if (c) await c.auth.signOut({ scope: 'local' });
 }
 
+// ---------- Gezin: leden en uitnodigingen ----------
+// Wat je mag zien en doen regelt de database (Row Level Security):
+// leden zien de leden; alleen de eigenaar ziet en beheert uitnodigingen.
+
+export async function loadFamily() {
+  const c = await requireClient();
+  const { data: { session } } = await c.auth.getSession();
+  if (!session) throw new Error('Je bent niet ingelogd.');
+  const [mem, inv] = await Promise.all([
+    c.from('members').select('user_id,email,role,joined_at').order('joined_at'),
+    c.from('invites').select('email,created_at').order('created_at'),
+  ]);
+  if (mem.error) throw new Error(dutch(mem.error));
+  return { me: session.user.id, members: mem.data || [], invites: inv.error ? [] : (inv.data || []) };
+}
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+export async function inviteMember(email) {
+  email = cleanEmail(email);
+  if (!EMAIL_RE.test(email)) throw new Error('Vul een geldig e-mailadres in.');
+  const c = await requireClient();
+  const { data: { session } } = await c.auth.getSession();
+  const { data: existing } = await c.from('members').select('email').eq('email', email);
+  if (existing && existing.length) throw new Error(`${email} is al lid van het gezin.`);
+  const { error } = await c.from('invites').insert({ email, invited_by: session.user.id });
+  if (error) {
+    if (error.code === '23505') throw new Error(`${email} is al uitgenodigd.`);
+    if (error.code === '42501' || /row-level security/i.test(error.message)) throw new Error('Alleen de eigenaar kan mensen uitnodigen.');
+    throw new Error(dutch(error));
+  }
+  return email;
+}
+
+export async function cancelInvite(email) {
+  const c = await requireClient();
+  const { error } = await c.from('invites').delete().eq('email', email);
+  if (error) throw new Error(dutch(error));
+}
+
+export async function removeMember(userId) {
+  const c = await requireClient();
+  const { data, error } = await c.from('members').delete().eq('user_id', userId).select('user_id');
+  if (error) throw new Error(dutch(error));
+  if (!data || !data.length) throw new Error('Dat lukte niet. Alleen de eigenaar kan leden verwijderen; de eigenaar zelf kan niet weg.');
+}
+
+export async function leaveFamily() {
+  const c = await requireClient();
+  const { data: { session } } = await c.auth.getSession();
+  return removeMember(session.user.id);
+}
+
 async function requireClient() {
   const c = await getClient();
   if (!c) throw new Error('Vul eerst bij "Waar bewaren we onze lijst?" het projectadres en de sleutel in.');

@@ -2,7 +2,7 @@
 // Strategie: eerst het netwerk (zodat updates meteen aankomen), en alleen als
 // dat niet lukt of te lang duurt de bewaarde kopie. Alleen eigen bestanden;
 // verzoeken naar andere sites (straks OneDrive) gaan er ongemoeid langs.
-const CACHE = 'padvinker-v6';
+const CACHE = 'padvinker-v7';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/model.js', 'js/catalog.js', 'js/import.js', 'js/ui-stores.js', 'js/store-local.js', 'js/settings.js', 'js/account.js', 'js/ui-settings.js', 'js/sync.js', 'js/photos.js', 'js/vendor/supabase.js',

@@ -156,6 +156,25 @@
           </div>
         </div>
       </section>
+
+      <section id="family-panel" class="panel" hidden>
+        <h2 class="panel-title">Gezin <span id="family-count" class="count"></span></h2>
+        <ul id="family-members" class="list"></ul>
+        <div id="family-owner" class="family-owner" hidden>
+          <h3 class="sub-title">Uitgenodigd, nog niet aangemeld</h3>
+          <p id="family-noinvites" class="hint">Niemand.</p>
+          <ul id="family-invites" class="list"></ul>
+          <form id="invite-form" class="inline-form">
+            <input id="invite-email" type="email" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="E-mailadres" aria-label="E-mailadres uitnodigen">
+            <button class="primary">Uitnodigen</button>
+          </form>
+          <p class="hint">Na het uitnodigen tik je op Delen om de uitnodiging te sturen, bijvoorbeeld via WhatsApp.</p>
+        </div>
+        <p id="family-msg" class="form-msg" hidden></p>
+        <div class="button-row">
+          <button id="family-leave" type="button" class="danger-btn" hidden>Gezin verlaten</button>
+        </div>
+      </section>
     </section>
   </main>
 
