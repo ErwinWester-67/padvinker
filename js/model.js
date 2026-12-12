@@ -353,6 +353,51 @@ function pick(a, b) {
   return JSON.stringify(a) >= JSON.stringify(b) ? a : b;
 }
 
+// Eerste koppeling van een apparaat: wat hier zelf is aangemaakt (andere id)
+// maar dezelfde naam heeft als iets in de gedeelde lijst, wordt dat ene record.
+// Melk = Melk (hoofdletters/spaties maken niet uit), Jumbo = Jumbo: de versie
+// uit de gedeelde lijst blijft; lijstregels en gangpadplekken gaan mee, een
+// dubbele open lijstregel vervalt. Geeft { state, only } met wat daarna nog
+// alleen op dit apparaat staat (namen van artikelen en winkels).
+export function alignNames(local, remote, t = Date.now()) {
+  const s = structuredClone(local);
+  const byName = (coll) => new Map(live(coll).map((r) => [norm(r.name), r.id]));
+  const rProducts = byName(remote.products || {});
+  const rStores = byName(remote.stores || {});
+  const remoteHas = (coll, id) => !!(remote[coll] || {})[id];
+
+  // Winkels: de gedeelde winkel (met zijn gangpaden) blijft.
+  for (const st of live(s.stores)) {
+    const rid = rStores.get(norm(st.name));
+    if (!rid || rid === st.id || remoteHas('stores', st.id)) continue;
+    delete s.stores[st.id];
+    for (const [k, p] of Object.entries(s.placement)) if (p.storeId === st.id) delete s.placement[k];
+  }
+  // Artikelen.
+  for (const p of live(s.products)) {
+    const rid = rProducts.get(norm(p.name));
+    if (!rid || rid === p.id || remoteHas('products', p.id)) continue;
+    const openRemote = live(remote.list || {}).some((i) => i.productId === rid && !i.checked);
+    for (const [id, i] of Object.entries(s.list)) {
+      if (i.productId !== p.id || remoteHas('list', id)) continue;
+      if (openRemote && !i.checked && !i.deleted) delete s.list[id];   // staat er al op
+      else s.list[id] = { ...i, productId: rid, updatedAt: t };
+    }
+    for (const [k, pl] of Object.entries(s.placement)) {
+      if (pl.productId !== p.id) continue;
+      delete s.placement[k];
+      const nk = pkey(pl.storeId, rid);
+      if (!(remote.placement || {})[nk] && !s.placement[nk]) s.placement[nk] = { ...pl, productId: rid, updatedAt: t };
+    }
+    delete s.products[p.id];
+  }
+  const only = {
+    products: live(s.products).filter((p) => !remoteHas('products', p.id)).map((p) => p.name),
+    stores: live(s.stores).filter((x) => !remoteHas('stores', x.id)).map((x) => x.name),
+  };
+  return { state: s, only };
+}
+
 export function merge(a, b) {
   const out = newState();
   for (const coll of ['products', 'stores', 'list', 'placement']) {

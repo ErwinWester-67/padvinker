@@ -142,7 +142,15 @@ function busyTyping() {
 document.addEventListener('focusout', () => setTimeout(() => {
   if (renderWhenIdle && !busyTyping()) { renderWhenIdle = false; render(); }
 }, 0));
-function askChoice() {
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const few = (names) => names.slice(0, 4).join(', ') + (names.length > 4 ? ', …' : '');
+function askChoice(only = { products: [], stores: [] }) {
+  const parts = [];
+  if (only.products.length) parts.push(`${count(only.products.length, 'artikel', 'artikelen')} (${few(only.products)})`);
+  if (only.stores.length) parts.push(`${count(only.stores.length, 'winkel', 'winkels')} (${few(only.stores)})`);
+  $('#sync-only').textContent = parts.length
+    ? `Alleen op dit apparaat: ${parts.join(' en ')}.`
+    : 'Alles op dit apparaat staat ook al in de gedeelde lijst.';
   return new Promise((resolve) => {
     const dlg = $('#sync-choice');
     const done = (choice) => { dlg.close(); resolve(choice); };
@@ -403,17 +411,39 @@ const HISTORY_STEP = 30;
 let historyShown = HISTORY_STEP;
 $('#history-more').addEventListener('click', () => { historyShown += HISTORY_STEP; render(); });
 
+// Sorteren van Eerder gekocht: Vaak (standaard), A–Z of Gangpad (per apparaat).
+const HISTORY_SORT_KEY = 'padvinker.historySort';
+for (const b of document.querySelectorAll('#history-sort button')) {
+  b.addEventListener('click', () => { localStorage.setItem(HISTORY_SORT_KEY, b.dataset.sort); render(); });
+}
+
 function renderHistory() {
-  const all = m.previouslyUsed(state);
+  const storeId = shopStoreId();
+  let sort = localStorage.getItem(HISTORY_SORT_KEY) || 'freq';
+  if (sort === 'aisle' && !storeId) sort = 'freq';
+  for (const b of document.querySelectorAll('#history-sort button')) {
+    b.classList.toggle('on', b.dataset.sort === sort);
+    b.setAttribute('aria-pressed', String(b.dataset.sort === sort));
+    if (b.dataset.sort === 'aisle') {
+      b.disabled = !storeId;
+      b.title = storeId ? `Op volgorde van de gangpaden van ${state.stores[storeId].name}` : 'Maak eerst een winkel aan (Instellingen)';
+    }
+  }
+  let all = m.previouslyUsed(state);
+  if (sort === 'az') all = [...all].sort((a, b) => a.name.localeCompare(b.name, 'nl'));
   const prev = query() ? m.rankMatches(all, query()) : all;
   $('#history-wrap').hidden = prev.length === 0;
   $('#history-count').textContent = !prev.length ? '' : query() ? `(${prev.length} van ${all.length})` : `(${prev.length})`;
   $('#history-more').hidden = prev.length <= historyShown;
-  $('#history').replaceChildren(...prev.slice(0, historyShown).map((p) => pickRow({
+  const row = (p) => pickRow({
     productId: p.id, name: p.name, sub: p.dept, imageId: p.imageId,
     extra: p.useCount ? h('span', { class: 'qty-text', title: 'Zo vaak op de lijst gezet' }, `${p.useCount}×`) : null,
     onPick: () => { m.addToList(state, p.id); q.value = ''; changed(); q.focus(); },
-  })));
+  });
+  const shown = prev.slice(0, historyShown);
+  $('#history').replaceChildren(...(sort === 'aisle' && !query()
+    ? withAisleSeps(m.sortForStore(state, storeId, shown.map((p) => ({ productId: p.id, product: p }))), storeId, (i) => row(i.product))
+    : shown.map(row)));
 }
 
 // Gangbare artikelen: alleen tijdens zoeken, zonder namen die je al hebt.

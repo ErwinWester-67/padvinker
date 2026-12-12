@@ -530,3 +530,6 @@ body.welcome-open { overflow: hidden; }
 .app-version .link-btn { font-size: var(--fs-small); padding: 4px; }
 .app-version .form-msg { margin: 6px 0 0; }
 .app-version #update-reload { margin-top: 8px; }
+
+/* Eerste koppeling: wat alleen op dit apparaat staat */
+.sync-only { font-weight: 600; }

@@ -90,12 +90,15 @@ export function createSync({ adapter, getState, setState, onStatus = () => {}, a
       const remoteState = normalize(remote.state);
       const before = getState();
       let base = before;
-      let replace = false;   // "de gedeelde lijst gebruiken": dit apparaat niet meenemen
+      let replace = false;   // dit apparaat niet nog eens meenemen (gekozen of al uitgelijnd)
 
       // De eerste keer op dit apparaat: beide kanten hebben al iets? Dan vragen.
       if (!meta.firstDone) {
         if (!isEmpty(before) && !isEmpty(remoteState) && !sameState(before, remoteState) && askChoice) {
-          if ((await askChoice()) === 'remote') { base = m.newState(); replace = true; }
+          const aligned = m.alignNames(before, remoteState);
+          if ((await askChoice(aligned.only)) === 'remote') base = m.newState();
+          else base = aligned.state;   // gelijke namen samengevoegd
+          replace = true;
         }
         meta.firstDone = true;
       }

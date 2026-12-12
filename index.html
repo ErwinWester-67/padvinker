@@ -36,7 +36,7 @@
         </div>
       </section>
       <section id="history-wrap" class="panel collapsible" data-key="history" hidden>
-        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Eerder gekocht <span id="history-count" class="count"></span></button><span class="panel-hint">tik om op de lijst te zetten</span></h2>
+        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Eerder gekocht <span id="history-count" class="count"></span></button><span class="seg" id="history-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="freq" title="Vaakst gekocht eerst">Vaak</button><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle">Gangpad</button></span><span class="panel-hint">tik om op de lijst te zetten</span></h2>
         <div class="panel-body">
           <ul id="history" class="list"></ul>
           <button id="history-more" type="button" class="link-btn" hidden>Meer tonen</button>
@@ -162,12 +162,13 @@
           <div class="button-row">
             <button id="sync-now" type="button">Nu bijwerken</button>
             <button id="logout" type="button">Uitloggen</button>
+            <button id="family-leave" type="button" class="danger-btn" hidden>Gezin verlaten</button>
           </div>
         </div>
       </section>
 
       <section id="family-panel" class="panel" data-key="family" hidden>
-        <h2 class="panel-title">Gezin <span id="family-count" class="count"></span></h2>
+        <h2 class="panel-title"><span id="family-title">Gezin</span> <span id="family-count" class="count"></span></h2>
         <ul id="family-members" class="list"></ul>
         <div id="family-owner" class="family-owner" hidden>
           <h3 class="sub-title">Uitgenodigd, nog niet aangemeld</h3>
@@ -180,9 +181,6 @@
           <p class="hint">Stuur de uitnodiging daarna via <b>✉ Mail</b> (een ingevulde mail) of via <b>Delen…</b> (zelf een app kiezen, zoals WhatsApp, Berichten of AirDrop).</p>
         </div>
         <p id="family-msg" class="form-msg" hidden></p>
-        <div class="button-row">
-          <button id="family-leave" type="button" class="danger-btn" hidden>Gezin verlaten</button>
-        </div>
       </section>
       </div>
 
@@ -260,7 +258,8 @@
     <div class="dialog-form">
       <h2>Gedeelde lijst gevonden</h2>
       <p>Op dit apparaat staan al artikelen, en in de gedeelde lijst van je gezin ook. Wat wil je?</p>
-      <p class="hint"><b>Samenvoegen:</b> alles bij elkaar.<br><b>De gedeelde lijst gebruiken:</b> wat nu alleen op dit apparaat staat, vervalt.</p>
+      <p id="sync-only" class="sync-only"></p>
+      <p class="hint"><b>Samenvoegen:</b> alles bij elkaar; gelijke namen (Melk en melk, Jumbo en Jumbo) worden één, niets komt dubbel.<br><b>De gedeelde lijst gebruiken:</b> wat nu alleen op dit apparaat staat, vervalt.</p>
       <div class="dialog-actions wrap">
         <button type="button" id="choice-remote">De gedeelde lijst gebruiken</button>
         <button type="button" id="choice-merge" class="primary">Samenvoegen</button>

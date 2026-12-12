@@ -65,6 +65,7 @@ export function inviteText(link, { again = false, auto = false } = {}) {
 export function initSettings({ onBack, expand = () => {} }) {
   let signupMode = false;
   let pasteInvite = () => {}; // opent het plakvenster van de welkomstwizard
+  let isOwner = false;        // bekend na het laden van het gezin
   let accountChanged = () => {};
   let syncNow = () => {};
   let lastSync = { kind: 'uit' };
@@ -199,6 +200,10 @@ export function initSettings({ onBack, expand = () => {} }) {
     }
     panel.hidden = false;
     const iAmOwner = fam.members.some((x) => x.user_id === fam.me && x.role === 'owner');
+    isOwner = iAmOwner;
+    $('#backend-edit').hidden = !iAmOwner;
+    // Gezinslid: alleen zien wie er meedoen; beheren doet de eigenaar.
+    $('#family-title').textContent = iAmOwner ? 'Gezin' : 'Wie doen mee';
     $('#family-count').textContent = `(${fam.members.length})`;
     $('#family-members').replaceChildren(...fam.members.map((x) => {
       const isMe = x.user_id === fam.me;
@@ -214,7 +219,7 @@ export function initSettings({ onBack, expand = () => {} }) {
           iAmOwner && !isMe
             ? el('button', { type: 'button', class: 'icon-btn', title: 'Uit het gezin halen', 'aria-label': `${x.email} uit het gezin halen`, onclick: () => doRemove(x) }, '✕\uFE0E')
             : null),
-        sendRow(x.email, opts, 'Link om opnieuw te koppelen sturen via:'));
+        iAmOwner ? sendRow(x.email, opts, 'Link om opnieuw te koppelen sturen via:') : null);
     }));
     $('#family-owner').hidden = !iAmOwner;
     $('#family-leave').hidden = iAmOwner;
@@ -346,6 +351,7 @@ export function initSettings({ onBack, expand = () => {} }) {
     $('#backend-detail').textContent = b
       ? `Online in jullie eigen opslag (${new URL(b.url).host}).`
       : 'Koppel je lijst om hem met je gezin te delen.';
+    $('#backend-edit').hidden = !isOwner;
     $('#backend-linked').hidden = !b;
     $('#backend-setup').hidden = !!b && !editingBackend;
     $('#backend-cancel').hidden = !b;
