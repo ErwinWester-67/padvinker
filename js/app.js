@@ -109,7 +109,6 @@ function showView(name) {
 for (const tab of document.querySelectorAll('.tab')) {
   tab.addEventListener('click', () => {
     showView(tab.dataset.view);
-    if (tab.dataset.view === 'compose') $('#q').focus(); // zoekveld klaar om te typen
   });
 }
 
@@ -315,7 +314,8 @@ const q = $('#q');
 const query = () => q.value.trim();
 
 // Een nieuw product krijgt de afdeling van het gangbare artikel met dezelfde naam.
-function addByName(name) {
+// Focus terug naar het zoekveld alleen na typen (Enter), niet na een tik in een lijst.
+function addByName(name, { focus = true } = {}) {
   name = name.trim();
   if (!name) return;
   const c = catalogItem(name);
@@ -324,7 +324,7 @@ function addByName(name) {
   m.addToList(state, p.id);
   q.value = '';
   changed();
-  q.focus();
+  if (focus) q.focus();
 }
 
 // Wat Enter gaat doen, onder het zoekveld.
@@ -343,7 +343,7 @@ function renderSearchHint() {
     : `Enter: "${m.capFirst(text)}" als nieuw artikel toevoegen`;
 }
 
-q.addEventListener('input', () => { historyShown = HISTORY_STEP; render(); });
+q.addEventListener('input', () => render());
 $('#q-clear').addEventListener('click', () => { q.value = ''; render(); q.focus(); });
 q.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); addByName(q.value); }
@@ -419,9 +419,7 @@ function pickRow({ productId, name, sub, imageId, extra, onPick }) {
 }
 
 // ---------- Eerder gekocht: aanvinken zet het op de lijst ----------
-const HISTORY_STEP = 30;
-let historyShown = HISTORY_STEP;
-$('#history-more').addEventListener('click', () => { historyShown += HISTORY_STEP; render(); });
+// Altijd de hele lijst: anders sorteert Gangpad maar een deel.
 
 // Sorteren van Eerder gekocht: Vaak (standaard), A–Z of Gangpad (per apparaat).
 const HISTORY_SORT_KEY = 'padvinker.historySort';
@@ -446,16 +444,14 @@ function renderHistory() {
   const prev = query() ? m.rankMatches(all, query()) : all;
   $('#history-wrap').hidden = prev.length === 0;
   $('#history-count').textContent = !prev.length ? '' : query() ? `(${prev.length} van ${all.length})` : `(${prev.length})`;
-  $('#history-more').hidden = prev.length <= historyShown;
   const row = (p) => pickRow({
     productId: p.id, name: p.name, sub: p.dept, imageId: p.imageId,
     extra: p.useCount ? h('span', { class: 'qty-text', title: 'Zo vaak afgevinkt in de winkel' }, `${p.useCount}× gekocht`) : null,
-    onPick: () => { m.addToList(state, p.id); q.value = ''; changed(); q.focus(); },
+    onPick: () => { m.addToList(state, p.id); q.value = ''; changed(); },
   });
-  const shown = prev.slice(0, historyShown);
   $('#history').replaceChildren(...(sort === 'aisle' && !query()
-    ? withAisleSeps(m.sortForStore(state, storeId, shown.map((p) => ({ productId: p.id, product: p }))), storeId, (i) => row(i.product))
-    : shown.map(row)));
+    ? withAisleSeps(m.sortForStore(state, storeId, prev.map((p) => ({ productId: p.id, product: p }))), storeId, (i) => row(i.product))
+    : prev.map(row)));
 }
 
 // Gangbare artikelen: alleen tijdens zoeken, zonder namen die je al hebt.
@@ -465,7 +461,7 @@ function renderCommon() {
   const common = text ? searchCatalog(text, ownNames).slice(0, 12) : [];
   $('#common-wrap').hidden = common.length === 0;
   $('#common').replaceChildren(...common.map((c) => pickRow({
-    name: c.name, sub: c.dept, onPick: () => addByName(c.name),
+    name: c.name, sub: c.dept, onPick: () => addByName(c.name, { focus: false }),
   })));
 }
 
