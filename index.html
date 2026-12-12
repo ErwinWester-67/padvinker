@@ -71,20 +71,18 @@
       <button id="settings-back" type="button" class="link-btn">← Terug</button>
       <button id="install-app" type="button" class="primary wide install-app" hidden>Padvinker installeren</button>
 
-      <div id="group-stores" class="settings-group stores fixed" data-key="group-stores">
+      <div id="group-stores" class="settings-group stores" data-key="group-stores">
         <h2 class="group-title"><span aria-hidden="true">🏪</span> Winkels en gangpaden</h2>
-      <section class="panel fixed" data-key="stores">
-        <h2 class="panel-title">Winkels</h2>
+      <!-- Eén paneel: winkel kiezen, daaronder naam en gangpaden van die winkel -->
+      <section class="panel fixed stores-panel" data-key="stores">
         <p id="stores-empty" class="hint" hidden>Nog geen winkels. Voeg er hieronder een toe.</p>
         <div id="store-chips" class="chips store-chips" role="group" aria-label="Winkel kiezen om te bewerken"></div>
         <form id="store-add-form" class="inline-form" hidden>
           <input id="store-new" autocapitalize="sentences" placeholder="Nieuwe winkel, bijv. Jumbo" autocomplete="off" aria-label="Nieuwe winkel">
           <button class="primary">Toevoegen</button>
         </form>
-      </section>
-
-      <section id="store-edit" class="panel fixed" hidden>
-          <h2 class="panel-title"><span>Winkel: <span id="store-title"></span></span></h2>
+        <div id="store-edit" hidden>
+          <hr class="divider">
           <label class="field">Naam <input id="store-name" autocapitalize="sentences" autocomplete="off"></label>
           <hr class="divider">
           <h3 class="sub-title">Gangpaden</h3>
@@ -98,6 +96,7 @@
           </form>
           <hr class="divider">
           <button id="store-delete" type="button" class="danger-link">Winkel weghalen…</button>
+        </div>
       </section>
       </div>
 

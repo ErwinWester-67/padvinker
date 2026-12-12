@@ -155,7 +155,6 @@ export function initStores(ctx) {
     $('#stores-empty').hidden = stores.length > 0;
     if (!storeId) return;
     if (document.activeElement !== nameInput) nameInput.value = store().name;
-    $('#store-title').textContent = store().name;
     $('#store-delete').textContent = `Winkel ${store().name} weghalen…`;
     $('#spots-store').textContent = `In ${store().name}, van ingang naar kassa. Deze volgorde bepaalt de volgorde van je winkellijst.`;
     const spots = store().spots;

@@ -538,3 +538,7 @@ body.welcome-open { overflow: hidden; }
 .store-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; flex-wrap: wrap; }
 .store-bar-label { font-size: var(--fs-small); color: var(--muted); }
 .store-bar .store-chips { margin: 0; }
+
+/* Winkelpaneel: knopjes en daaronder de gekozen winkel, met dezelfde ruimte als een paneel */
+#store-edit:not([hidden]) { display: flex; flex-direction: column; gap: 10px; }
+#store-edit > .divider:first-child { margin-top: 2px; }

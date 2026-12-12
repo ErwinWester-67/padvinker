@@ -233,6 +233,7 @@ function renderStoreBar(el) {
 }
 // Winkels en gangpaden stel je in bij Instellingen; terug brengt je naar de winkel.
 $('#manage-stores').addEventListener('click', () => {
+  openBox('#group-stores');
   stores.open();
   viewBeforeSettings = 'shop';
   showView('settings');
