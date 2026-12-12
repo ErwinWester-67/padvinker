@@ -4,6 +4,7 @@ import { CATALOG, catalogItem, searchCatalog, defaultQty } from './catalog.js';
 import { initStores } from './ui-stores.js';
 import { initSettings } from './ui-settings.js';
 import { createSync, supabaseAdapter } from './sync.js';
+import { createPhotos, supabasePhotos } from './photos.js';
 import { parsePages } from './import.js';
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
 
@@ -42,12 +43,15 @@ function h(tag, attrs = {}, ...children) {
 }
 
 // ---------- Foto's ----------
+// Lokaal bewaard; gekoppeld en ingelogd ook gedeeld via Supabase (photos.js).
+const photos = createPhotos({ local: { getImage, putImage, deleteImage }, remote: supabasePhotos() });
 const urlCache = new Map();
 async function imageUrl(id) {
   if (!id) return null;
   if (!urlCache.has(id)) {
-    const blob = await getImage(id);
-    urlCache.set(id, blob ? URL.createObjectURL(blob) : null);
+    const blob = await photos.get(id);
+    if (!blob) return null;            // (nog) niet beschikbaar: later opnieuw proberen
+    if (!urlCache.has(id)) urlCache.set(id, URL.createObjectURL(blob));
   }
   return urlCache.get(id);
 }
@@ -124,6 +128,7 @@ function askChoice() {
   });
 }
 function showSyncStatus(st) {
+  if (st.kind === 'ok') photos.uploadExisting(state);   // foto-wachtrij afwerken
   const dot = $('#sync-dot');
   if (st.kind !== 'bezig') {
     dot.hidden = st.kind === 'uit';
@@ -528,12 +533,12 @@ form.addEventListener('submit', async (e) => {
   editing = null;
   let imageId = ed.imageId;
   if (ed.newBlob || ed.removed) {
-    if (imageId) { await deleteImage(imageId); urlCache.delete(imageId); }
+    if (imageId) { await photos.remove(imageId); urlCache.delete(imageId); }
     imageId = null;
   }
   if (ed.newBlob) {
     imageId = m.uid();
-    await putImage(imageId, ed.newBlob);
+    await photos.add(imageId, ed.newBlob);
   }
   m.updateProduct(state, ed.id, { name, dept: form.elements.dept.value.trim(), imageId });
   for (const sel of $('#spot-pickers').querySelectorAll('select')) {
