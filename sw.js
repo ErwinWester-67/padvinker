@@ -1,17 +1,27 @@
-// Padvinker - service worker: de app opent ook zonder internet.
-// Strategie: eerst het netwerk (zodat updates meteen aankomen), en alleen als
-// dat niet lukt of te lang duurt de bewaarde kopie. Alleen eigen bestanden;
-// verzoeken naar andere sites (straks OneDrive) gaan er ongemoeid langs.
-const CACHE = 'padvinker-v8';
+// Padvinker - service worker: de app opent meteen, ook zonder (goed) bereik.
+// De app-bestanden (SHELL) komen altijd uit de bewaarde kopie van deze versie.
+// Een nieuwe versie (andere CACHE) haalt bij installeren alles in één keer vers
+// binnen; die gebruik je de eerstvolgende keer dat je de app opent.
+// Overige eigen bestanden: eerst het netwerk, anders de kopie. Verzoeken naar
+// andere sites (Supabase) gaan er ongemoeid langs.
+const CACHE = 'padvinker-v9';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/model.js', 'js/catalog.js', 'js/import.js', 'js/ui-stores.js', 'js/store-local.js', 'js/settings.js', 'js/account.js', 'js/ui-settings.js', 'js/sync.js', 'js/photos.js', 'js/vendor/supabase.js',
   'icons/icon.svg', 'icons/pin.svg', 'icons/bg-boodschappen.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 const NETWORK_TIMEOUT = 3000;
+const SHELL_URLS = new Set(SHELL.map((u) => new URL(u, self.location).href));
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' = langs de HTTP-cache heen, zodat we echt de nieuwe versie krijgen.
+  e.waitUntil(caches.open(CACHE)
+    .then((c) => Promise.all(SHELL.map(async (u) => {
+      const res = await fetch(new Request(u, { cache: 'reload' }));
+      if (!res.ok) throw new Error(`${u}: ${res.status}`);
+      await c.put(u, res);
+    })))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -22,9 +32,19 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  e.respondWith(networkFirst(req));
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  url.search = ''; url.hash = '';
+  const shell = req.mode === 'navigate' || SHELL_URLS.has(url.href);
+  e.respondWith(shell ? cacheFirst(req) : networkFirst(req));
 });
+
+async function cacheFirst(req) {
+  const cache = await caches.open(CACHE);
+  const hit = await cache.match(req, { ignoreSearch: true }) ||
+    (req.mode === 'navigate' ? await cache.match('index.html') : null);
+  return hit || networkFirst(req);
+}
 
 async function networkFirst(req) {
   const cache = await caches.open(CACHE);

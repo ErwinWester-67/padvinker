@@ -4,6 +4,7 @@ import { CATALOG, catalogItem, searchCatalog, defaultQty } from './catalog.js';
 import { initStores } from './ui-stores.js';
 import { initSettings } from './ui-settings.js';
 import { createSync, supabaseAdapter } from './sync.js';
+import { getBackend } from './settings.js';
 import { createPhotos, supabasePhotos } from './photos.js';
 import { parsePages } from './import.js';
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
@@ -101,6 +102,7 @@ function showView(name) {
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
   if (name === 'shop') startShopVisit();
   render();
+  if (name === 'settings') settings.render(); // account en gezin: alleen bij openen (vraagt het netwerk)
 }
 for (const tab of document.querySelectorAll('.tab')) {
   tab.addEventListener('click', () => showView(tab.dataset.view));
@@ -112,10 +114,7 @@ function allDepartments() {
     .sort((a, b) => a.localeCompare(b, 'nl'));
 }
 
-const stores = initStores({
-  getState: () => state, h, changed, allDepartments,
-  onBack: () => showView('shop'),
-});
+const stores = initStores({ getState: () => state, h, changed, allDepartments });
 
 // ---------- Instellingen (⚙) ----------
 let viewBeforeSettings = 'compose';
@@ -135,7 +134,7 @@ let renderWhenIdle = false;
 function busyTyping() {
   const a = document.activeElement;
   return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT')
-    && a.id !== 'q' && !a.closest('dialog') && !a.closest('#view-settings');
+    && a.id !== 'q' && !a.closest('dialog') && !a.closest('#group-family');
 }
 document.addEventListener('focusout', () => setTimeout(() => {
   if (renderWhenIdle && !busyTyping()) { renderWhenIdle = false; render(); }
@@ -150,15 +149,23 @@ function askChoice() {
     dlg.showModal();
   });
 }
+// Bolletje bij ⚙: pulseert tijdens verbinden/bijwerken (met de kleur van de vorige
+// keer), daarna limoen = bijgewerkt, grijs = offline/niet ingelogd, rood = probleem.
+// Zonder gedeelde lijst (niet gekoppeld) geen bolletje.
 function showSyncStatus(st) {
   if (st.kind === 'ok') photos.uploadExisting(state);   // foto-wachtrij afwerken
   const dot = $('#sync-dot');
-  if (st.kind !== 'bezig') {
+  if (st.kind === 'bezig') {
+    dot.hidden = !getBackend();
+    dot.classList.add('bezig');
+  } else {
     dot.hidden = st.kind === 'uit';
     dot.className = `sync-dot ${st.kind}`;
   }
   settings.syncStatus(st);
 }
+// Bij het opstarten meteen tonen dat we verbinden (de app zelf wacht er niet op).
+if (getBackend()) { $('#sync-dot').hidden = false; $('#sync-dot').classList.add('bezig'); }
 sync = createSync({
   adapter,
   getState: () => state,
@@ -199,9 +206,22 @@ shopSelect.addEventListener('change', () => {
   startShopVisit();
   render();
 });
-$('#manage-stores').addEventListener('click', () => { stores.open(shopStoreId()); showView('stores'); });
+// Winkels en gangpaden stel je in bij Instellingen; terug brengt je naar de winkel.
+$('#manage-stores').addEventListener('click', () => {
+  stores.open(shopStoreId());
+  viewBeforeSettings = 'shop';
+  showView('settings');
+  window.scrollTo(0, 0);
+});
 
 $('#shop-done').addEventListener('click', () => {
+  // Nog niet alles gehaald? Eerst even vragen; wat open staat, blijft op de lijst.
+  const left = m.listItems(state).filter((i) => !i.checked);
+  if (left.length) {
+    const names = left.slice(0, 5).map((i) => i.product.name).join(', ') + (left.length > 5 ? ', …' : '');
+    const what = left.length === 1 ? 'Er staat nog 1 artikel op je lijst dat' : `Er staan nog ${left.length} artikelen op je lijst die`;
+    if (!confirm(`${what} je niet in je mandje hebt gedaan: ${names}.\n\nToch klaar? Wat je niet hebt, blijft op je boodschappenlijst staan.`)) return;
+  }
   m.clearChecked(state);
   startShopVisit();
   changed();
@@ -232,6 +252,21 @@ function shopRow(item, storeId) {
     editBtn(item.productId, item.product.name)));
 }
 
+// Op routevolgorde, met een scheidingslijn zodra een ander gangpad begint.
+// Opeenvolgend gegroepeerd: de geleerde volgorde kan gangpaden mengen, dan komt
+// een gangpad nog eens terug.
+function withAisleSeps(items, storeId, row) {
+  const out = [];
+  let prev = null;
+  for (const item of items) {
+    const label = m.spotLabel(state, storeId, item.productId) || 'Gangpad nog onbekend';
+    if (label !== prev) out.push(h('li', { class: 'aisle-sep' }, h('span', {}, label)));
+    prev = label;
+    out.push(row(item));
+  }
+  return out;
+}
+
 function renderShop() {
   const list = m.listStores(state);
   const storeId = shopStoreId();
@@ -245,7 +280,7 @@ function renderShop() {
   const done = m.sortByName(items.filter((i) => i.checked));
   $('#shop-empty').hidden = !storeId || open.length > 0;
   $('#shop-count').textContent = open.length ? `(${open.length})` : '';
-  $('#shop-list').replaceChildren(...open.map((i) => shopRow(i, storeId)));
+  $('#shop-list').replaceChildren(...withAisleSeps(open, storeId, (i) => shopRow(i, storeId)));
   $('#basket').replaceChildren(...done.map((i) => shopRow(i, storeId)));
   $('#basket-wrap').hidden = done.length === 0;
 }
@@ -269,6 +304,7 @@ function addByName(name) {
 // Wat Enter gaat doen, onder het zoekveld.
 function renderSearchHint() {
   const text = query();
+  $('#q-clear').hidden = !q.value;
   const hint = $('#search-hint');
   hint.hidden = !text;
   if (!text) return;
@@ -282,26 +318,49 @@ function renderSearchHint() {
 }
 
 q.addEventListener('input', () => { historyShown = HISTORY_STEP; render(); });
+$('#q-clear').addEventListener('click', () => { q.value = ''; render(); q.focus(); });
 q.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); addByName(q.value); }
   if (e.key === 'Escape') { q.value = ''; render(); }
 });
 
 // ---------- Inklapbare panelen (per apparaat onthouden; open tijdens zoeken) ----------
+// Elk paneel en elke groep in Instellingen met een kop is inklapbaar, behalve
+// met class "fixed" (Nog te halen). Kop zonder knop? Dan maakt dit hem: de
+// tekst van de kop wordt een knop met pijltje, de rest gaat in .panel-body.
+// Een uitleg (.panel-hint) blijft in de kop; .keep-open blijft altijd zichtbaar.
 const COLLAPSE_KEY = 'padvinker.collapsed.';
-for (const panel of document.querySelectorAll('.panel.collapsible')) {
-  panel.querySelector('.panel-toggle').addEventListener('click', () => {
-    const key = COLLAPSE_KEY + panel.dataset.key;
+function makeCollapsible(box) {
+  const title = box.querySelector(':scope > .panel-title, :scope > .group-title');
+  if (!title || !box.dataset.key) return;
+  box.classList.add('collapsible');
+  if (!title.querySelector('.panel-toggle')) {
+    const btn = h('button', { type: 'button', class: 'panel-toggle', 'aria-expanded': 'true' },
+      h('span', { class: 'chev', 'aria-hidden': 'true' }));
+    btn.append(...[...title.childNodes].filter((n) => !n.classList?.contains('panel-hint')));
+    title.prepend(btn);
+  }
+  if (!box.querySelector(':scope > .panel-body')) {
+    const body = h('div', { class: 'panel-body' });
+    body.append(...[...box.children].filter((c) => c !== title && !c.classList.contains('keep-open')));
+    title.after(body);
+  }
+  title.querySelector('.panel-toggle').addEventListener('click', () => {
+    const key = COLLAPSE_KEY + box.dataset.key;
     localStorage.setItem(key, localStorage.getItem(key) === '1' ? '0' : '1');
-    render();
+    applyCollapsed();
   });
 }
+for (const box of document.querySelectorAll('.panel:not(.fixed), .settings-group')) makeCollapsible(box);
+
+// Tijdens zoeken blijven de panelen van de boodschappenlijst open.
 function applyCollapsed() {
   const searching = !!query();
-  for (const panel of document.querySelectorAll('.panel.collapsible')) {
-    const collapsed = !searching && localStorage.getItem(COLLAPSE_KEY + panel.dataset.key) === '1';
-    panel.classList.toggle('collapsed', collapsed);
-    panel.querySelector('.panel-toggle').setAttribute('aria-expanded', String(!collapsed));
+  for (const box of document.querySelectorAll('.collapsible')) {
+    const collapsed = !(searching && box.closest('#view-compose')) &&
+      localStorage.getItem(COLLAPSE_KEY + box.dataset.key) === '1';
+    box.classList.toggle('collapsed', collapsed);
+    box.querySelector('.panel-toggle').setAttribute('aria-expanded', String(!collapsed));
   }
 }
 
@@ -460,41 +519,63 @@ function qtyField(item) {
 
 // ---------- Alles opnieuw tekenen ----------
 function render() {
+  applyCollapsed();
   if (currentView === 'compose') renderCompose();
   if (currentView === 'shop') renderShop();
-  if (currentView === 'stores') stores.render();
-  if (currentView === 'settings') settings.render();
+  if (currentView === 'settings') stores.render();
 }
 
 // ---------- Lijst (Samenstellen: op naam; tijdens zoeken gefilterd) ----------
+// Sorteren van Op de lijst: A–Z of op de gangpaden van de gekozen winkel (per apparaat).
+const SORT_KEY = 'padvinker.composeSort';
+for (const b of document.querySelectorAll('#list-sort button')) {
+  b.addEventListener('click', () => { localStorage.setItem(SORT_KEY, b.dataset.sort); render(); });
+}
+
 function renderCompose() {
-  applyCollapsed();
   renderSearchHint();
   renderHistory();
   renderCommon();
+  const storeId = shopStoreId();
+  const byAisle = !!storeId && localStorage.getItem(SORT_KEY) === 'aisle';
+  for (const b of document.querySelectorAll('#list-sort button')) {
+    b.classList.toggle('on', (b.dataset.sort === 'aisle') === byAisle);
+    b.setAttribute('aria-pressed', String((b.dataset.sort === 'aisle') === byAisle));
+    if (b.dataset.sort === 'aisle') {
+      b.disabled = !storeId;
+      b.title = storeId ? 'Op volgorde van de gangpaden' : 'Maak eerst een winkel aan (Instellingen)';
+    }
+  }
+  const hint = $('#list-sort-hint');
+  hint.hidden = !byAisle || !!query();
+  if (byAisle) hint.textContent = `volgorde van ${state.stores[storeId].name}`;
   const all = m.sortByName(m.listItems(state));
   const items = query() ? m.rankMatches(all, query(), (i) => i.product.name) : all;
   $('#empty').hidden = all.length > 0;
   $('#list-panel').hidden = !!query() && items.length === 0;
   $('#list-count').textContent = !all.length ? '' : query() ? `(${items.length} van ${all.length})` : `(${all.length})`;
-  $('#list').replaceChildren(...items.map((item) => {
-    const [qty, chips] = qtyField(item);
-    // Op de lijst = aangevinkt rondje; vinkje weghalen = terug naar Eerder gekocht.
-    const sub = [item.product.dept, item.checked ? 'in je mandje' : ''].filter(Boolean).join(' · ');
-    return h('li', { class: item.checked ? 'row on-list in-basket' : 'row on-list' },
-      h('div', { class: 'row-main' },
-        h('button', {
-          type: 'button', class: 'check', title: 'Van de lijst halen',
-          'aria-label': `${item.product.name} van de lijst halen`,
-          onclick: () => { m.removeItem(state, item.id); changed(); },
-        }, '✓'),
-        thumb(item.product.imageId),
-        h('span', { class: 'name' },
-          item.product.name, sub ? h('span', { class: 'dept' }, sub) : null),
-        qty,
-        editBtn(item.productId, item.product.name)),
-      chips);
-  }));
+  $('#list').replaceChildren(...(byAisle && !query()
+    ? withAisleSeps(m.sortForStore(state, storeId, items), storeId, composeRow)
+    : items.map(composeRow)));
+}
+
+function composeRow(item) {
+  const [qty, chips] = qtyField(item);
+  // Op de lijst = aangevinkt rondje; vinkje weghalen = terug naar Eerder gekocht.
+  const sub = [item.product.dept, item.checked ? 'in je mandje' : ''].filter(Boolean).join(' · ');
+  return h('li', { class: item.checked ? 'row on-list in-basket' : 'row on-list' },
+    h('div', { class: 'row-main' },
+      h('button', {
+        type: 'button', class: 'check', title: 'Van de lijst halen',
+        'aria-label': `${item.product.name} van de lijst halen`,
+        onclick: () => { m.removeItem(state, item.id); changed(); },
+      }, '✓'),
+      thumb(item.product.imageId),
+      h('span', { class: 'name' },
+        item.product.name, sub ? h('span', { class: 'dept' }, sub) : null),
+      qty,
+      editBtn(item.productId, item.product.name)),
+    chips);
 }
 
 // ---------- Product bewerken (naam, afdeling, foto) ----------
@@ -522,7 +603,7 @@ async function editProduct(id) {
       h('option', { value: '' }, 'Automatisch'),
       s.spots.map((sp) => h('option', { value: sp.id }, sp.name)));
     sel.value = m.getPlacement(state, s.id, id)?.spotId || '';
-    return h('label', {}, `Plek in ${s.name}`, sel);
+    return h('label', {}, `Gangpad in ${s.name}`, sel);
   }));
   showDialogPhoto(await imageUrl(p.imageId));
   $('#photo-input').value = '';

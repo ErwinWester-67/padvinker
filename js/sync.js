@@ -69,6 +69,7 @@ export function createSync({ adapter, getState, setState, onStatus = () => {}, a
   }
 
   async function once() {
+    setStatus('bezig');            // meteen: het bolletje pulseert tijdens verbinden
     const r = await adapter.ready();
     if (!r.ok) {
       stopListening();

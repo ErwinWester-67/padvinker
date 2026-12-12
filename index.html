@@ -25,10 +25,11 @@
     <section id="view-compose" class="view">
       <div class="search">
         <input id="q" autocapitalize="sentences" type="search" placeholder="Zoeken of nieuw artikel typen" autocomplete="off" enterkeyhint="done">
+        <button id="q-clear" type="button" class="search-clear" aria-label="Zoekveld leegmaken" hidden>✕&#xFE0E;</button>
         <p id="search-hint" class="search-hint" hidden></p>
       </div>
       <section id="list-panel" class="panel collapsible" data-key="list">
-        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Op de lijst <span id="list-count" class="count"></span></button></h2>
+        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Op de lijst <span id="list-count" class="count"></span></button><span class="seg" id="list-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle">Gangpad</button></span><span id="list-sort-hint" class="panel-hint" hidden></span></h2>
         <div class="panel-body">
           <p id="empty" class="empty" hidden>Nog niets op je boodschappenlijst. Typ hierboven wat je nodig hebt, of tik hieronder op iets dat je eerder kocht.</p>
           <ul id="list" class="list"></ul>
@@ -41,7 +42,7 @@
           <button id="history-more" type="button" class="link-btn" hidden>Meer tonen</button>
         </div>
       </section>
-      <section id="common-wrap" class="panel" hidden>
+      <section id="common-wrap" class="panel" data-key="common" hidden>
         <h2 class="panel-title">Gangbare artikelen <span class="panel-hint">tik om op de lijst te zetten</span></h2>
         <ul id="common" class="list"></ul>
       </section>
@@ -51,25 +52,27 @@
     <section id="view-shop" class="view" hidden>
       <div class="shop-bar">
         <select id="shop-store" aria-label="Winkel"></select>
-        <button id="manage-stores" type="button">Winkels</button>
       </div>
-      <p id="shop-nostore" class="empty" hidden>Maak eerst een winkel aan via de knop Winkels.</p>
-      <section id="shop-panel" class="panel">
+      <p id="shop-nostore" class="empty" hidden>Nog geen winkel. Maak er een aan bij Instellingen, met de gangpaden in de volgorde waarin je loopt.</p>
+      <button id="manage-stores" type="button" class="link-btn">Winkels en gangpaden instellen</button>
+      <section id="shop-panel" class="panel fixed">
         <h2 class="panel-title">Nog te halen <span id="shop-count" class="count"></span></h2>
         <p id="shop-empty" class="empty" hidden>Niets meer te halen: je boodschappenlijst is af.</p>
         <ul id="shop-list" class="list"></ul>
       </section>
-      <section id="basket-wrap" class="panel" hidden>
+      <section id="basket-wrap" class="panel" data-key="basket" hidden>
         <h2 class="panel-title">In je mandje</h2>
         <ul id="basket" class="list"></ul>
-        <button id="shop-done" type="button" class="primary wide">Klaar met boodschappen</button>
+        <button id="shop-done" type="button" class="primary wide keep-open">Klaar met boodschappen</button>
       </section>
     </section>
 
-    <section id="view-stores" class="view" hidden>
-      <button id="stores-back" type="button" class="link-btn">← Terug naar de winkel</button>
+    <section id="view-settings" class="view" hidden>
+      <button id="settings-back" type="button" class="link-btn">← Terug</button>
 
-      <section class="panel">
+      <div id="group-stores" class="settings-group stores" data-key="group-stores">
+        <h2 class="group-title"><span aria-hidden="true">🏪</span> Winkels en gangpaden</h2>
+      <section class="panel" data-key="stores">
         <h2 class="panel-title">Winkels</h2>
         <p id="stores-empty" class="hint" hidden>Nog geen winkels. Voeg er hieronder een toe.</p>
         <label class="field" id="store-pick">Winkel kiezen om te bewerken
@@ -82,29 +85,29 @@
       </section>
 
       <div id="store-edit" hidden>
-        <section class="panel">
+        <section class="panel" data-key="store">
           <h2 class="panel-title"><span>Winkel: <span id="store-title"></span></span></h2>
           <label class="field">Naam <input id="store-name" autocapitalize="sentences" autocomplete="off"></label>
           <button id="store-delete" type="button" class="danger-btn">Deze winkel weghalen</button>
         </section>
 
-        <section class="panel">
-          <h2 class="panel-title">Plekken in looproute <span class="panel-hint" id="spots-store"></span></h2>
-          <p id="spots-empty" class="hint" hidden>Zet de plekken in de volgorde waarin je door de winkel loopt, bijv. "Groente", "Bij de spaghetti", "Kopse kant gang 4".</p>
+        <section class="panel" data-key="aisles">
+          <h2 class="panel-title">Gangpaden <span class="panel-hint" id="spots-store"></span></h2>
+          <p id="spots-empty" class="hint" hidden>Nog geen gangpaden. Voeg ze toe in de volgorde waarin je door de winkel loopt. Een gangpad mag ook een plek zijn, bijv. "Groente", "Bij de spaghetti" of "Kopse kant gang 4".</p>
           <ul id="spots" class="list"></ul>
           <form id="spot-add-form" class="inline-form">
-            <input id="spot-new" autocapitalize="sentences" list="spot-suggest" placeholder="Nieuwe plek, bijv. Bij de spaghetti" autocomplete="off" aria-label="Nieuwe plek">
+            <input id="spot-new" autocapitalize="sentences" list="spot-suggest" placeholder="Nieuw gangpad, bijv. Groente" autocomplete="off" aria-label="Nieuw gangpad">
             <datalist id="spot-suggest"></datalist>
             <button class="primary">Toevoegen</button>
           </form>
         </section>
       </div>
-    </section>
+      </div>
 
-    <section id="view-settings" class="view" hidden>
-      <button id="settings-back" type="button" class="link-btn">← Terug</button>
+      <div id="group-family" class="settings-group family" data-key="group-family">
+        <h2 class="group-title"><span aria-hidden="true">👪</span> Delen met je gezin</h2>
 
-      <section class="panel">
+      <section class="panel" data-key="backend">
         <h2 class="panel-title">Waar bewaren we onze lijst? <span class="panel-hint">Gedeeld met je gezin via een eigen Supabase-project.</span></h2>
         <p id="backend-status" class="hint"></p>
         <label class="field">Koppellink plakken (gekregen van iemand uit je gezin)
@@ -125,7 +128,7 @@
         </div>
       </section>
 
-      <section id="account-panel" class="panel" hidden>
+      <section id="account-panel" class="panel" data-key="account" hidden>
         <h2 class="panel-title">Account</h2>
         <p id="account-msg" class="form-msg" hidden></p>
         <form id="login-form" class="account-form" hidden>
@@ -153,7 +156,7 @@
         </div>
       </section>
 
-      <section id="family-panel" class="panel" hidden>
+      <section id="family-panel" class="panel" data-key="family" hidden>
         <h2 class="panel-title">Gezin <span id="family-count" class="count"></span></h2>
         <ul id="family-members" class="list"></ul>
         <div id="family-owner" class="family-owner" hidden>
@@ -171,6 +174,7 @@
           <button id="family-leave" type="button" class="danger-btn" hidden>Gezin verlaten</button>
         </div>
       </section>
+      </div>
     </section>
   </main>
 

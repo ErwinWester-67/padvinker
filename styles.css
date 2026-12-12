@@ -299,7 +299,7 @@ textarea {
 .chev::before { content: "▾"; display: inline-block; width: 1em; color: var(--muted); }
 .collapsed .chev::before { content: "▸"; }
 .panel-body { display: flex; flex-direction: column; gap: 10px; }
-.panel.collapsed .panel-body { display: none; }
+.collapsed > .panel-body { display: none; }
 .panel.collapsed .panel-title { border-bottom: 0; padding-bottom: 0; }
 
 /* ---------- Importvenster: velden en groepen per gangpad ---------- */
@@ -339,3 +339,61 @@ textarea {
 /* ---------- In de winkel: groen in plaats van pruim ---------- */
 #view-shop .primary { background: var(--shop); border-color: var(--shop); }
 #view-shop .shop-row.checked .check { color: var(--shop); }
+
+/* ---------- Instellingen: groepen met een eigen tint ---------- */
+.settings-group {
+  margin: 0 0 20px; padding: 12px 10px 0; border-radius: 20px;
+  border: 1px solid var(--line);
+}
+.settings-group.stores { background: var(--tint-shop); --topbar: var(--shop); }
+.settings-group.family { background: var(--tint-compose); }
+.group-title {
+  margin: 2px 4px 12px; font-size: var(--fs-title); font-weight: 700;
+  display: flex; align-items: center; gap: 8px;
+}
+#manage-stores { display: block; margin: -4px 0 8px auto; }
+.settings-group.stores .primary { background: var(--shop); border-color: var(--shop); }
+.settings-group.stores .link-btn, #view-shop .link-btn { color: var(--shop-text); }
+
+/* ---------- Winkellijst: scheidingslijn per gangpad ---------- */
+.aisle-sep {
+  display: flex; align-items: center; gap: 10px; margin: 14px 2px 8px;
+  font-size: var(--fs-small); font-weight: 700; color: var(--view-text);
+}
+.aisle-sep:first-child { margin-top: 2px; }
+.aisle-sep::before, .aisle-sep::after { content: ""; flex: 1; border-top: 2px dotted currentColor; opacity: .45; }
+.aisle-sep span { max-width: 70%; text-align: center; overflow-wrap: anywhere; }
+
+/* ---------- Inklapbare groepen in Instellingen ---------- */
+.settings-group > .panel-body { gap: 0; }
+.settings-group.collapsed { padding-bottom: 12px; }
+.settings-group.collapsed > .group-title { margin-bottom: 0; }
+.group-title .panel-toggle { align-items: center; gap: 8px; }
+.panel > .keep-open { margin-top: 0; }
+
+/* ---------- Zoekveld: ✕ om leeg te maken (ook op iPhone, waar Safari er geen heeft) ---------- */
+.search input { padding-right: 48px; }
+.search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.search-clear {
+  position: absolute; right: 7px; top: 7px; width: 36px; height: 36px; padding: 0;
+  border: 0; border-radius: 50%; background: var(--line); color: var(--muted);
+  font-size: 16px; line-height: 36px; text-align: center;
+}
+
+/* ---------- Op de lijst: A–Z | Gangpad ---------- */
+.seg {
+  margin-left: auto; align-self: center; display: inline-flex;
+  border: 1px solid var(--line); border-radius: 999px; overflow: hidden;
+}
+.seg button {
+  border: 0; border-radius: 0; padding: 4px 11px; background: none;
+  color: var(--muted); font-size: var(--fs-small); font-weight: 600;
+}
+.seg button.on { background: var(--brand); color: #fff; }
+.seg button:disabled { opacity: .4; cursor: default; }
+.panel.collapsed .seg { display: none; }
+
+/* Bolletje: bezig met verbinden/bijwerken */
+.sync-dot.bezig { animation: sync-pulse 1s ease-in-out infinite alternate; }
+@keyframes sync-pulse { from { opacity: 1; transform: scale(1); } to { opacity: .35; transform: scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .sync-dot.bezig { animation: none; opacity: .5; } }

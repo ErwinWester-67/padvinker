@@ -1,7 +1,8 @@
-// Padvinker - beheer van winkels, plekken (in routevolgorde) en afdelingen per plek.
+// Padvinker - beheer van winkels, gangpaden (in routevolgorde) en afdelingen per gangpad.
+// In het model heten gangpaden "spots".
 import * as m from './model.js';
 
-// ctx = { getState, h, changed, allDepartments, onBack }
+// ctx = { getState, h, changed, allDepartments }  (staat in Instellingen)
 export function initStores(ctx) {
   const { h } = ctx;
   const $ = (sel) => document.querySelector(sel);
@@ -14,8 +15,6 @@ export function initStores(ctx) {
 
   const st = () => ctx.getState();
   const store = () => st().stores[storeId];
-
-  $('#stores-back').addEventListener('click', () => ctx.onBack());
 
   $('#store-add-form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -35,7 +34,7 @@ export function initStores(ctx) {
   });
 
   $('#store-delete').addEventListener('click', () => {
-    if (!store() || !confirm(`Winkel "${store().name}" met alle plekken weghalen?`)) return;
+    if (!store() || !confirm(`Winkel "${store().name}" met alle gangpaden weghalen?`)) return;
     m.deleteStore(st(), storeId);
     storeId = null;
     ctx.changed();
@@ -66,13 +65,13 @@ export function initStores(ctx) {
       h('div', { class: 'row-main' },
         h('span', { class: 'spot-nr' }, String(i + 1)),
         h('input', {
-          class: 'spot-name', value: spot.name, autocapitalize: 'sentences', 'aria-label': 'Naam van de plek',
+          class: 'spot-name', value: spot.name, autocapitalize: 'sentences', 'aria-label': 'Naam van het gangpad',
           onchange: (e) => { if (e.target.value.trim()) { m.renameSpot(st(), storeId, spot.id, e.target.value); ctx.changed(); } },
         }),
         btn('↑\uFE0E', 'Eerder in de route', () => { m.moveSpot(st(), storeId, spot.id, -1); ctx.changed(); }, i === 0),
         btn('↓\uFE0E', 'Later in de route', () => { m.moveSpot(st(), storeId, spot.id, 1); ctx.changed(); }, i === n - 1),
-        btn('✕', 'Plek weghalen', () => {
-          if (confirm(`Plek "${spot.name}" weghalen?`)) { m.removeSpot(st(), storeId, spot.id); ctx.changed(); }
+        btn('✕', 'Gangpad weghalen', () => {
+          if (confirm(`Gangpad "${spot.name}" weghalen?`)) { m.removeSpot(st(), storeId, spot.id); ctx.changed(); }
         })),
       h('button', {
         type: 'button', class: 'link-btn dept-toggle',
@@ -95,7 +94,7 @@ export function initStores(ctx) {
     if (!storeId) return;
     nameInput.value = store().name;
     $('#store-title').textContent = store().name;
-    $('#spots-store').textContent = `in ${store().name}, van ingang naar kassa`;
+    $('#spots-store').textContent = `In ${store().name}, van ingang naar kassa. Deze volgorde bepaalt de volgorde van je winkellijst.`;
     const spots = store().spots;
     spotsEl.replaceChildren(...spots.map((s, i) => spotRow(s, i, spots.length)));
     $('#spots-empty').hidden = spots.length > 0;
