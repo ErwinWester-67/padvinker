@@ -1,7 +1,7 @@
 // Padvinker - scherm Instellingen: "Waar bewaren we onze lijst?", Account en Gezin.
 import { getBackend, setBackend, clearBackend, validateBackend, makeLink, parseLink } from './settings.js';
 import { accountStatus, signIn, signUp, signOut, resetClient,
-  loadFamily, inviteMember, cancelInvite, removeMember, leaveFamily, memberSecret } from './account.js';
+  loadFamily, inviteMember, cancelInvite, removeMember, leaveFamily, memberSecret, checkSetup } from './account.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -85,6 +85,34 @@ export function initSettings({ onBack, expand = () => {} }) {
     editingBackend = false;
     msg($('#backend-msg'), '');
     render();
+  });
+
+  // Controleer mijn instellingen: punt voor punt, alleen lezen.
+  const CHECK_ICON = { ok: '✓', fout: '✗', zelf: '?', niet: '–' };
+  $('#check-setup').addEventListener('click', async () => {
+    const btn = $('#check-setup');
+    btn.disabled = true;
+    $('#check-box').hidden = false;
+    $('#check-results').replaceChildren();
+    $('#check-summary').textContent = 'Bezig met controleren…';
+    try {
+      const results = await checkSetup((r) => {
+        $('#check-results').append(el('li', { class: `check-item is-${r.state}` },
+          el('span', { class: 'check-icon', 'aria-hidden': 'true' }, CHECK_ICON[r.state]),
+          el('span', { class: 'check-text' },
+            el('b', {}, r.title), r.text ? ` – ${r.text}` : '',
+            r.help && r.state !== 'ok' ? ' ' : '',
+            r.help && r.state !== 'ok' ? el('a', { href: `handleiding.html#${r.help}`, class: 'check-help' }, 'Handleiding') : '')));
+      });
+      const tested = results.filter((r) => r.state === 'ok' || r.state === 'fout');
+      const ok = tested.filter((r) => r.state === 'ok').length;
+      const self = results.filter((r) => r.state === 'zelf').length;
+      $('#check-summary').textContent = `${ok} van ${tested.length} in orde` + (self ? ` · ${self} punten om zelf na te kijken` : '');
+    } catch (err) {
+      $('#check-summary').textContent = `Controleren lukte niet: ${err.message}`;
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   // Uitnodiging plakken: hetzelfde venster als bij de eerste start.

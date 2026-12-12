@@ -183,6 +183,75 @@ export async function leaveFamily() {
   if (!data || !data.length) throw new Error('Dat lukte niet. De eigenaar kan het gezin niet verlaten.');
 }
 
+// ---------- Controleer mijn instellingen ----------
+// Alleen lezen: er wordt niets aangemaakt of gewijzigd. step(r) krijgt elk
+// resultaat zodra het bekend is: { title, state: 'ok'|'fout'|'zelf'|'niet', text, help }
+// (help = anker in de handleiding). Geeft de lijst terug.
+const missingFn = (e) => /PGRST202|42883|could not find the function/i.test(`${e?.code} ${e?.message}`);
+export async function checkSetup(step = () => {}) {
+  const out = [];
+  const add = (title, state, text = '', help = '') => { const r = { title, state, text, help }; out.push(r); step(r); return r; };
+  const skip = (title) => add(title, 'niet', 'Niet gecontroleerd (eerst het punt hierboven oplossen).');
+  let role = null;   // eigenaar, lid of onbekend
+  const c = await getClient();
+  if (!c) { add('Project gekoppeld', 'fout', 'Dit apparaat is niet gekoppeld.', 'stap6'); return out; }
+
+  // 1. Bereikbaar en juiste sleutel.
+  const ping = await c.rpc('ping');
+  if (ping.error) {
+    const m = `${ping.error.message}`;
+    if (/invalid api key|no api key|jwt|401/i.test(m)) add('Project bereikbaar', 'fout', 'De publieke sleutel klopt niet. Vul hem opnieuw in bij Geavanceerd.', 'stap5');
+    else if (missingFn(ping.error)) add('Project bereikbaar', 'fout', 'Bereikbaar, maar de database is nog niet klaargezet.', 'stap2');
+    else add('Project bereikbaar', 'fout', 'Geen verbinding. Controleer je internet en het projectadres. Slaapt het project? Klik in Supabase op Restore project.', 'wakker');
+    for (const t of ['Ingelogd', 'Lid van het gezin', 'Gedeelde lijst', 'Foto-opslag']) skip(t);
+  } else {
+    add('Project bereikbaar', 'ok');
+    // 2. Ingelogd.
+    const { data: { session } } = await c.auth.getSession();
+    if (!session) {
+      add('Ingelogd', 'fout', 'Je bent niet ingelogd. Log in bij Account.', 'stap6');
+      for (const t of ['Lid van het gezin', 'Gedeelde lijst', 'Foto-opslag']) skip(t);
+    } else {
+      add('Ingelogd', 'ok', session.user.email);
+      // 3. Lid van het gezin.
+      const join = await c.rpc('join_household');
+      role = join.error ? null : join.data;
+      if (role === 'owner' || role === 'member') add('Lid van het gezin', 'ok', role === 'owner' ? 'eigenaar' : 'lid');
+      else if (role === 'geen-toegang') add('Lid van het gezin', 'fout', 'Dit e-mailadres is niet uitgenodigd. Vraag de eigenaar om je uit te nodigen.', 'gezinsleden');
+      else add('Lid van het gezin', 'fout', join.error ? dutch(join.error) : 'Onbekend antwoord.', 'stap2');
+      if (role === 'owner' || role === 'member') {
+        // 4. Gedeelde lijst.
+        const list = await c.from('list').select('version').eq('id', 1).maybeSingle();
+        if (list.error) add('Gedeelde lijst', 'fout', `De lijst kon niet worden gelezen (${dutch(list.error)}). Voer stap 2 van de handleiding (opnieuw) uit.`, 'stap2');
+        else if (!list.data) add('Gedeelde lijst', 'fout', 'De lijst ontbreekt in de database. Voer stap 2 van de handleiding (opnieuw) uit.', 'stap2');
+        else add('Gedeelde lijst', 'ok', `versie ${list.data.version}`);
+        // 5. Foto-opslag.
+        const fotos = await c.storage.from('fotos').list('', { limit: 1 });
+        if (fotos.error) add('Foto-opslag', 'fout', 'De foto-opslag ontbreekt of is niet toegankelijk. Voer stap 2 van de handleiding (opnieuw) uit.', 'stap2');
+        else add('Foto-opslag', 'ok');
+      } else {
+        for (const t of ['Gedeelde lijst', 'Foto-opslag']) skip(t);
+      }
+      // 6 en 7. Database-updates (alleen de eigenaar kan dit zien).
+      if (role === 'owner') {
+        const logins = await c.from('member_logins').select('email', { head: true, count: 'exact' });
+        if (logins.error && missingTable(logins.error)) add('Database-update 0.11', 'fout', 'Voer supabase/update-0.11.sql uit.', 'bijwerken');
+        else if (logins.error) add('Database-update 0.11', 'fout', dutch(logins.error), 'bijwerken');
+        else add('Database-update 0.11', 'ok');
+        // Bestaat member_secret? Met een leeg adres weigert hij (niet uitgenodigd): niets verandert.
+        const ms = await c.rpc('member_secret', { em: '', renew: false });
+        if (ms.error && missingFn(ms.error)) add('Database-update 0.11.3', 'fout', 'Voer supabase/update-0.11.3.sql uit.', 'bijwerken');
+        else add('Database-update 0.11.3', 'ok');
+      }
+    }
+  }
+  // 8 en 9. Niet van buitenaf te controleren; alleen de eigenaar kan dit in Supabase.
+  if (role === 'member') return out;
+  add('Bevestigingsmail uit', 'zelf', 'Zelf nakijken in Supabase: Confirm email moet uit staan.', 'stap3');
+  add('Poortwachter aan', 'zelf', 'Zelf nakijken in Supabase: de hook Before User Created met hook_alleen_uitgenodigd.', 'stap4');
+  return out;
+}
+
 async function requireClient() {
   const c = await getClient();
   if (!c) throw new Error('Vul eerst bij "Waar bewaren we onze lijst?" het projectadres en de sleutel in.');

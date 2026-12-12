@@ -66,8 +66,8 @@ main { max-width: 720px; margin: 0 auto; padding: 12px 12px calc(88px + env(safe
 }
 .tagline { margin: 2px 0 0; text-align: center; font-size: var(--fs-small); opacity: .85; }
 .topbar-btn {
-  position: absolute; right: 6px; top: calc(env(safe-area-inset-top) + 3px); width: 44px; height: 44px; padding: 0;
-  border: 0; background: none; color: #fff; font-size: 24px; line-height: 44px; border-radius: 10px;
+  position: absolute; right: 4px; top: calc(env(safe-area-inset-top) + 2px); width: 48px; height: 48px; padding: 0;
+  border: 0; background: none; color: #fff; font-size: 30px; line-height: 48px; border-radius: 10px;
 }
 .topbar-btn:active { background: rgb(255 255 255 / .15); }
 .topbar h1 { margin: 0; font-size: var(--fs-title); display: flex; align-items: center; justify-content: center; gap: 10px; }
@@ -574,3 +574,15 @@ body.welcome-open { overflow: hidden; }
 .learned .link-btn { padding: 4px 0; }
 .learned .link-btn:disabled { color: var(--muted); opacity: .7; }
 .learned .hint { margin: 0; }
+
+/* Controleer mijn instellingen */
+.check-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--bg); }
+.check-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-small); }
+.check-item { display: flex; gap: 8px; align-items: baseline; color: var(--text); }
+.check-icon { flex: none; width: 18px; text-align: center; font-weight: 700; }
+.check-item.is-ok .check-icon { color: var(--shop-text); }
+.check-item.is-fout .check-icon, .check-item.is-fout b { color: #b3261e; }
+.check-item.is-zelf .check-icon, .check-item.is-niet .check-icon { color: var(--muted); }
+.check-item.is-niet { color: var(--muted); }
+.check-help { color: var(--brand-text); font-weight: 600; white-space: nowrap; }
+.check-summary { margin: 8px 0 0; font-size: var(--fs-small); font-weight: 600; }
