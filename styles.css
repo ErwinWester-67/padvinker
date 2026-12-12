@@ -504,3 +504,11 @@ body.welcome-open { overflow: hidden; }
 }
 .choice span { font-size: var(--fs-small); font-weight: 400; opacity: .8; }
 .install-app { margin: 0 0 16px; }
+
+/* Welkomstvenster: ✕ rechtsboven (iPad heeft geen Esc) */
+.wiz-close {
+  position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 18px;
+}
+.wiz-close:active { background: var(--bg); }
+.wiz-step h2 { padding-right: 40px; }

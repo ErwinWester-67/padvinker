@@ -115,6 +115,14 @@ export function initOnboarding(ctx) {
   }
   function closeWizard() { markSeen(); wiz.close(); }
   wiz.addEventListener('cancel', () => markSeen()); // Esc
+  // ✕ rechtsboven of naast het venster tikken: stoppen (later verder via
+  // Instellingen). Op een iPad zonder toetsenbord is er geen Esc.
+  $('#wiz-close').addEventListener('click', () => closeWizard());
+  wiz.addEventListener('click', (e) => {
+    if (e.target !== wiz) return;
+    const r = wiz.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeWizard();
+  });
 
   $('#wiz-invited').addEventListener('click', () => step('paste'));
   $('#wiz-own').addEventListener('click', () => closeWizard());
