@@ -65,15 +65,38 @@ function thumb(imageId) {
   });
   return img;
 }
-// Foto sluiten: tikken op de foto (knop in het formulier) of ernaast (achtergrond).
-$('#photo-dialog').addEventListener('click', (e) => {
-  if (e.target === e.currentTarget) e.currentTarget.close();
-});
+// Potlood: het product wijzigen (naam, afdeling, gangpad, foto). Overal dezelfde knop;
+// tikken op de rij zelf blijft kiezen of afvinken.
+function editBtn(productId, name) {
+  return h('button', {
+    type: 'button', class: 'icon-btn edit-btn', title: 'Wijzigen', 'aria-label': `${name} wijzigen`,
+    onclick: (e) => { e.stopPropagation(); editProduct(productId); },
+  }, '✎\uFE0E');
+}
+// Klik of toets binnen een rij die niet voor de rij zelf bedoeld is (foto, potlood).
+const notForRow = (e) => !!e.target.closest('.thumb, .edit-btn');
+
+// Foto sluiten: tikken waar dan ook (de foto vult het scherm).
+$('#photo-dialog').addEventListener('click', (e) => e.currentTarget.close());
+
+// Venster: een tik naast het venster (op de achtergrond) roept onOutside aan.
+// Alleen klikken op de dialoog zelf tellen: keuzelijsten en knoppen erin niet.
+function closeOnBackdrop(dialog, onOutside = () => dialog.close()) {
+  dialog.addEventListener('click', (e) => {
+    if (e.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (!inside) onOutside();
+  });
+}
 
 // ---------- Schermen ----------
 let currentView = 'compose';
+const THEME_COLOR = { compose: '#6B2D6F', shop: '#3A6B1E' };
 function showView(name) {
   currentView = name;
+  document.body.dataset.view = name; // kleur en tint per scherm (styles.css)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[name] || THEME_COLOR.compose);
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.dataset.view === name);
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
   if (name === 'shop') startShopVisit();
@@ -199,13 +222,14 @@ function shopRow(item, storeId) {
   return h('li', {
     class: item.checked ? 'row shop-row checked' : 'row shop-row',
     role: 'button', tabindex: '0',
-    onclick: (e) => { if (!e.target.closest('.thumb')) toggleInShop(item); },
-    onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleInShop(item); } },
+    onclick: (e) => { if (!notForRow(e)) toggleInShop(item); },
+    onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleInShop(item); } },
   }, h('div', { class: 'row-main' },
     h('span', { class: 'check', 'aria-hidden': 'true' }, item.checked ? '✓' : ''),
     thumb(item.product.imageId),
     h('span', { class: 'name' }, item.product.name, where ? h('span', { class: 'dept' }, where) : null),
-    item.qty ? h('span', { class: 'qty-text' }, item.qty) : null));
+    item.qty ? h('span', { class: 'qty-text' }, item.qty) : null,
+    editBtn(item.productId, item.product.name)));
 }
 
 function renderShop() {
@@ -282,16 +306,17 @@ function applyCollapsed() {
 }
 
 // Een rij om aan te tikken (Eerder gekocht, Gangbare artikelen): leeg rondje.
-function pickRow({ name, sub, imageId, extra, onPick }) {
+function pickRow({ productId, name, sub, imageId, extra, onPick }) {
   return h('li', {
     class: 'row pick-row', role: 'button', tabindex: '0', 'aria-label': `${name} op de lijst zetten`,
-    onclick: (e) => { if (!e.target.closest('.thumb')) onPick(); },
-    onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } },
+    onclick: (e) => { if (!notForRow(e)) onPick(); },
+    onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onPick(); } },
   }, h('div', { class: 'row-main' },
     h('span', { class: 'check', 'aria-hidden': 'true' }),
     imageId ? thumb(imageId) : null,
     h('span', { class: 'name' }, name, sub ? h('span', { class: 'dept' }, sub) : null),
-    extra || null));
+    extra || null,
+    productId ? editBtn(productId, name) : null));
 }
 
 // ---------- Eerder gekocht: aanvinken zet het op de lijst ----------
@@ -306,7 +331,7 @@ function renderHistory() {
   $('#history-count').textContent = !prev.length ? '' : query() ? `(${prev.length} van ${all.length})` : `(${prev.length})`;
   $('#history-more').hidden = prev.length <= historyShown;
   $('#history').replaceChildren(...prev.slice(0, historyShown).map((p) => pickRow({
-    name: p.name, sub: p.dept, imageId: p.imageId,
+    productId: p.id, name: p.name, sub: p.dept, imageId: p.imageId,
     extra: p.useCount ? h('span', { class: 'qty-text', title: 'Zo vaak op de lijst gezet' }, `${p.useCount}×`) : null,
     onPick: () => { m.addToList(state, p.id); q.value = ''; changed(); },
   })));
@@ -340,6 +365,8 @@ function fillAisleList() {
   const store = m.listStores(state).find((s) => m.norm(s.name) === m.norm($('#import-store').value));
   $('#import-aisle-list').replaceChildren(...(store ? store.spots : []).map((sp) => h('option', { value: sp.name })));
 }
+
+closeOnBackdrop(impDlg); // ernaast tikken = Annuleren
 
 $('#import-open').addEventListener('click', () => {
   $('#import-text').value = '';
@@ -462,9 +489,10 @@ function renderCompose() {
           onclick: () => { m.removeItem(state, item.id); changed(); },
         }, '✓'),
         thumb(item.product.imageId),
-        h('span', { class: 'name', onclick: () => editProduct(item.product.id) },
+        h('span', { class: 'name' },
           item.product.name, sub ? h('span', { class: 'dept' }, sub) : null),
-        qty),
+        qty,
+        editBtn(item.productId, item.product.name)),
       chips);
   }));
 }
@@ -498,9 +526,29 @@ async function editProduct(id) {
   }));
   showDialogPhoto(await imageUrl(p.imageId));
   $('#photo-input').value = '';
+  editing.snapshot = dialogValues();
   dlg.returnValue = '';
   dlg.showModal();
 }
+
+// Wat er in het venster staat, om wijzigingen te herkennen.
+function dialogValues() {
+  return JSON.stringify([form.elements.name.value, form.elements.dept.value,
+    [...$('#spot-pickers').querySelectorAll('select')].map((s) => s.value)]);
+}
+function dialogChanged() {
+  return !!editing && (editing.newBlob || editing.removed || dialogValues() !== editing.snapshot);
+}
+
+// Ernaast tikken: zonder wijzigingen sluiten, anders eerst vragen.
+closeOnBackdrop(dlg, () => {
+  if (dialogChanged() && confirm('Wijzigingen bewaren?\n\nOK = bewaren, Annuleren = weggooien.')) {
+    form.requestSubmit(form.querySelector('button[value="save"]'));
+    return;
+  }
+  editing = null;
+  dlg.close();
+});
 
 $('#photo-input').addEventListener('change', async (e) => {
   const file = e.target.files[0];

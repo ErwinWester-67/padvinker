@@ -14,16 +14,12 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body data-view="compose">
   <header class="topbar">
     <h1><img class="logo" src="icons/pin.svg" alt="">Padvinker</h1>
+    <p class="tagline">je boodschappenlijst, op volgorde van je route</p>
     <button id="settings-open" type="button" class="topbar-btn" aria-label="Instellingen">&#x2699;&#xFE0E;<span id="sync-dot" class="sync-dot" hidden></span></button>
   </header>
-
-  <nav class="tabs" role="tablist">
-    <button class="tab active" data-view="compose" role="tab">Samenstellen</button>
-    <button class="tab" data-view="shop" role="tab">Winkel</button>
-  </nav>
 
   <main>
     <section id="view-compose" class="view">
@@ -34,7 +30,7 @@
       <section id="list-panel" class="panel collapsible" data-key="list">
         <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Op de lijst <span id="list-count" class="count"></span></button></h2>
         <div class="panel-body">
-          <p id="empty" class="empty" hidden>De lijst is leeg. Typ hierboven een product, of vink hieronder iets aan.</p>
+          <p id="empty" class="empty" hidden>Nog niets op je boodschappenlijst. Typ hierboven wat je nodig hebt, of tik hieronder op iets dat je eerder kocht.</p>
           <ul id="list" class="list"></ul>
         </div>
       </section>
@@ -60,7 +56,7 @@
       <p id="shop-nostore" class="empty" hidden>Maak eerst een winkel aan via de knop Winkels.</p>
       <section id="shop-panel" class="panel">
         <h2 class="panel-title">Nog te halen <span id="shop-count" class="count"></span></h2>
-        <p id="shop-empty" class="empty" hidden>Niets meer te halen.</p>
+        <p id="shop-empty" class="empty" hidden>Niets meer te halen: je boodschappenlijst is af.</p>
         <ul id="shop-list" class="list"></ul>
       </section>
       <section id="basket-wrap" class="panel" hidden>
@@ -178,9 +174,20 @@
     </section>
   </main>
 
+  <nav class="tabbar" role="tablist">
+    <button class="tab active" data-view="compose" role="tab">
+      <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+      <span>Boodschappenlijst</span>
+    </button>
+    <button class="tab" data-view="shop" role="tab">
+      <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 4h2.3l2.4 10.3a1 1 0 0 0 1 .7h8.7a1 1 0 0 0 1-.8L19.7 8H6"/><circle cx="9" cy="19.2" r="1.4"/><circle cx="17" cy="19.2" r="1.4"/></svg>
+      <span>In de winkel</span>
+    </button>
+  </nav>
+
   <dialog id="product-dialog">
     <form method="dialog" class="dialog-form">
-      <h2>Product</h2>
+      <h2>Wijzigen</h2>
       <label>Naam <input name="name" autocapitalize="sentences" required></label>
       <label>Afdeling <input name="dept" list="dept-list" placeholder="bijv. zuivel"></label>
       <datalist id="dept-list"></datalist>
@@ -240,8 +247,8 @@
     </div>
   </dialog>
 
-  <dialog id="photo-dialog" class="photo-dialog">
-    <form method="dialog"><button class="photo-close" aria-label="Sluiten"><img id="photo-big" alt=""></button></form>
+  <dialog id="photo-dialog" class="photo-dialog" aria-label="Foto (tik om te sluiten)">
+    <img id="photo-big" alt="">
   </dialog>
 
   <script type="module" src="js/app.js"></script>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Padvinker: zwevende boodschappen (lijntekeningen), als tegel herhaald. Kleur komt uit CSS (mask). -->
+  <!-- brood -->
+  <g transform="translate(14 18) rotate(-12 20 20)"><path d="M2 16c0-6 4-10 10-10h16c6 0 10 4 10 10 0 3-2 4-3 4v14H5V20c-1 0-3-1-3-4z"/><path d="M12 11l4 6M20 11l4 6M28 11l4 6"/></g>
+  <!-- melkpak -->
+  <g transform="translate(118 8) rotate(10 20 20)"><path d="M8 14h22v26H8zM8 14l5-8h12l5 8M13 6V2h12v4"/><circle cx="19" cy="27" r="5"/></g>
+  <!-- appel -->
+  <g transform="translate(222 26) rotate(-8 20 20)"><path d="M20 12c-4-3-12-2-12 8 0 9 6 16 12 14 6 2 12-5 12-14 0-10-8-11-12-8z"/><path d="M20 12c0-4 2-6 4-7M22 7c3-3 7-2 8 0-3 2-6 2-8 0z"/></g>
+  <!-- wortel -->
+  <g transform="translate(306 4) rotate(14 20 20)"><path d="M8 34L28 14c3-3 7 1 4 4L12 38c-2 2-6-2-4-4z"/><path d="M30 12c0-5 2-8 4-9M31 13c4-2 7-2 9 0M30 12c-2-3-5-4-7-4M16 26l3 3M21 21l3 3"/></g>
+  <!-- fles -->
+  <g transform="translate(54 108) rotate(18 20 20)"><path d="M16 2h8v8c4 2 6 5 6 10v20H10V20c0-5 2-8 6-10zM10 24h20v8H10z"/></g>
+  <!-- kaas -->
+  <g transform="translate(160 118) rotate(-6 20 20)"><path d="M4 34V22L36 10v24zM4 22l32-12"/><circle cx="14" cy="28" r="2.5"/><circle cx="26" cy="24" r="3"/><circle cx="30" cy="31" r="1.5"/></g>
+  <!-- eieren -->
+  <g transform="translate(262 104) rotate(-16 20 20)"><path d="M12 6c5 0 8 9 8 14s-4 8-8 8-8-3-8-8 3-14 8-14z"/><path d="M28 12c5 0 8 9 8 14s-4 8-8 8-8-3-8-8 3-14 8-14z"/></g>
+  <!-- banaan -->
+  <g transform="translate(4 210) rotate(-4 20 20)"><path d="M4 10c4 16 20 24 34 16-2-2-5-2-8-1-10 3-20-4-24-15zM4 10l-1-4"/></g>
+  <!-- blik -->
+  <g transform="translate(108 214) rotate(12 20 20)"><path d="M8 8a12 4 0 0 0 24 0a12 4 0 0 0-24 0zM8 8v24a12 4 0 0 0 24 0V8M8 16a12 4 0 0 0 24 0"/></g>
+  <!-- mandje -->
+  <g transform="translate(212 206) rotate(-10 20 20)"><path d="M4 16h32l-4 20H8zM10 16l8-12M30 16l-8-12M14 22v8M20 22v8M26 22v8"/></g>
+  <!-- citroen -->
+  <g transform="translate(306 214) rotate(24 20 20)"><path d="M2 20l4-2c2-8 10-12 14-12s12 4 14 12l4 2-4 2c-2 8-10 12-14 12S8 30 6 22z"/></g>
+  <!-- kopje -->
+  <g transform="translate(62 302) rotate(6 20 20)"><path d="M6 14h24v12a8 8 0 0 1-8 8h-8a8 8 0 0 1-8-8zM30 17h3a4 4 0 0 1 0 8h-3M12 4c-2 2 2 4 0 6M18 4c-2 2 2 4 0 6M24 4c-2 2 2 4 0 6"/></g>
+  <!-- peer -->
+  <g transform="translate(176 300) rotate(-14 20 20)"><path d="M20 6c-3 0-4 4-4 8 0 3-6 6-6 13 0 6 5 10 10 10s10-4 10-10c0-7-6-10-6-13 0-4-1-8-4-8zM20 6V2"/></g>
+  <!-- broccoli -->
+  <g transform="translate(282 296) rotate(8 20 20)"><path d="M16 36V24h8v12zM12 24a6 6 0 0 1 0-12 7 7 0 0 1 14-2 6 6 0 0 1 4 12 6 6 0 0 1-6 2"/></g>
+</svg>
