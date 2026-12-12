@@ -1,4 +1,5 @@
 // Padvinker - schermen. Stap 2: Samenstellen (lokaal opgeslagen).
+import { VERSION } from './version.js';
 import * as m from './model.js';
 import { CATALOG, catalogItem, searchCatalog, defaultQty } from './catalog.js';
 import { initStores } from './ui-stores.js';
@@ -717,7 +718,38 @@ settings.onPasteInvite(() => onboarding.pasteInvite());
 onInstallAvailable((can) => { $('#install-app').hidden = !can; });
 $('#install-app').addEventListener('click', () => promptInstall());
 
-// ---------- Offline: service worker ----------
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Padvinker: service worker niet geregistreerd', err));
+// ---------- Offline: service worker en versie ----------
+const swReady = 'serviceWorker' in navigator
+  ? navigator.serviceWorker.register('./sw.js').catch((err) => { console.warn('Padvinker: service worker niet geregistreerd', err); return null; })
+  : Promise.resolve(null);
+
+$('#app-version').textContent = `Padvinker ${VERSION}`;
+function updateMsg(text, kind = 'info') {
+  const el = $('#update-msg');
+  el.textContent = text; el.className = `form-msg ${kind}`; el.hidden = !text;
 }
+// Zoeken naar een nieuwe versie: de service worker haalt hem binnen (sw.js
+// neemt het direct over); daarna herladen = de nieuwe versie gebruiken.
+$('#update-check').addEventListener('click', async () => {
+  const reg = await swReady;
+  if (!reg) { updateMsg('Bijwerken kan hier niet (geen service worker).', 'error'); return; }
+  updateMsg('Zoeken…');
+  try {
+    await reg.update();
+    const sw = reg.installing || reg.waiting;
+    if (!sw) { updateMsg('Je hebt de nieuwste versie.', 'ok'); return; }
+    updateMsg('Nieuwe versie wordt geladen…');
+    await new Promise((resolve, reject) => {
+      if (sw.state === 'activated') return resolve();
+      sw.addEventListener('statechange', () => {
+        if (sw.state === 'activated') resolve();
+        if (sw.state === 'redundant') reject(new Error('mislukt'));
+      });
+    });
+    updateMsg('Nieuwe versie geladen.', 'ok');
+    $('#update-reload').hidden = false;
+  } catch {
+    updateMsg('Zoeken lukte niet. Controleer je internetverbinding en probeer het opnieuw.', 'error');
+  }
+});
+$('#update-reload').addEventListener('click', () => location.reload());

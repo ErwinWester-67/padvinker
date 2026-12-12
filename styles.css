@@ -520,3 +520,9 @@ body.welcome-open { overflow: hidden; }
 /* Waar bewaren we onze lijst?: knop Uitnodiging plakken */
 .invite-start { display: grid; gap: 6px; justify-items: start; }
 .invite-start .hint { margin: 0; }
+
+/* Versie onderaan Instellingen */
+.app-version { margin: 24px 4px 8px; font-size: var(--fs-small); color: var(--muted); text-align: center; }
+.app-version .link-btn { font-size: var(--fs-small); padding: 4px; }
+.app-version .form-msg { margin: 6px 0 0; }
+.app-version #update-reload { margin-top: 8px; }
