@@ -107,6 +107,13 @@ alter table public.list    enable row level security;
 
 revoke all on public.members, public.invites, public.list from anon;
 
+-- Nieuwe Supabase-projecten geven ingelogde gebruikers niet meer vanzelf
+-- toegang tot nieuwe tabellen. Welke rijen iemand ziet, bepalen de regels
+-- hieronder (Row Level Security).
+grant select, update         on public.list    to authenticated;
+grant select, delete         on public.members to authenticated;
+grant select, insert, delete on public.invites to authenticated;
+
 drop policy if exists "leden zien leden" on public.members;
 create policy "leden zien leden" on public.members
   for select to authenticated using (public.is_member());
