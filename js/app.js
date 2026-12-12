@@ -122,7 +122,7 @@ const stores = initStores({ getState: () => state, h, changed, allDepartments })
 
 // ---------- Instellingen (⚙) ----------
 let viewBeforeSettings = 'compose';
-const settings = initSettings({ onBack: () => showView(viewBeforeSettings) });
+const settings = initSettings({ onBack: () => showView(viewBeforeSettings), expand: (sel) => openBox(sel) });
 $('#settings-open').addEventListener('click', () => {
   if (currentView !== 'settings') viewBeforeSettings = currentView;
   showView('settings');
@@ -702,7 +702,7 @@ sync.syncNow();
 // ---------- Welkom, uitnodiging en installeren (onboarding.js) ----------
 const onboarding = initOnboarding({
   hasData: () => Object.values(state.products).some((p) => !p.deleted),
-  onLinked: () => { adapter.reset(); sync.restart(); },
+  onLinked: () => { adapter.reset(); sync.restart(); if (currentView === 'settings') settings.render(); },
   // Eigenaar: naar Instellingen, bij Waar bewaren we onze lijst → Geavanceerd.
   onOwner: () => {
     sessionStorage.setItem('padvinker.collapsed.group-family', '0');
@@ -713,6 +713,7 @@ const onboarding = initOnboarding({
   },
 });
 onboarding.start(settings.takeLinkFromUrl());
+settings.onLinkPasted((text) => onboarding.useLink(text));
 onInstallAvailable((can) => { $('#install-app').hidden = !can; });
 $('#install-app').addEventListener('click', () => promptInstall());
 

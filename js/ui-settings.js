@@ -23,17 +23,24 @@ function el(tag, attrs = {}, ...children) {
 }
 
 // Het bericht dat je via WhatsApp, Berichten of mail stuurt. De link bevat het
-// e-mailadres; de welkomstpagina en de wizard doen de rest.
-export function inviteText(link) {
-  return [
+// e-mailadres; de welkomstpagina en de wizard doen de rest. again = het gezinslid
+// heeft al een account en wil (opnieuw) koppelen, bijv. op een nieuw apparaat.
+export function inviteText(link, { again = false } = {}) {
+  return (again ? [
+    'Hier is je link om Padvinker (opnieuw) te koppelen aan onze boodschappenlijst.',
+    'Open hem op je telefoon of iPad en log in met je wachtwoord:',
+    link,
+  ] : [
     'Je bent uitgenodigd voor onze boodschappenlijst in Padvinker.',
     'Open deze link op je telefoon en volg de stappen:',
     link,
-  ].join('\n');
+  ]).join('\n');
 }
 
-export function initSettings({ onBack }) {
+// expand(sel): klap een paneel open (inklappen zit in app.js).
+export function initSettings({ onBack, expand = () => {} }) {
   let signupMode = false;
+  let linkPasted = null;      // een herkende koppellink gaat naar de welkomstwizard
   let accountChanged = () => {};
   let syncNow = () => {};
   let lastSync = { kind: 'uit' };
@@ -58,6 +65,14 @@ export function initSettings({ onBack }) {
 
   $('#backend-link').addEventListener('input', () => {
     const b = parseLink($('#backend-link').value);
+    if (b && linkPasted) {
+      // Meteen door: koppelen en inloggen/account aanmaken in de wizard.
+      const text = $('#backend-link').value;
+      $('#backend-link').value = '';
+      msg($('#backend-msg'), '');
+      linkPasted(text);
+      return;
+    }
     if (b) {
       $('#backend-url').value = b.url;
       $('#backend-key').value = b.key;
@@ -167,6 +182,7 @@ export function initSettings({ onBack }) {
     msg($('#account-msg'), '');
     if (!st.email) {
       $('#login-form').hidden = false;
+      expand('[data-key="account"]'); // niet ingelogd: Account meteen open
       return;
     }
     $('#account-in').hidden = false;
@@ -202,6 +218,8 @@ export function initSettings({ onBack }) {
       return el('li', { class: 'row family-row' },
         el('div', { class: 'row-main' },
           el('span', { class: 'who' }, label, el('span', { class: 'role' }, x.role === 'owner' ? 'eigenaar' : 'lid')),
+          // Opnieuw koppelen (nieuw apparaat): link die bij Inloggen begint.
+          el('button', { type: 'button', class: 'small-btn', title: 'Link om opnieuw te koppelen', onclick: () => shareInvite(x.email, { again: true }) }, 'Delen'),
           iAmOwner && !isMe
             ? el('button', { type: 'button', class: 'icon-btn', title: 'Uit het gezin halen', 'aria-label': `${x.email} uit het gezin halen`, onclick: () => doRemove(x) }, '✕\uFE0E')
             : null));
@@ -219,10 +237,10 @@ export function initSettings({ onBack }) {
     }
   }
 
-  async function shareInvite(email) {
+  async function shareInvite(email, { again = false } = {}) {
     const b = getBackend();
     if (!b) return;
-    const text = inviteText(makeLink(b, location.origin + location.pathname, email));
+    const text = inviteText(makeLink(b, location.origin + location.pathname, email, { login: again }), { again });
     try {
       if (navigator.share) await navigator.share({ title: 'Uitnodiging Padvinker', text });
       else {
@@ -321,6 +339,7 @@ export function initSettings({ onBack }) {
     validate: validateBackend,
     onAccountChange: (fn) => { accountChanged = fn; },
     onSyncNow: (fn) => { syncNow = fn; },
+    onLinkPasted: (fn) => { linkPasted = fn; },
     syncStatus: (st) => { lastSync = st; showSync(); },
   };
 }

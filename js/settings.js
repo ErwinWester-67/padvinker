@@ -52,28 +52,45 @@ function jwtRole(key) {
 // ---------- Koppellink ----------
 // https://…/padvinker/#koppel=<base64url van {"u":…,"k":…,"e":…}>
 // e = e-mailadres van de uitgenodigde (optioneel; vult het aanmeldformulier in).
+// l = 1: heeft al een account (de wizard begint bij Inloggen).
 // Het deel na # wordt niet naar de webserver gestuurd.
 
-export function makeLink(b, base = location.origin + location.pathname, email = '') {
+export function makeLink(b, base = location.origin + location.pathname, email = '', { login = false } = {}) {
   const data = { u: b.url, k: b.key };
   if (email) data.e = String(email).trim().toLowerCase();
+  if (login) data.l = 1;
   return `${base}#${LINK_PARAM}=${toB64url(JSON.stringify(data))}`;
 }
 
 // Herkent een volledige koppellink, alleen het deel na #, of alleen de code.
-// Geeft { url, key, email } (email kan leeg zijn) of null.
+// Geeft { url, key, email, login } (email kan leeg zijn) of null.
+// Ook een link die een mailprogramma heeft "verpakt" (Outlook Safe Links,
+// Gmail en dergelijke: …?url=https%3A%2F%2F…%23koppel%3D…) wordt herkend.
 export function parseLink(text) {
   text = String(text || '').trim();
   if (!text) return null;
-  const m = text.match(new RegExp(`(?:^|[#&])${LINK_PARAM}=([A-Za-z0-9_-]+)`));
-  const code = m ? m[1] : (/^[A-Za-z0-9_-]{20,}$/.test(text) ? text : null);
+  const code = findCode(text);
   if (!code) return null;
   try {
-    const { u, k, e } = JSON.parse(fromB64url(code));
-    return { ...validateBackend({ url: u, key: k }), email: typeof e === 'string' ? e : '' };
+    const { u, k, e, l } = JSON.parse(fromB64url(code));
+    return { ...validateBackend({ url: u, key: k }), email: typeof e === 'string' ? e : '', login: l === 1 };
   } catch {
     return null;
   }
+}
+
+function findCode(text) {
+  const re = new RegExp(`(?:^|[#&?\\s])${LINK_PARAM}=([A-Za-z0-9_-]+)`);
+  let t = text;
+  for (let i = 0; i < 4; i++) {           // hooguit een paar keer uitpakken
+    const m = t.match(re);
+    if (m) return m[1];
+    let next;
+    try { next = decodeURIComponent(t); } catch { next = t.replace(/%23/gi, '#').replace(/%3D/gi, '=').replace(/%26/gi, '&'); }
+    if (next === t) break;
+    t = next;
+  }
+  return /^[A-Za-z0-9_-]{20,}$/.test(text) ? text : null;
 }
 
 function toB64url(s) {

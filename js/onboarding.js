@@ -104,7 +104,7 @@ export function initOnboarding(ctx) {
       checkPasted();
     }
     if (name === 'account') {
-      setMode(true);
+      setMode(!invite?.login);           // al een account? dan Inloggen
       $('#wiz-email').value = invite?.email || '';
       msg($('#wiz-msg'), '');
     }
@@ -192,5 +192,12 @@ export function initOnboarding(ctx) {
     else if (!seen) openWizard('start');
   }
 
-  return { start, openWizard };
+  // Koppellink geplakt in Instellingen: dezelfde stappen als de uitnodiging.
+  function useLink(text) {
+    inviteText = text;
+    invite = parseLink(text);
+    openWizard('paste');
+  }
+
+  return { start, openWizard, useLink };
 }
