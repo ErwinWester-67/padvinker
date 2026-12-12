@@ -91,7 +91,7 @@ export function addToList(state, productId, { qty = '', note = '' } = {}, t = Da
   const item = { id: uid(), productId, qty, note, checked: false, checkedAt: null, updatedAt: t };
   state.list[item.id] = item;
   const p = state.products[productId];
-  if (p) updateProduct(state, productId, { useCount: (p.useCount || 0) + 1, lastUsedAt: t }, t);
+  if (p) updateProduct(state, productId, { lastUsedAt: t }, t);
   return item;
 }
 
@@ -147,7 +147,14 @@ export function updateItem(state, id, changes, t = Date.now()) {
   return i;
 }
 
+// Afvinken in de winkel = gekocht: de teller (useCount, "4× gekocht") gaat
+// omhoog; vinkje weer weghalen zet hem terug.
 export function setChecked(state, id, checked, t = Date.now()) {
+  const i = state.list[id];
+  if (i && !!i.checked !== !!checked) {
+    const p = state.products[i.productId];
+    if (p) updateProduct(state, p.id, { useCount: Math.max(0, (p.useCount || 0) + (checked ? 1 : -1)) }, t);
+  }
   return updateItem(state, id, { checked, checkedAt: checked ? t : null }, t);
 }
 

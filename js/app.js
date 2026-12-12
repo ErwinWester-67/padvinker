@@ -437,7 +437,7 @@ function renderHistory() {
   $('#history-more').hidden = prev.length <= historyShown;
   const row = (p) => pickRow({
     productId: p.id, name: p.name, sub: p.dept, imageId: p.imageId,
-    extra: p.useCount ? h('span', { class: 'qty-text', title: 'Zo vaak op de lijst gezet' }, `${p.useCount}× gekocht`) : null,
+    extra: p.useCount ? h('span', { class: 'qty-text', title: 'Zo vaak afgevinkt in de winkel' }, `${p.useCount}× gekocht`) : null,
     onPick: () => { m.addToList(state, p.id); q.value = ''; changed(); q.focus(); },
   });
   const shown = prev.slice(0, historyShown);
