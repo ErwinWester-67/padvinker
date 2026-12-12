@@ -28,8 +28,10 @@
         <button id="q-clear" type="button" class="search-clear" aria-label="Zoekveld leegmaken" hidden>✕&#xFE0E;</button>
         <p id="search-hint" class="search-hint" hidden></p>
       </div>
+      <!-- Winkel voor de gangpadvolgorde (alleen zichtbaar bij sorteren op Gangpad) -->
+      <div id="compose-stores" class="store-bar" hidden></div>
       <section id="list-panel" class="panel collapsible" data-key="list">
-        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Op de lijst <span id="list-count" class="count"></span></button><span class="seg" id="list-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle">Gangpad</button></span><span id="list-sort-hint" class="panel-hint" hidden></span></h2>
+        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Op de lijst <span id="list-count" class="count"></span></button><span class="seg" id="list-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle">Gangpad</button></span></h2>
         <div class="panel-body">
           <p id="empty" class="empty" hidden>Nog niets op je boodschappenlijst. Typ hierboven wat je nodig hebt, of tik hieronder op iets dat je eerder kocht.</p>
           <ul id="list" class="list"></ul>
@@ -50,9 +52,7 @@
     </section>
 
     <section id="view-shop" class="view" hidden>
-      <div class="shop-bar">
-        <select id="shop-store" aria-label="Winkel"></select>
-      </div>
+      <div id="shop-stores" class="store-bar"></div>
       <p id="shop-nostore" class="empty" hidden>Nog geen winkel. Maak er een aan bij Instellingen, met de gangpaden in de volgorde waarin je loopt.</p>
       <button id="manage-stores" type="button" class="link-btn">Winkels en gangpaden instellen</button>
       <section id="shop-panel" class="panel fixed">
@@ -71,9 +71,9 @@
       <button id="settings-back" type="button" class="link-btn">← Terug</button>
       <button id="install-app" type="button" class="primary wide install-app" hidden>Padvinker installeren</button>
 
-      <div id="group-stores" class="settings-group stores" data-key="group-stores">
+      <div id="group-stores" class="settings-group stores fixed" data-key="group-stores">
         <h2 class="group-title"><span aria-hidden="true">🏪</span> Winkels en gangpaden</h2>
-      <section class="panel" data-key="stores">
+      <section class="panel fixed" data-key="stores">
         <h2 class="panel-title">Winkels</h2>
         <p id="stores-empty" class="hint" hidden>Nog geen winkels. Voeg er hieronder een toe.</p>
         <div id="store-chips" class="chips store-chips" role="group" aria-label="Winkel kiezen om te bewerken"></div>

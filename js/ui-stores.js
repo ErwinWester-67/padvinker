@@ -2,7 +2,8 @@
 // In het model heten gangpaden "spots".
 import * as m from './model.js';
 
-// ctx = { getState, h, changed, allDepartments }  (staat in Instellingen)
+// ctx = { getState, h, changed, allDepartments, getStoreId, setStoreId }  (staat in
+// Instellingen). De gekozen winkel is dezelfde als in de winkellijst (app.js).
 export function initStores(ctx) {
   const { h } = ctx;
   const $ = (sel) => document.querySelector(sel);
@@ -29,6 +30,7 @@ export function initStores(ctx) {
     input.value = '';
     adding = false;
     ctx.changed();
+    ctx.setStoreId(storeId);
   });
 
   nameInput.addEventListener('change', () => {
@@ -139,11 +141,11 @@ export function initStores(ctx) {
   function render() {
     if (drag) { renderLater = true; return; }
     const stores = m.listStores(st());
-    if (!stores.some((s) => s.id === storeId)) storeId = stores[0]?.id || null;
+    storeId = ctx.getStoreId();
     // Knopjes per winkel, en "+ Winkel" voor het invoerveld.
     chipsEl.replaceChildren(...stores.map((s) => h('button', {
       type: 'button', class: s.id === storeId ? 'chip on' : 'chip', 'aria-pressed': String(s.id === storeId),
-      onclick: () => { storeId = s.id; openDepts = null; render(); },
+      onclick: () => { openDepts = null; ctx.setStoreId(s.id); },
     }, s.name)), h('button', {
       type: 'button', class: adding ? 'chip add on' : 'chip add', 'aria-expanded': String(adding),
       onclick: () => { adding = !adding; render(); if (adding) $('#store-new').focus(); },
@@ -163,6 +165,6 @@ export function initStores(ctx) {
 
   return {
     render,
-    open(id) { if (id) storeId = id; openDepts = null; render(); },
+    open() { openDepts = null; render(); },
   };
 }

@@ -119,7 +119,7 @@ function allDepartments() {
     .sort((a, b) => a.localeCompare(b, 'nl'));
 }
 
-const stores = initStores({ getState: () => state, h, changed, allDepartments });
+const stores = initStores({ getState: () => state, h, changed, allDepartments, getStoreId: () => shopStoreId(), setStoreId: (id) => setStoreId(id) });
 
 // ---------- Instellingen (⚙) ----------
 let viewBeforeSettings = 'compose';
@@ -196,7 +196,6 @@ window.addEventListener('online', () => sync.syncNow());
 
 // ---------- Winkel: lijst op routevolgorde ----------
 const STORE_KEY = 'padvinker.storeId';
-const shopSelect = $('#shop-store');
 let visit = null;
 
 function shopStoreId() {
@@ -212,16 +211,29 @@ function startShopVisit() {
   visit = id ? m.startVisit(id, m.listItems(state).filter((i) => !i.checked).length) : null;
 }
 
-shopSelect.addEventListener('change', () => {
-  localStorage.setItem(STORE_KEY, shopSelect.value);
-  startShopVisit();
+// Eén gekozen winkel voor de hele app (per apparaat onthouden): de winkellijst,
+// de gangpadvolgorde en wat je in Instellingen bewerkt.
+function setStoreId(id) {
+  if (!id || id === shopStoreId()) { render(); return; }
+  localStorage.setItem(STORE_KEY, id);
+  if (currentView === 'shop') startShopVisit();
   render();
-});
+}
+
+// Rij winkelknopjes ("Winkel: [AH] [Jumbo]"), zelfde als in Instellingen.
+function renderStoreBar(el) {
+  const list = m.listStores(state);
+  const cur = shopStoreId();
+  el.replaceChildren(
+    h('span', { class: 'store-bar-label' }, 'Winkel:'),
+    h('div', { class: 'chips store-chips', role: 'group', 'aria-label': 'Winkel kiezen' }, ...list.map((s) => h('button', {
+      type: 'button', class: s.id === cur ? 'chip on' : 'chip', 'aria-pressed': String(s.id === cur),
+      onclick: () => setStoreId(s.id),
+    }, s.name))));
+}
 // Winkels en gangpaden stel je in bij Instellingen; terug brengt je naar de winkel.
 $('#manage-stores').addEventListener('click', () => {
-  openBox('#group-stores');
-  openBox('[data-key="stores"]');
-  stores.open(shopStoreId());
+  stores.open();
   viewBeforeSettings = 'shop';
   showView('settings');
   window.scrollTo(0, 0);
@@ -283,9 +295,8 @@ function withAisleSeps(items, storeId, row) {
 function renderShop() {
   const list = m.listStores(state);
   const storeId = shopStoreId();
-  shopSelect.replaceChildren(...list.map((s) => h('option', { value: s.id }, s.name)));
-  shopSelect.value = storeId || '';
-  shopSelect.hidden = !storeId;
+  renderStoreBar($('#shop-stores'));
+  $('#shop-stores').hidden = !list.length;
   $('#shop-nostore').hidden = !!storeId;
   $('#shop-panel').hidden = !storeId;
   const items = storeId ? m.listItems(state) : [];
@@ -380,7 +391,7 @@ function setCollapsed(box, collapsed) {
   applyCollapsed();
 }
 function openBox(sel) { const box = document.querySelector(sel); if (box) setCollapsed(box, false); }
-for (const box of document.querySelectorAll('.panel:not(.fixed), .settings-group')) makeCollapsible(box);
+for (const box of document.querySelectorAll('.panel:not(.fixed), .settings-group:not(.fixed)')) makeCollapsible(box);
 
 // Tijdens zoeken blijven de panelen van de boodschappenlijst open.
 function applyCollapsed() {
@@ -596,9 +607,10 @@ function renderCompose() {
       b.title = storeId ? 'Op volgorde van de gangpaden' : 'Maak eerst een winkel aan (Instellingen)';
     }
   }
-  const hint = $('#list-sort-hint');
-  hint.hidden = !byAisle || !!query();
-  if (byAisle) hint.textContent = `volgorde van ${state.stores[storeId].name}`;
+  // Winkelknopjes bovenaan als een lijst op Gangpad staat.
+  const histAisle = !!storeId && localStorage.getItem(HISTORY_SORT_KEY) === 'aisle';
+  $('#compose-stores').hidden = !(byAisle || histAisle) || !!query();
+  if (!$('#compose-stores').hidden) renderStoreBar($('#compose-stores'));
   const all = m.sortByName(m.listItems(state));
   const items = query() ? m.rankMatches(all, query(), (i) => i.product.name) : all;
   $('#empty').hidden = all.length > 0;

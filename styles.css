@@ -361,11 +361,11 @@ textarea {
 
 /* ---------- Winkellijst: scheidingslijn per gangpad ---------- */
 .aisle-sep {
-  display: flex; align-items: center; gap: 10px; margin: 14px 2px 8px;
-  font-size: var(--fs-small); font-weight: 700; color: var(--view-text);
+  display: flex; align-items: center; gap: 10px; margin: 10px 2px 6px;
+  font-size: var(--fs-small); font-weight: 400; color: var(--muted);
 }
 .aisle-sep:first-child { margin-top: 2px; }
-.aisle-sep::before, .aisle-sep::after { content: ""; flex: 1; border-top: 2px dotted currentColor; opacity: .45; }
+.aisle-sep::before, .aisle-sep::after { content: ""; flex: 1; border-top: 1px dotted currentColor; opacity: .4; }
 .aisle-sep span { max-width: 70%; text-align: center; overflow-wrap: anywhere; }
 
 /* ---------- Inklapbare groepen in Instellingen ---------- */
@@ -533,3 +533,8 @@ body.welcome-open { overflow: hidden; }
 
 /* Eerste koppeling: wat alleen op dit apparaat staat */
 .sync-only { font-weight: 600; }
+
+/* Winkelknopjes bovenaan (winkel, boodschappenlijst bij Gangpad) */
+.store-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; flex-wrap: wrap; }
+.store-bar-label { font-size: var(--fs-small); color: var(--muted); }
+.store-bar .store-chips { margin: 0; }
