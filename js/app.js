@@ -713,7 +713,7 @@ const onboarding = initOnboarding({
   },
 });
 onboarding.start(settings.takeLinkFromUrl());
-settings.onLinkPasted((text) => onboarding.useLink(text));
+settings.onPasteInvite(() => onboarding.pasteInvite());
 onInstallAvailable((can) => { $('#install-app').hidden = !can; });
 $('#install-app').addEventListener('click', () => promptInstall());
 

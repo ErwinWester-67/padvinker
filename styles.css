@@ -512,3 +512,7 @@ body.welcome-open { overflow: hidden; }
 }
 .wiz-close:active { background: var(--bg); }
 .wiz-step h2 { padding-right: 40px; }
+
+/* Waar bewaren we onze lijst?: knop Uitnodiging plakken */
+.invite-start { display: grid; gap: 6px; justify-items: start; }
+.invite-start .hint { margin: 0; }

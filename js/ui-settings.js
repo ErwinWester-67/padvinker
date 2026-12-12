@@ -25,10 +25,11 @@ function el(tag, attrs = {}, ...children) {
 // Het bericht dat je via WhatsApp, Berichten of mail stuurt. De link bevat het
 // e-mailadres; de welkomstpagina en de wizard doen de rest. again = het gezinslid
 // heeft al een account en wil (opnieuw) koppelen, bijv. op een nieuw apparaat.
-export function inviteText(link, { again = false } = {}) {
+// auto = de link bevat het geheime wachtwoord: inloggen gaat vanzelf.
+export function inviteText(link, { again = false, auto = false } = {}) {
   return (again ? [
     'Hier is je link om Padvinker (opnieuw) te koppelen aan onze boodschappenlijst.',
-    'Open hem op je telefoon of iPad en log in met je wachtwoord:',
+    auto ? 'Open hem op je telefoon of iPad en volg de stappen:' : 'Open hem op je telefoon of iPad en log in met je wachtwoord:',
     link,
   ] : [
     'Je bent uitgenodigd voor onze boodschappenlijst in Padvinker.',
@@ -40,7 +41,7 @@ export function inviteText(link, { again = false } = {}) {
 // expand(sel): klap een paneel open (inklappen zit in app.js).
 export function initSettings({ onBack, expand = () => {} }) {
   let signupMode = false;
-  let linkPasted = null;      // een herkende koppellink gaat naar de welkomstwizard
+  let pasteInvite = () => {}; // opent het plakvenster van de welkomstwizard
   let accountChanged = () => {};
   let syncNow = () => {};
   let lastSync = { kind: 'uit' };
@@ -58,59 +59,23 @@ export function initSettings({ onBack, expand = () => {} }) {
   $('#backend-edit').addEventListener('click', () => { editingBackend = true; render(); });
   $('#backend-cancel').addEventListener('click', () => {
     editingBackend = false;
-    $('#backend-link').value = '';
     msg($('#backend-msg'), '');
     render();
   });
 
-  $('#backend-link').addEventListener('input', () => {
-    const b = parseLink($('#backend-link').value);
-    if (b && linkPasted) {
-      // Meteen door: koppelen en inloggen/account aanmaken in de wizard.
-      const text = $('#backend-link').value;
-      $('#backend-link').value = '';
-      msg($('#backend-msg'), '');
-      linkPasted(text);
-      return;
-    }
-    if (b) {
-      $('#backend-url').value = b.url;
-      $('#backend-key').value = b.key;
-      msg($('#backend-msg'), 'Koppellink herkend. Tik op Opslaan.', 'ok');
-    } else if ($('#backend-link').value.trim()) {
-      msg($('#backend-msg'), 'Dit is geen geldige koppellink.', 'error');
-    } else {
-      msg($('#backend-msg'), '');
-    }
-  });
+  // Uitnodiging plakken: hetzelfde venster als bij de eerste start.
+  $('#backend-paste').addEventListener('click', () => pasteInvite());
 
   $('#backend-save').addEventListener('click', async () => {
     try {
       const before = getBackend();
       const v = setBackend({ url: $('#backend-url').value, key: $('#backend-key').value });
       if (!before || before.url !== v.url || before.key !== v.key) { await resetClient(); accountChanged(); }
-      $('#backend-link').value = '';
       editingBackend = false;
       msg($('#backend-msg'), 'Opgeslagen.', 'ok');
       render();
     } catch (err) {
       msg($('#backend-msg'), err.message, 'error');
-    }
-  });
-
-  $('#backend-share').addEventListener('click', async () => {
-    const b = getBackend();
-    if (!b) return;
-    const link = makeLink(b);
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: 'Padvinker koppellink', text: 'Open Padvinker, ga naar ⚙ Instellingen en plak deze koppellink:', url: link });
-      } else {
-        await navigator.clipboard.writeText(link);
-        msg($('#backend-msg'), 'Koppellink gekopieerd. Stuur hem naar je gezinsleden.', 'ok');
-      }
-    } catch (err) {
-      if (err?.name !== 'AbortError') msg($('#backend-msg'), `Delen lukte niet. De link is: ${link}`, 'info');
     }
   });
 
@@ -218,8 +183,9 @@ export function initSettings({ onBack, expand = () => {} }) {
       return el('li', { class: 'row family-row' },
         el('div', { class: 'row-main' },
           el('span', { class: 'who' }, label, el('span', { class: 'role' }, x.role === 'owner' ? 'eigenaar' : 'lid')),
-          // Opnieuw koppelen (nieuw apparaat): link die bij Inloggen begint.
-          el('button', { type: 'button', class: 'small-btn', title: 'Link om opnieuw te koppelen', onclick: () => shareInvite(x.email, { again: true }) }, 'Delen'),
+          // Opnieuw koppelen (nieuw apparaat). Met geheim: gaat vanzelf;
+          // zonder (eigenaar, oud account): de wizard begint bij Inloggen.
+          el('button', { type: 'button', class: 'small-btn', title: 'Link om opnieuw te koppelen', onclick: () => shareInvite(x.email, { again: true, secret: fam.secrets[x.email] }) }, 'Delen'),
           iAmOwner && !isMe
             ? el('button', { type: 'button', class: 'icon-btn', title: 'Uit het gezin halen', 'aria-label': `${x.email} uit het gezin halen`, onclick: () => doRemove(x) }, '✕\uFE0E')
             : null));
@@ -232,15 +198,16 @@ export function initSettings({ onBack, expand = () => {} }) {
         el('li', { class: 'row family-row' },
           el('div', { class: 'row-main' },
             el('span', { class: 'who' }, x.email),
-            el('button', { type: 'button', class: 'small-btn', onclick: () => shareInvite(x.email) }, 'Delen'),
+            el('button', { type: 'button', class: 'small-btn', onclick: () => shareInvite(x.email, { secret: fam.secrets[x.email] }) }, 'Delen'),
             el('button', { type: 'button', class: 'icon-btn', title: 'Uitnodiging intrekken', 'aria-label': `Uitnodiging voor ${x.email} intrekken`, onclick: () => doCancel(x.email) }, '✕\uFE0E')))));
     }
   }
 
-  async function shareInvite(email, { again = false } = {}) {
+  async function shareInvite(email, { again = false, secret = '' } = {}) {
     const b = getBackend();
     if (!b) return;
-    const text = inviteText(makeLink(b, location.origin + location.pathname, email, { login: again }), { again });
+    const link = makeLink(b, location.origin + location.pathname, email, { login: again && !secret, secret });
+    const text = inviteText(link, { again, auto: !!secret });
     try {
       if (navigator.share) await navigator.share({ title: 'Uitnodiging Padvinker', text });
       else {
@@ -248,17 +215,18 @@ export function initSettings({ onBack, expand = () => {} }) {
         msg($('#family-msg'), 'Uitnodiging gekopieerd. Plak hem in een bericht of mail.', 'ok');
       }
     } catch (err) {
-      if (err?.name !== 'AbortError') msg($('#family-msg'), 'Delen lukte niet. Gebruik Koppellink delen hierboven.', 'error');
+      if (err?.name !== 'AbortError') msg($('#family-msg'), `Delen lukte niet. Kopieer deze tekst en stuur hem zelf:\n${text}`, 'info');
     }
   }
 
   $('#invite-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      const email = await inviteMember($('#invite-email').value);
+      const { email, secret } = await inviteMember($('#invite-email').value);
       $('#invite-email').value = '';
-      msg($('#family-msg'), `${email} is uitgenodigd. Tik op Delen om de uitnodiging te sturen.`, 'ok');
+      msg($('#family-msg'), `${email} is uitgenodigd. Stuur de uitnodiging (of later via Delen).`, 'ok');
       await renderFamily();
+      await shareInvite(email, { secret });
     } catch (err) {
       msg($('#family-msg'), err.message, 'error');
     }
@@ -274,7 +242,7 @@ export function initSettings({ onBack, expand = () => {} }) {
   }
 
   async function doRemove(member) {
-    if (!confirm(`${member.email} uit het gezin halen? Diegene kan de lijst daarna niet meer zien.`)) return;
+    if (!confirm(`${member.email} uit het gezin halen? Diegene kan daarna niet meer inloggen en de lijst niet meer zien.`)) return;
     try {
       await removeMember(member.user_id);
       msg($('#family-msg'), `${member.email} is uit het gezin gehaald.`, 'ok');
@@ -339,7 +307,7 @@ export function initSettings({ onBack, expand = () => {} }) {
     validate: validateBackend,
     onAccountChange: (fn) => { accountChanged = fn; },
     onSyncNow: (fn) => { syncNow = fn; },
-    onLinkPasted: (fn) => { linkPasted = fn; },
+    onPasteInvite: (fn) => { pasteInvite = fn; },
     syncStatus: (st) => { lastSync = st; showSync(); },
   };
 }

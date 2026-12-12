@@ -4,7 +4,7 @@
 // binnen; die gebruik je de eerstvolgende keer dat je de app opent.
 // Overige eigen bestanden: eerst het netwerk, anders de kopie. Verzoeken naar
 // andere sites (Supabase) gaan er ongemoeid langs.
-const CACHE = 'padvinker-v13';
+const CACHE = 'padvinker-v14';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/model.js', 'js/catalog.js', 'js/import.js', 'js/ui-stores.js', 'js/store-local.js', 'js/settings.js', 'js/account.js', 'js/ui-settings.js', 'js/sync.js', 'js/photos.js', 'js/onboarding.js', 'js/vendor/supabase.js',

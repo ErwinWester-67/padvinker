@@ -5,7 +5,7 @@
 // 2. Welkomstwizard bij de eerste start: uitgenodigd (plakken → wachtwoord),
 //    een eigen lijst, of zelf instellen (eigenaar).
 import { getBackend, setBackend, parseLink } from './settings.js';
-import { resetClient, signUp, signIn } from './account.js';
+import { resetClient, signUp, signIn, signInWithSecret } from './account.js';
 
 const $ = (sel) => document.querySelector(sel);
 const SEEN_KEY = 'padvinker.welcomeSeen';
@@ -130,12 +130,36 @@ export function initOnboarding(ctx) {
   $('#wiz-back').addEventListener('click', () => step('start'));
 
   // Plakken: knop (vraagt het klembord) of zelf in het veld plakken.
+  // Uitnodiging met geheim wachtwoord: koppelen en inloggen gaan meteen vanzelf.
+  let connecting = false;
   function checkPasted() {
     const text = $('#wiz-link').value.trim();
     invite = parseLink(text);
     $('#wiz-paste-next').disabled = !invite;
+    $('#wiz-paste-next').hidden = !!invite?.secret;
+    if (invite?.secret) { autoConnect(); return; }
     if (invite) msg($('#wiz-paste-msg'), `✓ Uitnodiging herkend${invite.email ? ` voor ${invite.email}` : ''}.`, 'ok');
     else msg($('#wiz-paste-msg'), text ? 'Dit is geen geldige uitnodiging. Plak de hele link uit het bericht.' : '');
+  }
+  async function link() {
+    const before = getBackend();
+    setBackend(invite);
+    if (!before || before.url !== invite.url || before.key !== invite.key) await resetClient();
+  }
+  async function autoConnect() {
+    if (connecting) return;
+    connecting = true;
+    msg($('#wiz-paste-msg'), `✓ Uitnodiging herkend voor ${invite.email}. Bezig met koppelen…`, 'ok');
+    try {
+      await link();
+      await signInWithSecret(invite.email, invite.secret);
+      ctx.onLinked();
+      step('done');
+    } catch (err) {
+      msg($('#wiz-paste-msg'), err.message, 'error');
+    } finally {
+      connecting = false;
+    }
   }
   $('#wiz-link').addEventListener('input', checkPasted);
   $('#wiz-paste').addEventListener('click', async () => {
@@ -149,9 +173,7 @@ export function initOnboarding(ctx) {
   });
   $('#wiz-paste-next').addEventListener('click', async () => {
     if (!invite) return;
-    const before = getBackend();
-    setBackend(invite);
-    if (!before || before.url !== invite.url || before.key !== invite.key) await resetClient();
+    await link();
     step('account');
   });
 
@@ -200,6 +222,13 @@ export function initOnboarding(ctx) {
     else if (!seen) openWizard('start');
   }
 
+  // Knop "Uitnodiging plakken" in Instellingen.
+  function pasteInvite() {
+    inviteText = '';
+    invite = null;
+    openWizard('paste');
+  }
+
   // Koppellink geplakt in Instellingen: dezelfde stappen als de uitnodiging.
   function useLink(text) {
     inviteText = text;
@@ -207,5 +236,5 @@ export function initOnboarding(ctx) {
     openWizard('paste');
   }
 
-  return { start, openWizard, useLink };
+  return { start, openWizard, useLink, pasteInvite };
 }

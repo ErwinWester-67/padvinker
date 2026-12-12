@@ -53,17 +53,19 @@ function jwtRole(key) {
 // https://…/padvinker/#koppel=<base64url van {"u":…,"k":…,"e":…}>
 // e = e-mailadres van de uitgenodigde (optioneel; vult het aanmeldformulier in).
 // l = 1: heeft al een account (de wizard begint bij Inloggen).
+// s = geheim wachtwoord van dit gezinslid: koppelen en inloggen gaan vanzelf.
 // Het deel na # wordt niet naar de webserver gestuurd.
 
-export function makeLink(b, base = location.origin + location.pathname, email = '', { login = false } = {}) {
+export function makeLink(b, base = location.origin + location.pathname, email = '', { login = false, secret = '' } = {}) {
   const data = { u: b.url, k: b.key };
   if (email) data.e = String(email).trim().toLowerCase();
   if (login) data.l = 1;
+  if (secret) data.s = secret;
   return `${base}#${LINK_PARAM}=${toB64url(JSON.stringify(data))}`;
 }
 
 // Herkent een volledige koppellink, alleen het deel na #, of alleen de code.
-// Geeft { url, key, email, login } (email kan leeg zijn) of null.
+// Geeft { url, key, email, login, secret } (email/secret kunnen leeg zijn) of null.
 // Ook een link die een mailprogramma heeft "verpakt" (Outlook Safe Links,
 // Gmail en dergelijke: …?url=https%3A%2F%2F…%23koppel%3D…) wordt herkend.
 export function parseLink(text) {
@@ -72,8 +74,11 @@ export function parseLink(text) {
   const code = findCode(text);
   if (!code) return null;
   try {
-    const { u, k, e, l } = JSON.parse(fromB64url(code));
-    return { ...validateBackend({ url: u, key: k }), email: typeof e === 'string' ? e : '', login: l === 1 };
+    const { u, k, e, l, s } = JSON.parse(fromB64url(code));
+    return {
+      ...validateBackend({ url: u, key: k }), email: typeof e === 'string' ? e : '', login: l === 1,
+      secret: typeof s === 'string' && e ? s : '',
+    };
   } catch {
     return null;
   }
