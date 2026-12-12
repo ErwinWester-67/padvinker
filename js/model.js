@@ -203,6 +203,16 @@ export function moveSpot(state, storeId, spotId, delta, t = Date.now()) {
   updateStore(state, storeId, { spots }, t);
 }
 
+// Gangpad naar een bepaalde plek in de looproute (slepen).
+export function moveSpotTo(state, storeId, spotId, index, t = Date.now()) {
+  const spots = [...state.stores[storeId].spots];
+  const i = spots.findIndex((x) => x.id === spotId);
+  const j = Math.max(0, Math.min(index, spots.length - 1));
+  if (i < 0 || i === j) return;
+  spots.splice(j, 0, ...spots.splice(i, 1));
+  updateStore(state, storeId, { spots }, t);
+}
+
 export function setDeptSpots(state, storeId, dept, spotIds, t = Date.now()) {
   const deptSpots = { ...state.stores[storeId].deptSpots, [dept]: spotIds };
   updateStore(state, storeId, { deptSpots }, t);

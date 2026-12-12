@@ -105,7 +105,10 @@ function showView(name) {
   if (name === 'settings') settings.render(); // account en gezin: alleen bij openen (vraagt het netwerk)
 }
 for (const tab of document.querySelectorAll('.tab')) {
-  tab.addEventListener('click', () => showView(tab.dataset.view));
+  tab.addEventListener('click', () => {
+    showView(tab.dataset.view);
+    if (tab.dataset.view === 'compose') $('#q').focus(); // zoekveld klaar om te typen
+  });
 }
 
 // Alle afdelingen: van je eigen artikelen en van de gangbare artikelen.
@@ -123,8 +126,6 @@ $('#settings-open').addEventListener('click', () => {
   if (currentView !== 'settings') viewBeforeSettings = currentView;
   showView('settings');
 });
-// Geopende koppellink (…#koppel=…): meteen naar Instellingen.
-if (settings.takeLinkFromUrl()) showView('settings');
 
 // ---------- Delen met het gezin (Supabase) ----------
 const adapter = supabaseAdapter();
@@ -208,6 +209,8 @@ shopSelect.addEventListener('change', () => {
 });
 // Winkels en gangpaden stel je in bij Instellingen; terug brengt je naar de winkel.
 $('#manage-stores').addEventListener('click', () => {
+  openBox('#group-stores');
+  openBox('[data-key="stores"]');
   stores.open(shopStoreId());
   viewBeforeSettings = 'shop';
   showView('settings');
@@ -299,6 +302,7 @@ function addByName(name) {
   m.addToList(state, p.id);
   q.value = '';
   changed();
+  q.focus();
 }
 
 // Wat Enter gaat doen, onder het zoekveld.
@@ -345,20 +349,34 @@ function makeCollapsible(box) {
     body.append(...[...box.children].filter((c) => c !== title && !c.classList.contains('keep-open')));
     title.after(body);
   }
-  title.querySelector('.panel-toggle').addEventListener('click', () => {
-    const key = COLLAPSE_KEY + box.dataset.key;
-    localStorage.setItem(key, localStorage.getItem(key) === '1' ? '0' : '1');
-    applyCollapsed();
+  const toggleBtn = title.querySelector('.panel-toggle');
+  toggleBtn.addEventListener('click', () => setCollapsed(box, !isCollapsed(box)));
+  // De hele kopbalk is klikbaar; knoppen en links erin doen hun eigen ding.
+  title.addEventListener('click', (e) => {
+    if (!e.target.closest('button, a, input, select, label, .seg')) toggleBtn.click();
   });
 }
+
+// Instellingen: bij het openen alles dicht; wat je opent, blijft open zolang de
+// app open is (sessionStorage). Elders: per apparaat onthouden (localStorage).
+const inSettings = (box) => !!box.closest('#view-settings');
+const collapseStore = (box) => (inSettings(box) ? sessionStorage : localStorage);
+function isCollapsed(box) {
+  const v = collapseStore(box).getItem(COLLAPSE_KEY + box.dataset.key);
+  return inSettings(box) ? v !== '0' : v === '1';
+}
+function setCollapsed(box, collapsed) {
+  collapseStore(box).setItem(COLLAPSE_KEY + box.dataset.key, collapsed ? '1' : '0');
+  applyCollapsed();
+}
+function openBox(sel) { const box = document.querySelector(sel); if (box) setCollapsed(box, false); }
 for (const box of document.querySelectorAll('.panel:not(.fixed), .settings-group')) makeCollapsible(box);
 
 // Tijdens zoeken blijven de panelen van de boodschappenlijst open.
 function applyCollapsed() {
   const searching = !!query();
   for (const box of document.querySelectorAll('.collapsible')) {
-    const collapsed = !(searching && box.closest('#view-compose')) &&
-      localStorage.getItem(COLLAPSE_KEY + box.dataset.key) === '1';
+    const collapsed = !(searching && box.closest('#view-compose')) && isCollapsed(box);
     box.classList.toggle('collapsed', collapsed);
     box.querySelector('.panel-toggle').setAttribute('aria-expanded', String(!collapsed));
   }
@@ -392,7 +410,7 @@ function renderHistory() {
   $('#history').replaceChildren(...prev.slice(0, historyShown).map((p) => pickRow({
     productId: p.id, name: p.name, sub: p.dept, imageId: p.imageId,
     extra: p.useCount ? h('span', { class: 'qty-text', title: 'Zo vaak op de lijst gezet' }, `${p.useCount}×`) : null,
-    onPick: () => { m.addToList(state, p.id); q.value = ''; changed(); },
+    onPick: () => { m.addToList(state, p.id); q.value = ''; changed(); q.focus(); },
   })));
 }
 
@@ -677,6 +695,12 @@ form.addEventListener('submit', async (e) => {
   changed();
 });
 
+// Geopende koppellink (…#koppel=…): meteen naar Instellingen, bij het koppelen.
+if (settings.takeLinkFromUrl()) {
+  sessionStorage.setItem('padvinker.collapsed.group-family', '0');
+  sessionStorage.setItem('padvinker.collapsed.backend', '0');
+  showView('settings');
+}
 render();
 sync.syncNow();
 

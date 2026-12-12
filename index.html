@@ -75,24 +75,19 @@
       <section class="panel" data-key="stores">
         <h2 class="panel-title">Winkels</h2>
         <p id="stores-empty" class="hint" hidden>Nog geen winkels. Voeg er hieronder een toe.</p>
-        <label class="field" id="store-pick">Winkel kiezen om te bewerken
-          <select id="store-edit-select"></select>
-        </label>
-        <form id="store-add-form" class="inline-form">
+        <div id="store-chips" class="chips store-chips" role="group" aria-label="Winkel kiezen om te bewerken"></div>
+        <form id="store-add-form" class="inline-form" hidden>
           <input id="store-new" autocapitalize="sentences" placeholder="Nieuwe winkel, bijv. Jumbo" autocomplete="off" aria-label="Nieuwe winkel">
           <button class="primary">Toevoegen</button>
         </form>
       </section>
 
-      <div id="store-edit" hidden>
-        <section class="panel" data-key="store">
+      <section id="store-edit" class="panel fixed" hidden>
           <h2 class="panel-title"><span>Winkel: <span id="store-title"></span></span></h2>
           <label class="field">Naam <input id="store-name" autocapitalize="sentences" autocomplete="off"></label>
-          <button id="store-delete" type="button" class="danger-btn">Deze winkel weghalen</button>
-        </section>
-
-        <section class="panel" data-key="aisles">
-          <h2 class="panel-title">Gangpaden <span class="panel-hint" id="spots-store"></span></h2>
+          <hr class="divider">
+          <h3 class="sub-title">Gangpaden</h3>
+          <p class="hint" id="spots-store"></p>
           <p id="spots-empty" class="hint" hidden>Nog geen gangpaden. Voeg ze toe in de volgorde waarin je door de winkel loopt. Een gangpad mag ook een plek zijn, bijv. "Groente", "Bij de spaghetti" of "Kopse kant gang 4".</p>
           <ul id="spots" class="list"></ul>
           <form id="spot-add-form" class="inline-form">
@@ -100,8 +95,9 @@
             <datalist id="spot-suggest"></datalist>
             <button class="primary">Toevoegen</button>
           </form>
-        </section>
-      </div>
+          <hr class="divider">
+          <button id="store-delete" type="button" class="danger-link">Winkel weghalen…</button>
+      </section>
       </div>
 
       <div id="group-family" class="settings-group family" data-key="group-family">
@@ -109,23 +105,34 @@
 
       <section class="panel" data-key="backend">
         <h2 class="panel-title">Waar bewaren we onze lijst? <span class="panel-hint">Gedeeld met je gezin via een eigen Supabase-project.</span></h2>
-        <p id="backend-status" class="hint"></p>
-        <label class="field">Koppellink plakken (gekregen van iemand uit je gezin)
-          <input id="backend-link" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://…#koppel=…">
-        </label>
-        <p class="hint">Of vul het zelf in (uit Supabase: Connect of Project Settings):</p>
+        <div id="backend-card" class="status-card">
+          <p id="backend-status"></p>
+          <div id="backend-linked" class="button-row" hidden>
+            <button id="backend-share" type="button">Koppellink delen</button>
+            <button id="backend-edit" type="button" class="link-btn">Wijzigen</button>
+          </div>
+        </div>
+        <div id="backend-setup" class="setup">
+          <label class="field">Koppellink plakken (gekregen van iemand uit je gezin)
+            <input id="backend-link" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://…#koppel=…">
+          </label>
+          <details id="backend-advanced" class="advanced">
+            <summary>Geavanceerd: zelf invullen (eigenaar)</summary>
+            <p class="hint">Uit Supabase: Connect of Project Settings.</p>
         <label class="field">Projectadres
           <input id="backend-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://xxxx.supabase.co">
         </label>
         <label class="field">Publieke sleutel
           <input id="backend-key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="sb_publishable_…">
         </label>
-        <p id="backend-msg" class="form-msg" hidden></p>
-        <div class="button-row">
-          <button id="backend-save" type="button" class="primary">Opslaan</button>
-          <button id="backend-share" type="button" hidden>Koppellink delen</button>
-          <button id="backend-clear" type="button" class="danger-btn" hidden>Loskoppelen</button>
+          </details>
+          <div class="button-row">
+            <button id="backend-save" type="button" class="primary">Opslaan</button>
+            <button id="backend-cancel" type="button" class="link-btn" hidden>Annuleren</button>
+          </div>
         </div>
+        <p id="backend-msg" class="form-msg" hidden></p>
+        <button id="backend-clear" type="button" class="danger-link" hidden>Dit apparaat loskoppelen…</button>
       </section>
 
       <section id="account-panel" class="panel" data-key="account" hidden>

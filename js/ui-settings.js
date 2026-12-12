@@ -38,6 +38,7 @@ export function initSettings({ onBack }) {
   let accountChanged = () => {};
   let syncNow = () => {};
   let lastSync = { kind: 'uit' };
+  let editingBackend = false; // gekoppeld, maar de invulvelden toch tonen (Wijzigen)
 
   function msg(el, text, kind = 'info') {
     el.textContent = text || '';
@@ -47,6 +48,14 @@ export function initSettings({ onBack }) {
 
   // ---------- Waar bewaren we onze lijst? ----------
   $('#settings-back').addEventListener('click', onBack);
+
+  $('#backend-edit').addEventListener('click', () => { editingBackend = true; render(); });
+  $('#backend-cancel').addEventListener('click', () => {
+    editingBackend = false;
+    $('#backend-link').value = '';
+    msg($('#backend-msg'), '');
+    render();
+  });
 
   $('#backend-link').addEventListener('input', () => {
     const b = parseLink($('#backend-link').value);
@@ -67,6 +76,7 @@ export function initSettings({ onBack }) {
       const v = setBackend({ url: $('#backend-url').value, key: $('#backend-key').value });
       if (!before || before.url !== v.url || before.key !== v.key) { await resetClient(); accountChanged(); }
       $('#backend-link').value = '';
+      editingBackend = false;
       msg($('#backend-msg'), 'Opgeslagen.', 'ok');
       render();
     } catch (err) {
@@ -276,17 +286,23 @@ export function initSettings({ onBack }) {
   }
   $('#sync-now').addEventListener('click', () => syncNow());
 
+  // Status eerst: gekoppeld (met Delen, Wijzigen en Loskoppelen), of alleen op dit
+  // apparaat (met de invulvelden: koppellink, of zelf invullen onder Geavanceerd).
   function render() {
     const b = getBackend();
+    $('#backend-card').classList.toggle('linked', !!b);
     $('#backend-status').textContent = b
-      ? `Gekoppeld aan ${new URL(b.url).host}.`
-      : 'Nog niet gekoppeld: je lijst staat alleen op dit apparaat.';
+      ? `✓ Gekoppeld aan ${new URL(b.url).host}. Je lijst wordt gedeeld met je gezin.`
+      : 'Alleen op dit apparaat. Koppel je lijst om hem met je gezin te delen.';
+    $('#backend-linked').hidden = !b;
+    $('#backend-setup').hidden = !!b && !editingBackend;
+    $('#backend-cancel').hidden = !b;
+    $('#backend-clear').hidden = !b;
+    if (b && editingBackend) $('#backend-advanced').open = true;
     if (b && document.activeElement !== $('#backend-url') && document.activeElement !== $('#backend-key')) {
       $('#backend-url').value = b.url;
       $('#backend-key').value = b.key;
     }
-    $('#backend-share').hidden = !b;
-    $('#backend-clear').hidden = !b;
     renderAccount();
   }
 
@@ -295,6 +311,7 @@ export function initSettings({ onBack }) {
     if (!location.hash.includes('koppel=')) return false;
     const text = location.hash;
     history.replaceState(null, '', location.pathname + location.search);
+    editingBackend = true;
     $('#backend-link').value = text;
     $('#backend-link').dispatchEvent(new Event('input'));
     return true;
