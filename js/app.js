@@ -655,7 +655,8 @@ function showDialogPhoto(url) {
 
 async function editProduct(id) {
   const p = state.products[id];
-  editing = { id, imageId: p.imageId, newBlob: null, removed: false };
+  editing = { id, imageId: p.imageId, newBlob: null, removed: false, resetCount: false };
+  showBought(p.useCount || 0);
   form.elements.name.value = p.name;
   form.elements.name.setCustomValidity('');
   form.elements.dept.value = p.dept || '';
@@ -675,13 +676,27 @@ async function editProduct(id) {
   dlg.showModal();
 }
 
+// Teller "× gekocht": op 0 zetten gebeurt pas bij Bewaren.
+function showBought(n) {
+  $('#bought-row').hidden = !n;
+  $('#bought-text').textContent = editing?.resetCount
+    ? `${n}× gekocht → wordt 0 bij Bewaren`
+    : `${n}× gekocht (zo vaak afgevinkt in de winkel)`;
+  $('#bought-reset').hidden = !!editing?.resetCount;
+}
+$('#bought-reset').addEventListener('click', () => {
+  if (!editing) return;
+  editing.resetCount = true;
+  showBought(state.products[editing.id]?.useCount || 0);
+});
+
 // Wat er in het venster staat, om wijzigingen te herkennen.
 function dialogValues() {
   return JSON.stringify([form.elements.name.value, form.elements.dept.value,
     [...$('#spot-pickers').querySelectorAll('select')].map((s) => s.value)]);
 }
 function dialogChanged() {
-  return !!editing && (editing.newBlob || editing.removed || dialogValues() !== editing.snapshot);
+  return !!editing && (editing.newBlob || editing.removed || editing.resetCount || dialogValues() !== editing.snapshot);
 }
 
 // Ernaast tikken: zonder wijzigingen sluiten, anders eerst vragen.
@@ -732,7 +747,7 @@ form.addEventListener('submit', async (e) => {
     imageId = m.uid();
     await photos.add(imageId, ed.newBlob);
   }
-  m.updateProduct(state, ed.id, { name, dept: form.elements.dept.value.trim(), imageId });
+  m.updateProduct(state, ed.id, { name, dept: form.elements.dept.value.trim(), imageId, ...(ed.resetCount ? { useCount: 0 } : {}) });
   for (const sel of $('#spot-pickers').querySelectorAll('select')) {
     const cur = m.getPlacement(state, sel.dataset.store, ed.id)?.spotId || '';
     if (sel.value !== cur) m.setProductSpot(state, sel.dataset.store, ed.id, sel.value || null);

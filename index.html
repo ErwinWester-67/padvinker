@@ -120,7 +120,7 @@
           </div>
           <details id="backend-advanced" class="advanced">
             <summary>Geavanceerd: zelf invullen (eigenaar)</summary>
-            <p class="hint">Uit Supabase: Connect of Project Settings.</p>
+            <p class="hint">Uit Supabase: Connect of Project Settings. Hoe kom ik hieraan? Zie de <a href="handleiding.html#eigenaar">handleiding</a>.</p>
         <label class="field">Projectadres
           <input id="backend-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://xxxx.supabase.co">
         </label>
@@ -184,6 +184,7 @@
       </div>
 
       <div class="app-version">
+        <a href="handleiding.html" class="guide-link">📖 Handleiding</a> ·
         <span id="app-version">Padvinker</span> ·
         <button id="update-check" type="button" class="link-btn">Zoeken naar nieuwe versie</button>
         <p id="update-msg" class="form-msg" hidden></p>
@@ -210,6 +211,8 @@
       <label>Afdeling <input name="dept" list="dept-list" placeholder="bijv. zuivel"></label>
       <datalist id="dept-list"></datalist>
       <div id="spot-pickers" class="spot-pickers"></div>
+      <p id="bought-row" class="bought-row" hidden><span id="bought-text"></span>
+        <button type="button" id="bought-reset" class="link-btn">Op 0 zetten</button></p>
       <div class="photo-edit">
         <img id="dialog-photo" alt="" hidden>
         <label class="button">Foto kiezen of maken

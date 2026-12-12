@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#6B2D6F">
+  <title>Padvinker – handleiding</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-view="guide" class="guide-page">
+  <header class="topbar">
+    <h1><img class="logo" src="icons/pin.svg" alt="">Padvinker</h1>
+    <p class="tagline">handleiding</p>
+  </header>
+
+  <main class="guide">
+    <p><a href="./" class="back-link">← Terug naar Padvinker</a></p>
+
+    <nav class="panel guide-toc" aria-label="Inhoud">
+      <h2>Inhoud</h2>
+      <ol>
+        <li><a href="#gezinsleden">Voor gezinsleden</a></li>
+        <li><a href="#eigenaar">Voor de eigenaar: een gedeelde lijst opzetten</a></li>
+        <li><a href="#wakker">Het project wakker houden</a></li>
+        <li><a href="#wachtwoord">Wachtwoord vergeten (eigenaar)</a></li>
+        <li><a href="#bijwerken">De database bijwerken</a></li>
+      </ol>
+    </nav>
+
+    <!-- ===================================================== gezinsleden -->
+    <section id="gezinsleden" class="panel">
+      <h2>1. Voor gezinsleden</h2>
+      <p>Iemand uit je gezin heeft je uitgenodigd. Je hoeft geen account of wachtwoord te maken; dat regelt de app.</p>
+
+      <h3>Padvinker op je beginscherm zetten</h3>
+      <ol class="steps">
+        <li>Open de link uit de uitnodiging (mail of bericht) op je telefoon of iPad.
+          <span class="expect">Je ziet de welkomstpagina van Padvinker.</span></li>
+        <li>Tik op <b>Uitnodiging kopiëren</b>.</li>
+        <li>Zet de app op je beginscherm:
+          <ul>
+            <li><b>Safari</b> (iPhone/iPad): Deel (het vierkantje met het pijltje omhoog) → <b>Zet op beginscherm</b> → Voeg toe.</li>
+            <li><b>Edge</b> (iPhone/iPad): ⋯ → Delen → <b>Zet op beginscherm</b> → Voeg toe.</li>
+            <li><b>Chrome</b> (iPhone/iPad): Deel in de adresbalk → <b>Zet op beginscherm</b> → Voeg toe.</li>
+            <li><b>Android</b>: de knop <b>Installeren</b>, of ⋮ → App installeren.</li>
+          </ul>
+          <span class="expect">Padvinker staat tussen je apps.</span></li>
+        <li>Open Padvinker vanaf je beginscherm (niet in de browser).</li>
+      </ol>
+
+      <h3>Je uitnodiging plakken</h3>
+      <ol class="steps">
+        <li>Staat Padvinker al op je beginscherm? Houd dan in de mail je vinger op de link en kies <b>Kopieer link</b>. (Kwam je net van de welkomstpagina, dan is hij al gekopieerd.)</li>
+        <li>In Padvinker: kies in het welkomstvenster <b>Ik ben uitgenodigd</b>, of ga naar ⚙ → Delen met je gezin → Waar bewaren we onze lijst? → <b>Uitnodiging plakken</b>.</li>
+        <li>Tik op <b>Plakken</b>.
+          <span class="expect">"✓ Uitnodiging herkend… Bezig met koppelen…" en daarna vanzelf "Klaar". Je lijst wordt nu gedeeld met je gezin.</span></li>
+      </ol>
+      <p class="hint">Kwam er de vraag "Gedeelde lijst gevonden"? Dan stond er op dit apparaat al iets. <b>Samenvoegen</b> neemt alles mee; gelijke namen (Melk en melk) worden één, er komt niets dubbel.</p>
+
+      <h3>Het bolletje bij ⚙</h3>
+      <ul class="dots">
+        <li><span class="dot ok"></span> groen: bijgewerkt, je ziet wat de rest van het gezin heeft gedaan.</li>
+        <li><span class="dot busy"></span> knipperend: bezig met bijwerken. Je kunt gewoon doorgaan.</li>
+        <li><span class="dot off"></span> grijs: geen internet of niet ingelogd. Wat je doet wordt later bijgewerkt.</li>
+        <li><span class="dot err"></span> rood: er is iets mis. Kijk bij ⚙ → Delen met je gezin → Account.</li>
+      </ul>
+
+      <h3>De app bijwerken</h3>
+      <ol class="steps">
+        <li>Ga naar ⚙ en tik onderaan op <b>Zoeken naar nieuwe versie</b>.</li>
+        <li>Is er een nieuwe versie, tik dan op <b>Vernieuwen</b>.
+          <span class="expect">Onderaan bij ⚙ staat het nieuwe versienummer.</span></li>
+      </ol>
+    </section>
+
+    <!-- ===================================================== eigenaar -->
+    <section id="eigenaar" class="panel">
+      <h2>2. Voor de eigenaar: een gedeelde lijst opzetten</h2>
+      <p>De gedeelde lijst staat in een eigen, gratis <b>Supabase</b>-project: jullie eigen opslag, waar alleen jouw gezin bij kan. Dit doe je één keer, op een computer gaat het het makkelijkst. Reken op een kwartier.</p>
+      <p class="hint">De menunamen hieronder zijn die van Supabase eind 2026. Staat iets net anders in je scherm, zoek dan naar het vetgedrukte woord.</p>
+
+      <ol class="steps big">
+        <li id="stap1"><b>Account en project maken.</b> Ga naar <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a> en maak een gratis account. Kies <b>New project</b>:
+          <ul>
+            <li>Naam: bijvoorbeeld <code>padvinker-gezin</code>.</li>
+            <li>Database password: laat Supabase er een maken. Dit wachtwoord heb je voor Padvinker niet nodig.</li>
+            <li>Region: <b>Europe</b> (Frankfurt of Ireland).</li>
+          </ul>
+          <span class="expect">Na ongeveer 2 minuten is het project klaar en zie je het dashboard.</span></li>
+
+        <li id="stap2"><b>De database klaarzetten.</b>
+          <ol>
+            <li>Vul hier je e-mailadres in. Daarmee log je straks in Padvinker in; je wordt dan eigenaar.
+              <label class="field">Jouw e-mailadres
+                <input id="owner-email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="naam@voorbeeld.nl">
+              </label>
+              <button id="copy-schema" type="button" class="primary">SQL kopiëren</button>
+              <p id="copy-schema-msg" class="form-msg" hidden></p>
+            </li>
+            <li>In Supabase: <b>SQL Editor</b> (in het menu links) → <b>New query</b>. Plak de SQL en klik op <b>Run</b>.
+              <span class="expect">"Success. No rows returned".</span></li>
+          </ol>
+        </li>
+
+        <li id="stap3"><b>Bevestigingsmail uitzetten.</b> <b>Authentication</b> → <b>Sign In / Providers</b> → <b>Email</b> → zet <b>Confirm email</b> uit → <b>Save</b>.
+          <span class="expect">Gezinsleden kunnen nu meteen inloggen, zonder eerst een mail te bevestigen.</span></li>
+
+        <li id="stap4"><b>De poortwachter aanzetten.</b> <b>Authentication</b> → <b>Hooks</b> → <b>Add hook</b> → <b>Before User Created</b> → type <b>Postgres</b> → schema <code>public</code>, functie <code>hook_alleen_uitgenodigd</code> → <b>Create</b>.
+          <span class="expect">Alleen e-mailadressen die jij uitnodigt kunnen nu een account maken.</span></li>
+
+        <li id="stap5"><b>Adres en sleutel ophalen.</b> Klik bovenin op <b>Connect</b> (of: <b>Project Settings</b> → <b>API Keys</b> / <b>Data API</b>). Kopieer:
+          <ul>
+            <li>de <b>Project URL</b>: <code>https://xxxx.supabase.co</code>;</li>
+            <li>de <b>publishable key</b>: begint met <code>sb_publishable_</code> (bij oudere projecten: de <i>anon</i>-sleutel).</li>
+          </ul>
+          <p class="warn">Gebruik nooit de <b>secret key</b> (<code>sb_secret_…</code> of <i>service_role</i>). Padvinker weigert die ook.</p></li>
+
+        <li id="stap6"><b>Padvinker koppelen.</b> In Padvinker: ⚙ → Delen met je gezin → Waar bewaren we onze lijst? → <b>Geavanceerd: zelf invullen (eigenaar)</b>. Vul het projectadres en de sleutel in en tik op <b>Opslaan</b>.
+          <br>Daarna bij <b>Account</b>: <b>Nog geen account? Account aanmaken</b>, met hetzelfde e-mailadres als bij stap 2 en een eigen wachtwoord.
+          <span class="expect">Onder Account staat "Ingelogd als …, eigenaar". Het bolletje bij ⚙ wordt groen.</span></li>
+
+        <li id="stap7"><b>Gezinsleden uitnodigen.</b> ⚙ → Delen met je gezin → Gezin: vul een e-mailadres in en tik op <b>Uitnodigen</b>. Stuur de uitnodiging via <b>✉ Mail</b> of <b>Delen…</b>.
+          <span class="expect">Het gezinslid volgt het deel <a href="#gezinsleden">Voor gezinsleden</a>; bij jou verschijnt diegene daarna onder Gezin.</span></li>
+      </ol>
+    </section>
+
+    <!-- ===================================================== wakker -->
+    <section id="wakker" class="panel">
+      <h2>3. Het project wakker houden</h2>
+      <p>Een gratis Supabase-project gaat slapen als het een week niet gebruikt is. Je lijst blijft bewaard, maar delen werkt pas weer als je het wekt: in het dashboard op <b>Restore project</b>.</p>
+      <p>Automatisch wakker houden (eenmalig instellen):</p>
+      <ol class="steps">
+        <li>Maak een gratis account op <a href="https://cron-job.org" target="_blank" rel="noopener">cron-job.org</a> en kies <b>Create cronjob</b>.</li>
+        <li>URL: je projectadres met <code>/rest/v1/rpc/ping</code> erachter, bijvoorbeeld <code>https://xxxx.supabase.co/rest/v1/rpc/ping</code>.</li>
+        <li>Schema: <b>elke dag</b>.</li>
+        <li>Bij <b>Advanced</b> → <b>Headers</b>: naam <code>apikey</code>, waarde: je publishable key (dezelfde als in Padvinker; die is niet geheim).</li>
+        <li>Opslaan en <b>Test run</b>.
+          <span class="expect">Antwoord <code>"ok"</code> (status 200).</span></li>
+      </ol>
+    </section>
+
+    <!-- ===================================================== wachtwoord -->
+    <section id="wachtwoord" class="panel">
+      <h2>4. Wachtwoord vergeten (eigenaar)</h2>
+      <p>Gezinsleden hebben geen wachtwoord nodig: stuur ze via Gezin → <b>✉ Mail</b> of <b>Delen…</b> een nieuwe link. Voor jezelf als eigenaar:</p>
+      <ol class="steps">
+        <li>Vul hieronder je e-mailadres en een nieuw wachtwoord in (minstens 6 tekens). Dit blijft op dit scherm; Padvinker bewaart of verstuurt het niet.
+          <label class="field">Jouw e-mailadres
+            <input id="reset-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="naam@voorbeeld.nl">
+          </label>
+          <label class="field">Nieuw wachtwoord
+            <input id="reset-pw" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </label>
+          <button id="copy-reset" type="button" class="primary">SQL kopiëren</button>
+          <p id="copy-reset-msg" class="form-msg" hidden></p></li>
+        <li>In Supabase: <b>SQL Editor</b> → <b>New query</b> → plakken → <b>Run</b>.
+          <span class="expect">"Success. 1 row affected" (of "No rows returned"). Log daarna in Padvinker in met het nieuwe wachtwoord.</span></li>
+      </ol>
+    </section>
+
+    <!-- ===================================================== bijwerken -->
+    <section id="bijwerken" class="panel">
+      <h2>5. De database bijwerken</h2>
+      <p>Soms heeft een nieuwe versie van Padvinker ook iets nieuws in de database nodig. Dat staat dan in de releasenotes, met een bestand zoals <code>supabase/update-0.11.sql</code>.</p>
+      <ol class="steps">
+        <li>Open het bestand op <a href="https://github.com/ErwinWester-67/padvinker/tree/main/supabase" target="_blank" rel="noopener">GitHub (map supabase)</a> en kopieer de inhoud.</li>
+        <li>In Supabase: <b>SQL Editor</b> → <b>New query</b> → plakken → <b>Run</b>.
+          <span class="expect">"Success". Je lijst en je gezinsleden blijven bewaard; je kunt een update gerust vaker uitvoeren.</span></li>
+      </ol>
+      <p class="hint">Begin je een nieuw project, dan hoef je de updates niet te doen: de SQL uit stap 2 bevat alles.</p>
+    </section>
+
+    <p><a href="./" class="back-link">← Terug naar Padvinker</a></p>
+  </main>
+
+  <script type="module">
+    const $ = (s) => document.querySelector(s);
+    const say = (el, text, kind) => { el.textContent = text; el.className = `form-msg ${kind}`; el.hidden = !text; };
+    const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+    const sqlText = (s) => s.replace(/'/g, "''");   // aanhalingsteken veilig in SQL
+
+    async function copy(text, msgEl, ok) {
+      try {
+        await navigator.clipboard.writeText(text);
+        say(msgEl, ok, 'ok');
+      } catch {
+        say(msgEl, 'Kopiëren lukte niet. Probeer het opnieuw, of gebruik een andere browser.', 'error');
+      }
+    }
+
+    // Stap 2: schema.sql met het e-mailadres van de eigenaar ingevuld.
+    $('#copy-schema').addEventListener('click', async () => {
+      const msg = $('#copy-schema-msg');
+      const email = $('#owner-email').value.trim().toLowerCase();
+      if (!EMAIL_RE.test(email)) { say(msg, 'Vul eerst een geldig e-mailadres in.', 'error'); return; }
+      try {
+        const res = await fetch('supabase/schema.sql', { cache: 'no-cache' });
+        if (!res.ok) throw new Error(res.status);
+        const sql = (await res.text()).replace("lower('JOUW-EMAILADRES');", `lower('${sqlText(email)}');`);
+        await copy(sql, msg, `SQL gekopieerd, met ${email} als eigenaar. Plak hem nu in Supabase.`);
+      } catch {
+        say(msg, 'De SQL kon niet worden opgehaald. Controleer je internetverbinding.', 'error');
+      }
+    });
+
+    // Wachtwoord vergeten: SQL met e-mailadres en nieuw wachtwoord.
+    $('#copy-reset').addEventListener('click', () => {
+      const msg = $('#copy-reset-msg');
+      const email = $('#reset-email').value.trim().toLowerCase();
+      const pw = $('#reset-pw').value;
+      if (!EMAIL_RE.test(email)) { say(msg, 'Vul eerst een geldig e-mailadres in.', 'error'); return; }
+      if (pw.length < 6) { say(msg, 'Het wachtwoord moet minstens 6 tekens hebben.', 'error'); return; }
+      const sql = `update auth.users\n   set encrypted_password = extensions.crypt('${sqlText(pw)}', extensions.gen_salt('bf')), updated_at = now()\n where lower(email) = '${sqlText(email)}';\n`;
+      copy(sql, msg, 'SQL gekopieerd. Plak hem nu in Supabase.');
+    });
+  </script>
+</body>
+</html>

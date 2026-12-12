@@ -72,7 +72,7 @@ export function initOnboarding(ctx) {
     $('#welcome-copy-step').hidden = !invite;
     $('#welcome-howto').textContent = HOWTO[browser];
     $('#welcome-open').textContent = invite
-      ? 'Tik daar op Plakken om je uitnodiging te gebruiken en kies een wachtwoord.'
+      ? 'Tik daar op Plakken: je uitnodiging wordt herkend en koppelen gaat vanzelf.'
       : 'Dan staat hij tussen je andere apps en werkt hij ook zonder internet.';
     onInstallAvailable((can) => { $('#welcome-install').hidden = !can; });
     $('#welcome').hidden = false;

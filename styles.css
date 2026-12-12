@@ -542,3 +542,29 @@ body.welcome-open { overflow: hidden; }
 /* Winkelpaneel: knopjes en daaronder de gekozen winkel, met dezelfde ruimte als een paneel */
 #store-edit:not([hidden]) { display: flex; flex-direction: column; gap: 10px; }
 #store-edit > .divider:first-child { margin-top: 2px; }
+
+/* ---------- Handleiding (handleiding.html) ---------- */
+.guide { padding-bottom: 40px; }
+.guide .panel h2 { margin: 0; font-size: var(--fs-title); }
+.guide .panel h3 { margin: 10px 0 0; font-size: var(--fs-body); }
+.guide .panel p { margin: 0; }
+.guide a { color: var(--brand-text, var(--brand)); }
+.back-link { font-weight: 600; text-decoration: none; }
+.guide-toc ol { margin: 0; padding-left: 22px; line-height: 1.8; }
+.steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; }
+.steps.big > li { padding-left: 2px; }
+.steps ul, .steps ol { margin: 6px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.steps .field { margin: 8px 0; max-width: 380px; }
+.steps .expect { display: block; margin-top: 4px; font-size: var(--fs-small); color: var(--shop-text); }
+.steps .expect::before { content: "Verwacht: "; font-weight: 600; }
+.guide code { font-size: .92em; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0 4px; overflow-wrap: anywhere; }
+.guide .warn { margin-top: 6px; color: #b3261e; font-size: var(--fs-small); }
+.dots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dots .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.dots .dot.ok { background: var(--accent); } .dots .dot.busy { background: var(--accent); opacity: .5; }
+.dots .dot.off { background: #b8b8b8; } .dots .dot.err { background: #e5534b; }
+.app-version .guide-link { color: var(--brand-text, var(--brand)); text-decoration: none; font-weight: 600; }
+
+/* Wijzigen: teller × gekocht met Op 0 zetten */
+.bought-row { margin: 0; font-size: var(--fs-small); color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.bought-row .link-btn { font-size: var(--fs-small); padding: 4px 0; }
