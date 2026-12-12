@@ -310,6 +310,17 @@ function spotPos(store, spotId) {
 
 // Sorteersleutel in de winkel: geleerde positie, dan eigen plek,
 // dan de eerste plek van de afdeling, anders onderaan.
+// Geleerde volgorde van één winkel wissen: alleen de geleerde posities; zelf
+// gekozen gangpaden per artikel en de afdelingen per gangpad blijven.
+export function learnedCount(state, storeId) {
+  return live(state.placement).filter((p) => p.storeId === storeId && p.pos != null).length;
+}
+export function clearLearned(state, storeId, t = Date.now()) {
+  for (const p of Object.values(state.placement)) {
+    if (p.storeId === storeId && p.pos != null) Object.assign(p, { pos: null, updatedAt: t });
+  }
+}
+
 export function routePos(state, storeId, productId) {
   const store = state.stores[storeId];
   const product = state.products[productId];

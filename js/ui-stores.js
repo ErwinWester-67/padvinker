@@ -38,6 +38,15 @@ export function initStores(ctx) {
     if (name && store()) { m.updateStore(st(), storeId, { name }); ctx.changed(); }
   });
 
+  // Geleerde volgorde wissen: daarna weer op gangpad en afdeling.
+  $('#learned-clear').addEventListener('click', () => {
+    const s = store();
+    if (!s) return;
+    if (!confirm(`De volgorde die Padvinker in ${s.name} heeft geleerd van je afvinken, wordt gewist. ${s.name} sorteert dan weer op gangpad en afdeling, en het leren begint opnieuw.\n\nZelf gekozen gangpaden blijven staan. Doorgaan?`)) return;
+    m.clearLearned(st(), storeId);
+    ctx.changed();
+  });
+
   $('#store-delete').addEventListener('click', () => {
     if (!store() || !confirm(`Winkel "${store().name}" met alle gangpaden weghalen?`)) return;
     m.deleteStore(st(), storeId);
@@ -156,6 +165,12 @@ export function initStores(ctx) {
     if (!storeId) return;
     if (document.activeElement !== nameInput) nameInput.value = store().name;
     $('#store-delete').textContent = `Winkel ${store().name} weghalen…`;
+    const learned = m.learnedCount(st(), storeId);
+    $('#learned-clear').textContent = `Geleerde volgorde van ${store().name} wissen…`;
+    $('#learned-clear').disabled = !learned;
+    $('#learned-hint').textContent = learned
+      ? `Padvinker heeft van ${learned} ${learned === 1 ? 'artikel' : 'artikelen'} geleerd waar ${learned === 1 ? 'het ligt' : 'ze liggen'}, uit de volgorde waarin je afvinkt.`
+      : 'Nog niets geleerd. Padvinker leert van de volgorde waarin je in de winkel afvinkt.';
     $('#spots-store').textContent = `In ${store().name}, van ingang naar kassa. Deze volgorde bepaalt de volgorde van je winkellijst.`;
     const spots = store().spots;
     spotsEl.replaceChildren(...spots.map((s, i) => spotRow(s, i)));

@@ -568,3 +568,9 @@ body.welcome-open { overflow: hidden; }
 /* Wijzigen: teller × gekocht met Op 0 zetten */
 .bought-row { margin: 0; font-size: var(--fs-small); color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .bought-row .link-btn { font-size: var(--fs-small); padding: 4px 0; }
+
+/* Geleerde volgorde wissen (winkelpaneel) */
+.learned { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.learned .link-btn { padding: 4px 0; }
+.learned .link-btn:disabled { color: var(--muted); opacity: .7; }
+.learned .hint { margin: 0; }
