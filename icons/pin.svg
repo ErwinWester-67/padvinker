@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="96 80 320 360">
+  <!-- Padvinker: alleen de witte pin met limoen vinkje, zonder vlak (voor de titelbalk) -->
+  <path transform="translate(-10 20)" fill="#fff"
+        d="M256 96 C 176 96, 120 156, 120 232 C 120 330, 256 424, 256 424 C 256 424, 392 330, 392 232 C 392 156, 336 96, 256 96 Z"/>
+  <path d="M196 236 L 246 286 L 386 120" fill="none" stroke="#6B2D6F"
+        stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M196 236 L 246 286 L 386 120" fill="none" stroke="#B9D94A"
+        stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

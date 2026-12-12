@@ -35,7 +35,8 @@ main { max-width: 720px; margin: 0 auto; padding: 0 12px 24px; }
   color: #fff;
   padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
 }
-.topbar h1 { margin: 0; font-size: var(--fs-title); text-align: center; }
+.topbar h1 { margin: 0; font-size: var(--fs-title); display: flex; align-items: center; justify-content: center; gap: 10px; }
+.topbar .logo { width: 30px; height: 30px; }
 
 .tabs { display: flex; max-width: 720px; margin: 0 auto; padding: 8px 12px; gap: 8px; }
 .tab {
