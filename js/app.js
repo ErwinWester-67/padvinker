@@ -2,6 +2,7 @@
 import * as m from './model.js';
 import { CATALOG, catalogItem, searchCatalog, defaultQty } from './catalog.js';
 import { initStores } from './ui-stores.js';
+import { initSettings } from './ui-settings.js';
 import { parsePages } from './import.js';
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
 
@@ -82,6 +83,16 @@ const stores = initStores({
   getState: () => state, h, changed, allDepartments,
   onBack: () => showView('shop'),
 });
+
+// ---------- Instellingen (⚙) ----------
+let viewBeforeSettings = 'compose';
+const settings = initSettings({ onBack: () => showView(viewBeforeSettings) });
+$('#settings-open').addEventListener('click', () => {
+  if (currentView !== 'settings') viewBeforeSettings = currentView;
+  showView('settings');
+});
+// Geopende koppellink (…#koppel=…): meteen naar Instellingen.
+if (settings.takeLinkFromUrl()) showView('settings');
 
 // ---------- Winkel: lijst op routevolgorde ----------
 const STORE_KEY = 'padvinker.storeId';
@@ -366,6 +377,7 @@ function render() {
   if (currentView === 'compose') renderCompose();
   if (currentView === 'shop') renderShop();
   if (currentView === 'stores') stores.render();
+  if (currentView === 'settings') settings.render();
 }
 
 // ---------- Lijst (Samenstellen: op naam; tijdens zoeken gefilterd) ----------

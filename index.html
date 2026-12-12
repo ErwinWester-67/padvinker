@@ -17,6 +17,7 @@
 <body>
   <header class="topbar">
     <h1><img class="logo" src="icons/pin.svg" alt="">Padvinker</h1>
+    <button id="settings-open" type="button" class="topbar-btn" aria-label="Instellingen">&#x2699;&#xFE0E;</button>
   </header>
 
   <nav class="tabs" role="tablist">
@@ -102,6 +103,55 @@
           </form>
         </section>
       </div>
+    </section>
+
+    <section id="view-settings" class="view" hidden>
+      <button id="settings-back" type="button" class="link-btn">← Terug</button>
+
+      <section class="panel">
+        <h2 class="panel-title">Waar bewaren we onze lijst? <span class="panel-hint">Gedeeld met je gezin via een eigen Supabase-project.</span></h2>
+        <p id="backend-status" class="hint"></p>
+        <label class="field">Koppellink plakken (gekregen van iemand uit je gezin)
+          <input id="backend-link" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://…#koppel=…">
+        </label>
+        <p class="hint">Of vul het zelf in (uit Supabase: Connect of Project Settings):</p>
+        <label class="field">Projectadres
+          <input id="backend-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://xxxx.supabase.co">
+        </label>
+        <label class="field">Publieke sleutel
+          <input id="backend-key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="sb_publishable_…">
+        </label>
+        <p id="backend-msg" class="form-msg" hidden></p>
+        <div class="button-row">
+          <button id="backend-save" type="button" class="primary">Opslaan</button>
+          <button id="backend-share" type="button" hidden>Koppellink delen</button>
+          <button id="backend-clear" type="button" class="danger-btn" hidden>Loskoppelen</button>
+        </div>
+      </section>
+
+      <section id="account-panel" class="panel" hidden>
+        <h2 class="panel-title">Account</h2>
+        <p id="account-msg" class="form-msg" hidden></p>
+        <form id="login-form" class="account-form" hidden>
+          <h3 id="login-title" class="sub-title">Inloggen</h3>
+          <label class="field">E-mailadres
+            <input id="login-email" type="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+          </label>
+          <label class="field">Wachtwoord
+            <input id="login-pw" type="password" autocomplete="current-password" minlength="8" required>
+          </label>
+          <p id="login-signup-hint" class="hint" hidden>Kan alleen als de eigenaar je e-mailadres heeft uitgenodigd. Kies een wachtwoord van minstens 8 tekens; je iPhone of iPad kan er een voorstellen en onthouden.</p>
+          <p id="login-msg" class="form-msg" hidden></p>
+          <div class="button-row">
+            <button id="login-submit" class="primary">Inloggen</button>
+            <button id="login-switch" type="button" class="link-btn">Nog geen account? Account aanmaken</button>
+          </div>
+        </form>
+        <div id="account-in" hidden>
+          <p id="account-who"></p>
+          <div class="button-row"><button id="logout" type="button">Uitloggen</button></div>
+        </div>
+      </section>
     </section>
   </main>
 

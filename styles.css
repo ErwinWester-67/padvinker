@@ -31,10 +31,16 @@ body {
 main { max-width: 720px; margin: 0 auto; padding: 0 12px 24px; }
 
 .topbar {
+  position: relative;
   background: var(--brand);
   color: #fff;
   padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
 }
+.topbar-btn {
+  position: absolute; right: 6px; bottom: 3px; width: 44px; height: 44px; padding: 0;
+  border: 0; background: none; color: #fff; font-size: 24px; line-height: 44px; border-radius: 10px;
+}
+.topbar-btn:active { background: rgb(255 255 255 / .15); }
 .topbar h1 { margin: 0; font-size: var(--fs-title); display: flex; align-items: center; justify-content: center; gap: 10px; }
 .topbar .logo { width: 30px; height: 30px; }
 
@@ -252,3 +258,13 @@ textarea {
 }
 .import-group ul { list-style: none; margin: 0; padding: 0; }
 .panel.collapsed .panel-hint { display: none; }
+
+/* ---------- Instellingen ---------- */
+.button-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.button-row .danger-btn { align-self: auto; }
+.account-form { display: flex; flex-direction: column; gap: 10px; }
+.sub-title { margin: 0; font-size: var(--fs-body); font-weight: 700; }
+.form-msg { margin: 0; font-size: var(--fs-small); color: var(--muted); }
+.form-msg.ok { color: var(--brand-text); font-weight: 600; }
+.form-msg.error { color: var(--danger); font-weight: 600; }
+#account-who { margin: 0; }
