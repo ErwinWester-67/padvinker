@@ -95,13 +95,8 @@ export async function signInWithSecret(email, secret) {
   }
 }
 
-// Een geheim wachtwoord voor een nieuw gezinslid: 32 willekeurige tekens.
-export function makeSecret() {
-  const bytes = crypto.getRandomValues(new Uint8Array(24));
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 const OUTDATED_DB = 'De database van je gezin moet eerst worden bijgewerkt: plak supabase/update-0.11.sql in Supabase (SQL Editor → Run). Zie de handleiding.';
+const OUTDATED_DB_0113 = 'De database van je gezin moet eerst worden bijgewerkt: plak supabase/update-0.11.3.sql in Supabase (SQL Editor → Run).';
 const missingTable = (e) => /42P01|PGRST20[25]|does not exist|could not find the (table|function)/i.test(`${e?.code} ${e?.message}`);
 
 export async function signOut() {
@@ -133,8 +128,9 @@ export async function loadFamily() {
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-// Uitnodigen: e-mailadres op de uitnodigingslijst en een geheim wachtwoord
-// maken (dat gaat mee in de link). Geeft { email, secret }.
+// Uitnodigen: e-mailadres op de uitnodigingslijst en een nieuw geheim
+// wachtwoord (gaat mee in de link). Bestaat het account al, dan krijgt het dit
+// wachtwoord (member_secret in de database). Geeft { email, secret }.
 export async function inviteMember(email) {
   email = cleanEmail(email);
   if (!EMAIL_RE.test(email)) throw new Error('Vul een geldig e-mailadres in.');
@@ -142,19 +138,24 @@ export async function inviteMember(email) {
   const { data: { session } } = await c.auth.getSession();
   const { data: existing } = await c.from('members').select('email').eq('email', email);
   if (existing && existing.length) throw new Error(`${email} is al lid van het gezin.`);
-  const secret = makeSecret();
-  const login = await c.from('member_logins').upsert({ email, secret });
-  if (login.error) {
-    if (missingTable(login.error)) throw new Error(OUTDATED_DB);
-    if (login.error.code === '42501' || /row-level security/i.test(login.error.message)) throw new Error('Alleen de eigenaar kan mensen uitnodigen.');
-    throw new Error(dutch(login.error));
-  }
   const { error } = await c.from('invites').insert({ email, invited_by: session.user.id });
   if (error && error.code !== '23505') {          // al uitgenodigd: nieuwe link is prima
     if (error.code === '42501' || /row-level security/i.test(error.message)) throw new Error('Alleen de eigenaar kan mensen uitnodigen.');
     throw new Error(dutch(error));
   }
-  return { email, secret };
+  return { email, secret: await memberSecret(email, true) };
+}
+
+// Het geheim van een gezinslid (of uitnodiging); maakt er een als het er nog
+// niet is en zet het als wachtwoord op een bestaand account.
+export async function memberSecret(email, renew = false) {
+  const c = await requireClient();
+  const { data, error } = await c.rpc('member_secret', { em: cleanEmail(email), renew });
+  if (error) {
+    if (missingTable(error)) throw new Error(OUTDATED_DB_0113);
+    throw new Error(dutch(error));
+  }
+  return data;
 }
 
 export async function cancelInvite(email) {

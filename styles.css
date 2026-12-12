@@ -438,7 +438,11 @@ textarea {
 }
 .status-card p { margin: 0; color: var(--muted); }
 .status-card.linked { border-color: var(--shop); background: var(--tint-shop); }
-.status-card.linked p { color: var(--shop-text); font-weight: 600; }
+.status-card .status-label { font-size: var(--fs-small); text-transform: none; color: var(--muted); font-weight: 400; margin-bottom: 2px; }
+.status-card .status-main { color: var(--text); font-weight: 700; }
+.status-card .status-detail { font-size: var(--fs-small); margin-top: 2px; }
+.status-card.linked .status-main { color: var(--shop-text); }
+.status-card.linked .status-detail { color: var(--shop-text); font-weight: 400; }
 .setup { display: flex; flex-direction: column; gap: 12px; }
 .advanced { border-top: 1px solid var(--line); padding-top: 8px; }
 .advanced summary { cursor: pointer; color: var(--brand-text); font-weight: 600; font-size: var(--fs-small); padding: 4px 0; }

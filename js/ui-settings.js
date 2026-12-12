@@ -1,7 +1,7 @@
 // Padvinker - scherm Instellingen: "Waar bewaren we onze lijst?", Account en Gezin.
 import { getBackend, setBackend, clearBackend, validateBackend, makeLink, parseLink } from './settings.js';
 import { accountStatus, signIn, signUp, signOut, resetClient,
-  loadFamily, inviteMember, cancelInvite, removeMember, leaveFamily } from './account.js';
+  loadFamily, inviteMember, cancelInvite, removeMember, leaveFamily, memberSecret } from './account.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -205,7 +205,9 @@ export function initSettings({ onBack, expand = () => {} }) {
       const label = `${x.email}${isMe ? ' (jij)' : ''}`;
       // Opnieuw koppelen (nieuw apparaat). Met geheim: gaat vanzelf;
       // zonder (eigenaar, oud account): de wizard begint bij Inloggen.
-      const opts = { again: true, secret: fam.secrets[x.email] };
+      // Eigenaar zelf: eigen wachtwoord, geen geheim. Anderen: geheim (zo nodig
+      // gemaakt bij het sturen; een eigen wachtwoord wordt dan vervangen).
+      const opts = { again: true, secret: fam.secrets[x.email], member: x.role !== 'owner' && iAmOwner };
       return el('li', { class: 'row family-row' },
         el('div', { class: 'row-main' },
           el('span', { class: 'who' }, label, el('span', { class: 'role' }, x.role === 'owner' ? 'eigenaar' : 'lid')),
@@ -223,7 +225,7 @@ export function initSettings({ onBack, expand = () => {} }) {
           el('div', { class: 'row-main' },
             el('span', { class: 'who' }, x.email),
             el('button', { type: 'button', class: 'icon-btn', title: 'Uitnodiging intrekken', 'aria-label': `Uitnodiging voor ${x.email} intrekken`, onclick: () => doCancel(x.email) }, '✕\uFE0E')),
-          sendRow(x.email, { secret: fam.secrets[x.email] }, 'Uitnodiging sturen via:'))));
+          sendRow(x.email, { secret: fam.secrets[x.email], invite: true }, 'Uitnodiging sturen via:'))));
     }
   }
 
@@ -236,20 +238,40 @@ export function initSettings({ onBack, expand = () => {} }) {
       el('button', { type: 'button', class: 'small-btn', 'aria-label': `Delen met ${email} via een app`, onclick: () => shareInvite(email, opts) }, 'Delen…'));
   }
 
+  // Nog geen geheim (oude uitnodiging, of lid met eigen wachtwoord)? Dan nu
+  // maken; de database zet het meteen als wachtwoord op het account.
+  async function withSecret(email, opts) {
+    if (opts.secret || !(opts.invite || opts.member)) return opts;
+    if (opts.member && !confirm(`${email} krijgt een nieuwe link waarmee koppelen vanzelf gaat. Een zelfgekozen wachtwoord vervalt. Doorgaan?`)) return null;
+    try {
+      const secret = await memberSecret(email);
+      renderFamily();
+      return { ...opts, secret };
+    } catch (err) {
+      msg($('#family-msg'), err.message, 'error');
+      return null;
+    }
+  }
+
   function inviteLink(email, { again = false, secret = '' } = {}) {
     const b = getBackend();
     return b ? makeLink(b, location.origin + location.pathname, email, { login: again && !secret, secret }) : null;
   }
 
   // ✉ Mail: opent het mailprogramma met ontvanger, onderwerp en tekst ingevuld.
-  function mailInvite(email, opts = {}) {
+  async function mailInvite(email, opts = {}) {
+    opts = await withSecret(email, opts);
+    if (!opts) return;
     const link = inviteLink(email, opts);
     if (!link) return;
     const { subject, body } = inviteMail(link, { again: !!opts.again, auto: !!opts.secret });
     location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
 
-  async function shareInvite(email, { again = false, secret = '' } = {}) {
+  async function shareInvite(email, opts = {}) {
+    opts = await withSecret(email, opts);
+    if (!opts) return;
+    const { again = false, secret = '' } = opts;
     const link = inviteLink(email, { again, secret });
     if (!link) return;
     const text = inviteText(link, { again, auto: !!secret });
@@ -320,9 +342,10 @@ export function initSettings({ onBack, expand = () => {} }) {
   function render() {
     const b = getBackend();
     $('#backend-card').classList.toggle('linked', !!b);
-    $('#backend-status').textContent = b
-      ? `✓ Gekoppeld aan ${new URL(b.url).host}. Je lijst wordt gedeeld met je gezin.`
-      : 'Alleen op dit apparaat. Koppel je lijst om hem met je gezin te delen.';
+    $('#backend-status').textContent = b ? '☁️ Gedeeld met je gezin' : '📱 Alleen op dit apparaat';
+    $('#backend-detail').textContent = b
+      ? `Online in jullie eigen opslag (${new URL(b.url).host}).`
+      : 'Koppel je lijst om hem met je gezin te delen.';
     $('#backend-linked').hidden = !b;
     $('#backend-setup').hidden = !!b && !editingBackend;
     $('#backend-cancel').hidden = !b;
