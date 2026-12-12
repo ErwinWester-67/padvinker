@@ -333,6 +333,10 @@ textarea {
 /* ---------- Gezin ---------- */
 .family-owner { display: flex; flex-direction: column; gap: 10px; }
 .family-row .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* Sturen via: [✉ Mail] of [Delen…] */
+.send-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 0 0 10px; }
+.send-label { font-size: var(--fs-small); color: var(--muted); flex-basis: 100%; }
+.send-or { font-size: var(--fs-small); color: var(--muted); }
 .family-row .role { display: block; font-size: var(--fs-small); color: var(--muted); }
 .small-btn { padding: 6px 10px; font-size: var(--fs-small); }
 

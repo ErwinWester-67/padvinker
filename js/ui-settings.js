@@ -26,6 +26,29 @@ function el(tag, attrs = {}, ...children) {
 // e-mailadres; de welkomstpagina en de wizard doen de rest. again = het gezinslid
 // heeft al een account en wil (opnieuw) koppelen, bijv. op een nieuw apparaat.
 // auto = de link bevat het geheime wachtwoord: inloggen gaat vanzelf.
+// De mail via ✉ Mail: onderwerp en tekst. Het gezinslid kopieert alleen de link.
+export function inviteMail(link, { again = false, auto = false } = {}) {
+  const subject = again ? 'Je koppellink voor Padvinker' : 'Uitnodiging voor onze boodschappenlijst in Padvinker';
+  const body = [
+    'Hoi,',
+    '',
+    again
+      ? 'Hier is je link om Padvinker (opnieuw) te koppelen aan onze boodschappenlijst, bijvoorbeeld op een nieuw apparaat.'
+      : 'Je bent uitgenodigd voor onze gezamenlijke boodschappenlijst in Padvinker.',
+    auto ? 'Je hoeft geen account of wachtwoord te maken; dat regelt de app.' : 'Log daarna in met je eigen wachtwoord.',
+    '',
+    'Jouw persoonlijke link:',
+    link,
+    '',
+    'Heb je Padvinker nog niet? Tik op de link en volg de stappen om de app op je beginscherm te zetten.',
+    '',
+    'Staat Padvinker al op je beginscherm? Houd je vinger op de link en kies Kopieer link. Open Padvinker en tik op ⚙ → Delen met je gezin → Waar bewaren we onze lijst? → Uitnodiging plakken.',
+    '',
+    'Deze link is alleen voor jou bedoeld; stuur hem niet door.',
+  ].join('\n');
+  return { subject, body };
+}
+
 export function inviteText(link, { again = false, auto = false } = {}) {
   return (again ? [
     'Hier is je link om Padvinker (opnieuw) te koppelen aan onze boodschappenlijst.',
@@ -180,15 +203,16 @@ export function initSettings({ onBack, expand = () => {} }) {
     $('#family-members').replaceChildren(...fam.members.map((x) => {
       const isMe = x.user_id === fam.me;
       const label = `${x.email}${isMe ? ' (jij)' : ''}`;
+      // Opnieuw koppelen (nieuw apparaat). Met geheim: gaat vanzelf;
+      // zonder (eigenaar, oud account): de wizard begint bij Inloggen.
+      const opts = { again: true, secret: fam.secrets[x.email] };
       return el('li', { class: 'row family-row' },
         el('div', { class: 'row-main' },
           el('span', { class: 'who' }, label, el('span', { class: 'role' }, x.role === 'owner' ? 'eigenaar' : 'lid')),
-          // Opnieuw koppelen (nieuw apparaat). Met geheim: gaat vanzelf;
-          // zonder (eigenaar, oud account): de wizard begint bij Inloggen.
-          el('button', { type: 'button', class: 'small-btn', title: 'Link om opnieuw te koppelen', onclick: () => shareInvite(x.email, { again: true, secret: fam.secrets[x.email] }) }, 'Delen'),
           iAmOwner && !isMe
             ? el('button', { type: 'button', class: 'icon-btn', title: 'Uit het gezin halen', 'aria-label': `${x.email} uit het gezin halen`, onclick: () => doRemove(x) }, '✕\uFE0E')
-            : null));
+            : null),
+        sendRow(x.email, opts, 'Link om opnieuw te koppelen sturen via:'));
     }));
     $('#family-owner').hidden = !iAmOwner;
     $('#family-leave').hidden = iAmOwner;
@@ -198,15 +222,36 @@ export function initSettings({ onBack, expand = () => {} }) {
         el('li', { class: 'row family-row' },
           el('div', { class: 'row-main' },
             el('span', { class: 'who' }, x.email),
-            el('button', { type: 'button', class: 'small-btn', onclick: () => shareInvite(x.email, { secret: fam.secrets[x.email] }) }, 'Delen'),
-            el('button', { type: 'button', class: 'icon-btn', title: 'Uitnodiging intrekken', 'aria-label': `Uitnodiging voor ${x.email} intrekken`, onclick: () => doCancel(x.email) }, '✕\uFE0E')))));
+            el('button', { type: 'button', class: 'icon-btn', title: 'Uitnodiging intrekken', 'aria-label': `Uitnodiging voor ${x.email} intrekken`, onclick: () => doCancel(x.email) }, '✕\uFE0E')),
+          sendRow(x.email, { secret: fam.secrets[x.email] }, 'Uitnodiging sturen via:'))));
     }
   }
 
-  async function shareInvite(email, { again = false, secret = '' } = {}) {
+  // "Sturen via: [✉ Mail] of [Delen…]": één keuze, twee manieren.
+  function sendRow(email, opts, label) {
+    return el('div', { class: 'send-row' },
+      el('span', { class: 'send-label' }, label),
+      el('button', { type: 'button', class: 'small-btn', 'aria-label': `✉ Mail naar ${email}`, onclick: () => mailInvite(email, opts) }, '✉\uFE0E Mail'),
+      el('span', { class: 'send-or' }, 'of'),
+      el('button', { type: 'button', class: 'small-btn', 'aria-label': `Delen met ${email} via een app`, onclick: () => shareInvite(email, opts) }, 'Delen…'));
+  }
+
+  function inviteLink(email, { again = false, secret = '' } = {}) {
     const b = getBackend();
-    if (!b) return;
-    const link = makeLink(b, location.origin + location.pathname, email, { login: again && !secret, secret });
+    return b ? makeLink(b, location.origin + location.pathname, email, { login: again && !secret, secret }) : null;
+  }
+
+  // ✉ Mail: opent het mailprogramma met ontvanger, onderwerp en tekst ingevuld.
+  function mailInvite(email, opts = {}) {
+    const link = inviteLink(email, opts);
+    if (!link) return;
+    const { subject, body } = inviteMail(link, { again: !!opts.again, auto: !!opts.secret });
+    location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  }
+
+  async function shareInvite(email, { again = false, secret = '' } = {}) {
+    const link = inviteLink(email, { again, secret });
+    if (!link) return;
     const text = inviteText(link, { again, auto: !!secret });
     try {
       if (navigator.share) await navigator.share({ title: 'Uitnodiging Padvinker', text });
@@ -222,11 +267,10 @@ export function initSettings({ onBack, expand = () => {} }) {
   $('#invite-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      const { email, secret } = await inviteMember($('#invite-email').value);
+      const { email } = await inviteMember($('#invite-email').value);
       $('#invite-email').value = '';
-      msg($('#family-msg'), `${email} is uitgenodigd. Stuur de uitnodiging (of later via Delen).`, 'ok');
       await renderFamily();
-      await shareInvite(email, { secret });
+      msg($('#family-msg'), `${email} is uitgenodigd. Stuur de uitnodiging: klik hierboven op ✉ Mail of op Delen…`, 'ok');
     } catch (err) {
       msg($('#family-msg'), err.message, 'error');
     }
