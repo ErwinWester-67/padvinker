@@ -50,15 +50,18 @@ function jwtRole(key) {
 }
 
 // ---------- Koppellink ----------
-// https://…/padvinker/#koppel=<base64url van {"u":…,"k":…}>
+// https://…/padvinker/#koppel=<base64url van {"u":…,"k":…,"e":…}>
+// e = e-mailadres van de uitgenodigde (optioneel; vult het aanmeldformulier in).
 // Het deel na # wordt niet naar de webserver gestuurd.
 
-export function makeLink(b, base = location.origin + location.pathname) {
-  const payload = toB64url(JSON.stringify({ u: b.url, k: b.key }));
-  return `${base}#${LINK_PARAM}=${payload}`;
+export function makeLink(b, base = location.origin + location.pathname, email = '') {
+  const data = { u: b.url, k: b.key };
+  if (email) data.e = String(email).trim().toLowerCase();
+  return `${base}#${LINK_PARAM}=${toB64url(JSON.stringify(data))}`;
 }
 
 // Herkent een volledige koppellink, alleen het deel na #, of alleen de code.
+// Geeft { url, key, email } (email kan leeg zijn) of null.
 export function parseLink(text) {
   text = String(text || '').trim();
   if (!text) return null;
@@ -66,8 +69,8 @@ export function parseLink(text) {
   const code = m ? m[1] : (/^[A-Za-z0-9_-]{20,}$/.test(text) ? text : null);
   if (!code) return null;
   try {
-    const { u, k } = JSON.parse(fromB64url(code));
-    return validateBackend({ url: u, key: k });
+    const { u, k, e } = JSON.parse(fromB64url(code));
+    return { ...validateBackend({ url: u, key: k }), email: typeof e === 'string' ? e : '' };
   } catch {
     return null;
   }

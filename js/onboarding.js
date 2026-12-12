@@ -1,0 +1,196 @@
+// Padvinker - welkom en installeren.
+// 1. Welkomstpagina in de browser (telefoon): uitnodiging kopiëren, op het
+//    beginscherm zetten (uitleg per browser, of de knop Installeren op Android).
+//    Nodig omdat de app op het beginscherm een eigen opslag heeft.
+// 2. Welkomstwizard bij de eerste start: uitgenodigd (plakken → wachtwoord),
+//    een eigen lijst, of zelf instellen (eigenaar).
+import { getBackend, setBackend, parseLink } from './settings.js';
+import { resetClient, signUp, signIn } from './account.js';
+
+const $ = (sel) => document.querySelector(sel);
+const SEEN_KEY = 'padvinker.welcomeSeen';
+
+// ---------- Omgeving ----------
+export function isStandalone() {
+  return window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+}
+
+// Welke browser? Bepaalt waar "Zet op beginscherm" zit.
+export function detectBrowser(ua = navigator.userAgent, touch = navigator.maxTouchPoints || 0) {
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1);
+  if (ios && /EdgiOS/.test(ua)) return 'edge-ios';
+  if (ios && /CriOS/.test(ua)) return 'chrome-ios';
+  if (ios && /FxiOS/.test(ua)) return 'firefox-ios';
+  if (ios) return 'safari-ios';
+  if (/Android/.test(ua)) return 'android';
+  return 'other';
+}
+const isMobile = (b) => b !== 'other';
+
+export const HOWTO = {
+  'safari-ios': 'Tik onderin (of bovenin op de iPad) op Deel: het vierkantje met het pijltje omhoog. Kies "Zet op beginscherm" en tik op Voeg toe.',
+  'edge-ios': 'Tik onderin op ⋯ (meer), dan op Delen. Kies "Zet op beginscherm" en tik op Voeg toe.',
+  'chrome-ios': 'Tik in de adresbalk op Deel (het vierkantje met het pijltje omhoog). Kies "Zet op beginscherm" en tik op Voeg toe.',
+  'firefox-ios': 'Tik op ☰ (menu), dan op Delen. Kies "Zet op beginscherm" en tik op Voeg toe.',
+  android: 'Tik op ⋮ (menu) en kies "App installeren" of "Toevoegen aan startscherm".',
+  other: 'Zoek in het menu van je browser naar "Delen", "Zet op beginscherm" of "App installeren".',
+};
+
+// ---------- Installeren (Android, Chrome/Edge op de computer) ----------
+let installEvent = null;
+const installListeners = new Set();
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvent = e;
+  installListeners.forEach((fn) => fn(true));
+});
+window.addEventListener('appinstalled', () => { installEvent = null; installListeners.forEach((fn) => fn(false)); });
+export function onInstallAvailable(fn) { installListeners.add(fn); fn(!!installEvent); }
+export async function promptInstall() {
+  if (!installEvent) return false;
+  installEvent.prompt();
+  const { outcome } = await installEvent.userChoice;
+  if (outcome === 'accepted') installEvent = null;
+  return outcome === 'accepted';
+}
+
+// ---------- Welkom en wizard ----------
+// ctx = { hasData: () => bool, onLinked: () => void, onOwner: () => void }
+export function initOnboarding(ctx) {
+  const wiz = $('#wizard');
+  let inviteText = '';      // de koppellink uit de adresbalk (of geplakt)
+  let invite = null;        // { url, key, email }
+  let signupMode = true;
+
+  const markSeen = () => localStorage.setItem(SEEN_KEY, '1');
+  const msg = (el, text, kind = 'info') => { el.textContent = text || ''; el.className = `form-msg ${kind}`; el.hidden = !text; };
+
+  // ----- Welkomstpagina (browser) -----
+  function showWelcome() {
+    const browser = detectBrowser();
+    $('#welcome-invited').hidden = !invite;
+    $('#welcome-copy-step').hidden = !invite;
+    $('#welcome-howto').textContent = HOWTO[browser];
+    $('#welcome-open').textContent = invite
+      ? 'Tik daar op Plakken om je uitnodiging te gebruiken en kies een wachtwoord.'
+      : 'Dan staat hij tussen je andere apps en werkt hij ook zonder internet.';
+    onInstallAvailable((can) => { $('#welcome-install').hidden = !can; });
+    $('#welcome').hidden = false;
+    document.body.classList.add('welcome-open');
+  }
+  function hideWelcome() {
+    $('#welcome').hidden = true;
+    document.body.classList.remove('welcome-open');
+  }
+  $('#welcome-copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(inviteText);
+      msg($('#welcome-copied'), '✓ Gekopieerd. Zet Padvinker nu op je beginscherm.', 'ok');
+    } catch {
+      msg($('#welcome-copied'), 'Kopiëren lukte niet. Bewaar het bericht met de link; je kunt hem straks plakken.', 'error');
+    }
+  });
+  $('#welcome-install').addEventListener('click', () => promptInstall());
+  $('#welcome-browser').addEventListener('click', () => {
+    hideWelcome();
+    if (invite) openWizard('paste'); else if (!ctx.hasData() && !getBackend()) openWizard('start'); else markSeen();
+  });
+
+  // ----- Wizard -----
+  function step(name) {
+    for (const s of wiz.querySelectorAll('[data-step]')) s.hidden = s.dataset.step !== name;
+    if (name === 'paste') {
+      $('#wiz-link').value = inviteText;
+      checkPasted();
+    }
+    if (name === 'account') {
+      setMode(true);
+      $('#wiz-email').value = invite?.email || '';
+      msg($('#wiz-msg'), '');
+    }
+  }
+  function openWizard(name) {
+    step(name);
+    if (!wiz.open) wiz.showModal();
+  }
+  function closeWizard() { markSeen(); wiz.close(); }
+  wiz.addEventListener('cancel', () => markSeen()); // Esc
+
+  $('#wiz-invited').addEventListener('click', () => step('paste'));
+  $('#wiz-own').addEventListener('click', () => closeWizard());
+  $('#wiz-owner').addEventListener('click', () => { closeWizard(); ctx.onOwner(); });
+  $('#wiz-back').addEventListener('click', () => step('start'));
+
+  // Plakken: knop (vraagt het klembord) of zelf in het veld plakken.
+  function checkPasted() {
+    const text = $('#wiz-link').value.trim();
+    invite = parseLink(text);
+    $('#wiz-paste-next').disabled = !invite;
+    if (invite) msg($('#wiz-paste-msg'), `✓ Uitnodiging herkend${invite.email ? ` voor ${invite.email}` : ''}.`, 'ok');
+    else msg($('#wiz-paste-msg'), text ? 'Dit is geen geldige uitnodiging. Plak de hele link uit het bericht.' : '');
+  }
+  $('#wiz-link').addEventListener('input', checkPasted);
+  $('#wiz-paste').addEventListener('click', async () => {
+    try {
+      $('#wiz-link').value = await navigator.clipboard.readText();
+      checkPasted();
+    } catch {
+      msg($('#wiz-paste-msg'), 'Plakken lukte niet vanzelf. Houd je vinger in het veld hieronder en kies Plak.', 'error');
+      $('#wiz-link').focus();
+    }
+  });
+  $('#wiz-paste-next').addEventListener('click', async () => {
+    if (!invite) return;
+    const before = getBackend();
+    setBackend(invite);
+    if (!before || before.url !== invite.url || before.key !== invite.key) await resetClient();
+    step('account');
+  });
+
+  // Account: aanmaken (standaard) of inloggen.
+  function setMode(signup) {
+    signupMode = signup;
+    $('#wiz-acc-title').textContent = signup ? 'Kies een wachtwoord' : 'Inloggen';
+    $('#wiz-acc-hint').textContent = signup
+      ? 'Met je e-mailadres en een wachtwoord maak je je account. Je iPhone kan een sterk wachtwoord voorstellen en onthouden.'
+      : 'Log in met je e-mailadres en wachtwoord.';
+    $('#wiz-submit').textContent = signup ? 'Account aanmaken' : 'Inloggen';
+    $('#wiz-pw').autocomplete = signup ? 'new-password' : 'current-password';
+    $('#wiz-switch').textContent = signup ? 'Ik heb al een account: inloggen' : 'Nog geen account? Account aanmaken';
+    msg($('#wiz-msg'), '');
+  }
+  $('#wiz-switch').addEventListener('click', () => setMode(!signupMode));
+  $('#wiz-account').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('#wiz-submit');
+    btn.disabled = true;
+    msg($('#wiz-msg'), signupMode ? 'Account aanmaken…' : 'Inloggen…');
+    try {
+      if (signupMode) await signUp($('#wiz-email').value, $('#wiz-pw').value);
+      else await signIn($('#wiz-email').value, $('#wiz-pw').value);
+      $('#wiz-pw').value = '';
+      ctx.onLinked();
+      step('done');
+    } catch (err) {
+      msg($('#wiz-msg'), err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('#wiz-finish').addEventListener('click', () => closeWizard());
+
+  // ----- Start -----
+  // linkText: een koppellink uit de adresbalk (of null).
+  function start(linkText) {
+    if (linkText) { inviteText = linkText.startsWith('#') ? location.origin + location.pathname + linkText : linkText; invite = parseLink(inviteText); }
+    const fresh = !ctx.hasData() && !getBackend();
+    if (!fresh && !invite) { markSeen(); return; }
+    const seen = localStorage.getItem(SEEN_KEY) === '1';
+    // In de browser op een telefoon: eerst op het beginscherm zetten.
+    if (!isStandalone() && isMobile(detectBrowser()) && (invite || !seen)) { showWelcome(); return; }
+    if (invite) openWizard('paste');
+    else if (!seen) openWizard('start');
+  }
+
+  return { start, openWizard };
+}

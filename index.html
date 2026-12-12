@@ -69,6 +69,7 @@
 
     <section id="view-settings" class="view" hidden>
       <button id="settings-back" type="button" class="link-btn">← Terug</button>
+      <button id="install-app" type="button" class="primary wide install-app" hidden>Padvinker installeren</button>
 
       <div id="group-stores" class="settings-group stores" data-key="group-stores">
         <h2 class="group-title"><span aria-hidden="true">🏪</span> Winkels en gangpaden</h2>
@@ -255,6 +256,79 @@
         <button type="button" id="choice-remote">De gedeelde lijst gebruiken</button>
         <button type="button" id="choice-merge" class="primary">Samenvoegen</button>
       </div>
+    </div>
+  </dialog>
+
+  <!-- Welkom in de browser: eerst op het beginscherm zetten (zie js/onboarding.js) -->
+  <section id="welcome" class="welcome" hidden>
+    <div class="welcome-card">
+      <img class="welcome-logo" src="icons/icon.svg" alt="">
+      <h1>Welkom bij Padvinker</h1>
+      <p class="welcome-tag">je boodschappenlijst, op volgorde van je route</p>
+      <p id="welcome-invited" class="welcome-invited" hidden>Je bent uitgenodigd voor de boodschappenlijst van je gezin.</p>
+      <ol class="welcome-steps">
+        <li id="welcome-copy-step" hidden>
+          <b>Kopieer je uitnodiging</b>
+          <button id="welcome-copy" type="button" class="primary">Uitnodiging kopiëren</button>
+          <p id="welcome-copied" class="form-msg" hidden></p>
+        </li>
+        <li>
+          <b>Zet Padvinker op je beginscherm</b>
+          <p id="welcome-howto"></p>
+          <button id="welcome-install" type="button" class="primary" hidden>Installeren</button>
+        </li>
+        <li>
+          <b>Open Padvinker vanaf je beginscherm</b>
+          <p id="welcome-open"></p>
+        </li>
+      </ol>
+      <button id="welcome-browser" type="button" class="link-btn">Toch hier in de browser gebruiken</button>
+    </div>
+  </section>
+
+  <!-- Welkomstwizard bij de eerste start -->
+  <dialog id="wizard" class="wizard">
+    <div class="dialog-form">
+      <section data-step="start" class="wiz-step">
+        <h2>Welkom bij Padvinker</h2>
+        <p class="hint">Je boodschappenlijst, op volgorde van je route door de winkel. Hoe wil je beginnen?</p>
+        <button id="wiz-invited" type="button" class="choice primary">Ik ben uitgenodigd<span>door iemand uit mijn gezin</span></button>
+        <button id="wiz-own" type="button" class="choice">Ik begin een eigen lijst<span>alleen op dit apparaat; delen kan later</span></button>
+        <button id="wiz-owner" type="button" class="choice">Ik stel het zelf in<span>als eigenaar, met een eigen Supabase-project</span></button>
+      </section>
+      <section data-step="paste" class="wiz-step" hidden>
+        <h2>Plak je uitnodiging</h2>
+        <p class="hint">Je hebt een bericht gekregen met een link. Kopieer die link en tik op Plakken.</p>
+        <button id="wiz-paste" type="button" class="primary">Plakken</button>
+        <label class="field">Of plak hem hier zelf
+          <textarea id="wiz-link" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://…#koppel=…"></textarea>
+        </label>
+        <p id="wiz-paste-msg" class="form-msg" hidden></p>
+        <div class="dialog-actions">
+          <button id="wiz-back" type="button">Terug</button>
+          <button id="wiz-paste-next" type="button" class="primary" disabled>Verder</button>
+        </div>
+      </section>
+      <section data-step="account" class="wiz-step" hidden>
+        <h2 id="wiz-acc-title">Kies een wachtwoord</h2>
+        <p id="wiz-acc-hint" class="hint"></p>
+        <form id="wiz-account" class="account-form">
+          <label class="field">E-mailadres
+            <input id="wiz-email" type="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+          </label>
+          <label class="field">Wachtwoord (minstens 8 tekens)
+            <input id="wiz-pw" type="password" autocomplete="new-password" minlength="8" required>
+          </label>
+          <p id="wiz-msg" class="form-msg" hidden></p>
+          <button id="wiz-submit" class="primary">Account aanmaken</button>
+          <button id="wiz-switch" type="button" class="link-btn"></button>
+        </form>
+      </section>
+      <section data-step="done" class="wiz-step" hidden>
+        <h2>Klaar!</h2>
+        <p>Je boodschappenlijst wordt nu gedeeld met je gezin. Wat de een toevoegt, ziet de ander meteen.</p>
+        <button id="wiz-finish" type="button" class="primary">Aan de slag</button>
+      </section>
     </div>
   </dialog>
 

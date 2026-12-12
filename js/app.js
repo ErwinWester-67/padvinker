@@ -5,6 +5,7 @@ import { initStores } from './ui-stores.js';
 import { initSettings } from './ui-settings.js';
 import { createSync, supabaseAdapter } from './sync.js';
 import { getBackend } from './settings.js';
+import { initOnboarding, onInstallAvailable, promptInstall } from './onboarding.js';
 import { createPhotos, supabasePhotos } from './photos.js';
 import { parsePages } from './import.js';
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
@@ -695,14 +696,25 @@ form.addEventListener('submit', async (e) => {
   changed();
 });
 
-// Geopende koppellink (…#koppel=…): meteen naar Instellingen, bij het koppelen.
-if (settings.takeLinkFromUrl()) {
-  sessionStorage.setItem('padvinker.collapsed.group-family', '0');
-  sessionStorage.setItem('padvinker.collapsed.backend', '0');
-  showView('settings');
-}
 render();
 sync.syncNow();
+
+// ---------- Welkom, uitnodiging en installeren (onboarding.js) ----------
+const onboarding = initOnboarding({
+  hasData: () => Object.values(state.products).some((p) => !p.deleted),
+  onLinked: () => { adapter.reset(); sync.restart(); },
+  // Eigenaar: naar Instellingen, bij Waar bewaren we onze lijst → Geavanceerd.
+  onOwner: () => {
+    sessionStorage.setItem('padvinker.collapsed.group-family', '0');
+    sessionStorage.setItem('padvinker.collapsed.backend', '0');
+    viewBeforeSettings = 'compose';
+    showView('settings');
+    $('#backend-advanced').open = true;
+  },
+});
+onboarding.start(settings.takeLinkFromUrl());
+onInstallAvailable((can) => { $('#install-app').hidden = !can; });
+$('#install-app').addEventListener('click', () => promptInstall());
 
 // ---------- Offline: service worker ----------
 if ('serviceWorker' in navigator) {

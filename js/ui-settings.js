@@ -22,14 +22,13 @@ function el(tag, attrs = {}, ...children) {
   return e;
 }
 
-// Het bericht dat je via WhatsApp, Berichten of mail stuurt.
-export function inviteText(email, link, appUrl) {
+// Het bericht dat je via WhatsApp, Berichten of mail stuurt. De link bevat het
+// e-mailadres; de welkomstpagina en de wizard doen de rest.
+export function inviteText(link) {
   return [
-    'Je bent uitgenodigd voor onze Padvinker-lijst.',
-    `1. Open ${appUrl} in Safari en zet hem op je beginscherm (Deel → Zet op beginscherm).`,
-    '2. Open Padvinker vanaf je beginscherm, tik op ⚙ en plak deze koppellink:',
+    'Je bent uitgenodigd voor onze boodschappenlijst in Padvinker.',
+    'Open deze link op je telefoon en volg de stappen:',
     link,
-    `3. Kies "Account aanmaken" met ${email} en een wachtwoord.`,
   ].join('\n');
 }
 
@@ -223,7 +222,7 @@ export function initSettings({ onBack }) {
   async function shareInvite(email) {
     const b = getBackend();
     if (!b) return;
-    const text = inviteText(email, makeLink(b), location.origin + location.pathname);
+    const text = inviteText(makeLink(b, location.origin + location.pathname, email));
     try {
       if (navigator.share) await navigator.share({ title: 'Uitnodiging Padvinker', text });
       else {
@@ -306,15 +305,13 @@ export function initSettings({ onBack }) {
     renderAccount();
   }
 
-  // Koppellink geopend (…#koppel=…): invullen, maar pas opslaan na een tik.
+  // Koppellink geopend (…#koppel=…): uit de adresbalk halen en teruggeven;
+  // de welkomstwizard (onboarding.js) handelt hem verder af.
   function takeLinkFromUrl() {
-    if (!location.hash.includes('koppel=')) return false;
+    if (!location.hash.includes('koppel=')) return null;
     const text = location.hash;
     history.replaceState(null, '', location.pathname + location.search);
-    editingBackend = true;
-    $('#backend-link').value = text;
-    $('#backend-link').dispatchEvent(new Event('input'));
-    return true;
+    return text;
   }
 
   setMode(false);
