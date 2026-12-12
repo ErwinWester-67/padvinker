@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><title>Padvinker - test import</title>
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 16px; }
+  .ok { color: #1b7f3b; } .fout { color: #b3261e; font-weight: 600; }
+  li { margin: 2px 0; } code { background: #f2f2f2; padding: 0 4px; border-radius: 4px; }
+</style></head>
+<body>
+<h1>Test: plakimport</h1>
+<p>Open deze pagina via een webserver (bijvoorbeeld <code>python -m http.server</code> in de map padvinker, dan <code>http://localhost:8000/tests/import-test.html</code>).</p>
+<p id="totaal">bezig…</p>
+<ul id="uit"></ul>
+<script type="module">
+import { parseLine, parsePages } from '../js/import.js';
+
+const uit = document.getElementById('uit');
+let ok = 0, fout = 0;
+function check(label, got, want) {
+  const g = JSON.stringify(got), w = JSON.stringify(want);
+  const li = document.createElement('li');
+  if (g === w) { ok++; li.className = 'ok'; li.textContent = `✓ ${label}`; }
+  else { fout++; li.className = 'fout'; li.textContent = `✗ ${label}: kreeg ${g}, verwacht ${w}`; }
+  uit.append(li);
+}
+const line = (s) => { const r = parseLine(s); return r && [r.name, r.qty]; };
+
+// Regressie
+check('Melk 2 liter', line('Melk 2 liter'), ['Melk', '2 liter']);
+check('- pindakaas', line('- pindakaas'), ['Pindakaas', '']);
+check('☐ 2x brood', line('☐ 2x brood'), ['Brood', '2']);
+check('kattenvoer (groot pak)', line('kattenvoer (groot pak)'), ['Kattenvoer', 'groot pak']);
+check('Bloemkool 2', line('Bloemkool 2'), ['Bloemkool', '2']);
+check('Sinaasappelsap 1liter', line('Sinaasappelsap 1liter'), ['Sinaasappelsap', '1 liter']);
+check('Aubergine 200gr kleine', line('Aubergine 200gr kleine'), ['Aubergine 200gr kleine', '']);
+
+// A: haakjes
+check('Uien (rode)', line('Uien (rode)'), ['Uien (rode)', '']);
+check('Kaas (500 g)', line('Kaas (500 g)'), ['Kaas', '500 g']);
+// B: x2 achteraan
+check('Komkommer x2', line('Komkommer x2'), ['Komkommer', '2']);
+check('Champignons bio 500gr x1', line('Champignons bio 500gr x1'), ['Champignons bio 500gr', '1']);
+// F: opschonen
+check('Paprika zoet , punt', line('Paprika zoet , punt'), ['Paprika zoet, punt', '']);
+check('Groente mix  450 gram', line('Groente mix  450 gram'), ['Groente mix', '450 gram']);
+check('harde spaties', line('Melk  2 liter'), ['Melk', '2 liter']);
+check('lege regel met harde spatie', parseLine(' '), null);
+
+// E: OneNote-pagina's
+const voorbeeld = [
+  'Sectie - Groente en fruit', 'zaterdag 22 februari 2020', '12:43', ' ', '',
+  '* Aardappels kruimig 3 kg', 'Aardappels vastkokend', 'Uien', 'Uien (rode)', 'Komkommer x2',
+  'Champignons bio 500gr x1', 'Paprika zoet , punt', 'Groente mix  450 gram',
+  'Sectie - Zuivel', 'dinsdag 3 maart 2020', '9:05', 'Melk 2 liter', '- Yoghurt (groot pak)',
+].join('\n');
+const pages = parsePages(voorbeeld).map((p) => [p.title, p.rows.map((r) => [r.name, r.qty])]);
+check('OneNote-voorbeeld', pages, [
+  ['Groente en fruit', [
+    ['Aardappels kruimig', '3 kg'], ['Aardappels vastkokend', ''], ['Uien', ''], ['Uien (rode)', ''],
+    ['Komkommer', '2'], ['Champignons bio 500gr', '1'], ['Paprika zoet, punt', ''], ['Groente mix', '450 gram']]],
+  ['Zuivel', [['Melk', '2 liter'], ['Yoghurt', 'groot pak']]],
+]);
+check('gewone lijst zonder paginakop', parsePages('melk\nbrood 2').map((p) => [p.title, p.rows.length]), [['', 2]]);
+check('tekst vóór de eerste kop', parsePages('kaas\nSectie: Brood\nmaandag 1 juni 2020\nbollen').map((p) => p.title), ['', 'Brood']);
+
+document.getElementById('totaal').innerHTML = fout
+  ? `<span class="fout">RESULTAAT: ${fout} fout, ${ok} goed</span>`
+  : `<span class="ok">RESULTAAT: alle ${ok} tests geslaagd</span>`;
+</script>
+</body></html>

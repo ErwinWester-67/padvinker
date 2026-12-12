@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Padvinker">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#6B2D6F">
+  <title>Padvinker</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Padvinker</h1>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-view="compose" role="tab">Samenstellen</button>
+    <button class="tab" data-view="shop" role="tab">Winkel</button>
+  </nav>
+
+  <main>
+    <section id="view-compose" class="view">
+      <div class="search">
+        <input id="q" autocapitalize="sentences" type="search" placeholder="Zoeken of nieuw artikel typen" autocomplete="off" enterkeyhint="done">
+        <p id="search-hint" class="search-hint" hidden></p>
+      </div>
+      <section id="list-panel" class="panel collapsible" data-key="list">
+        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Op de lijst <span id="list-count" class="count"></span></button></h2>
+        <div class="panel-body">
+          <p id="empty" class="empty" hidden>De lijst is leeg. Typ hierboven een product, of vink hieronder iets aan.</p>
+          <ul id="list" class="list"></ul>
+        </div>
+      </section>
+      <section id="history-wrap" class="panel collapsible" data-key="history" hidden>
+        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Eerder gekocht <span id="history-count" class="count"></span></button><span class="panel-hint">tik om op de lijst te zetten</span></h2>
+        <div class="panel-body">
+          <ul id="history" class="list"></ul>
+          <button id="history-more" type="button" class="link-btn" hidden>Meer tonen</button>
+        </div>
+      </section>
+      <section id="common-wrap" class="panel" hidden>
+        <h2 class="panel-title">Gangbare artikelen <span class="panel-hint">tik om op de lijst te zetten</span></h2>
+        <ul id="common" class="list"></ul>
+      </section>
+      <button id="import-open" type="button" class="link-btn">Lijst importeren (plakken)</button>
+    </section>
+
+    <section id="view-shop" class="view" hidden>
+      <div class="shop-bar">
+        <select id="shop-store" aria-label="Winkel"></select>
+        <button id="manage-stores" type="button">Winkels</button>
+      </div>
+      <p id="shop-nostore" class="empty" hidden>Maak eerst een winkel aan via de knop Winkels.</p>
+      <section id="shop-panel" class="panel">
+        <h2 class="panel-title">Nog te halen <span id="shop-count" class="count"></span></h2>
+        <p id="shop-empty" class="empty" hidden>Niets meer te halen.</p>
+        <ul id="shop-list" class="list"></ul>
+      </section>
+      <section id="basket-wrap" class="panel" hidden>
+        <h2 class="panel-title">In je mandje</h2>
+        <ul id="basket" class="list"></ul>
+        <button id="shop-done" type="button" class="primary wide">Klaar met boodschappen</button>
+      </section>
+    </section>
+
+    <section id="view-stores" class="view" hidden>
+      <button id="stores-back" type="button" class="link-btn">← Terug naar de winkel</button>
+
+      <section class="panel">
+        <h2 class="panel-title">Winkels</h2>
+        <p id="stores-empty" class="hint" hidden>Nog geen winkels. Voeg er hieronder een toe.</p>
+        <label class="field" id="store-pick">Winkel kiezen om te bewerken
+          <select id="store-edit-select"></select>
+        </label>
+        <form id="store-add-form" class="inline-form">
+          <input id="store-new" autocapitalize="sentences" placeholder="Nieuwe winkel, bijv. Jumbo" autocomplete="off" aria-label="Nieuwe winkel">
+          <button class="primary">Toevoegen</button>
+        </form>
+      </section>
+
+      <div id="store-edit" hidden>
+        <section class="panel">
+          <h2 class="panel-title"><span>Winkel: <span id="store-title"></span></span></h2>
+          <label class="field">Naam <input id="store-name" autocapitalize="sentences" autocomplete="off"></label>
+          <button id="store-delete" type="button" class="danger-btn">Deze winkel weghalen</button>
+        </section>
+
+        <section class="panel">
+          <h2 class="panel-title">Plekken in looproute <span class="panel-hint" id="spots-store"></span></h2>
+          <p id="spots-empty" class="hint" hidden>Zet de plekken in de volgorde waarin je door de winkel loopt, bijv. "Groente", "Bij de spaghetti", "Kopse kant gang 4".</p>
+          <ul id="spots" class="list"></ul>
+          <form id="spot-add-form" class="inline-form">
+            <input id="spot-new" autocapitalize="sentences" list="spot-suggest" placeholder="Nieuwe plek, bijv. Bij de spaghetti" autocomplete="off" aria-label="Nieuwe plek">
+            <datalist id="spot-suggest"></datalist>
+            <button class="primary">Toevoegen</button>
+          </form>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="product-dialog">
+    <form method="dialog" class="dialog-form">
+      <h2>Product</h2>
+      <label>Naam <input name="name" autocapitalize="sentences" required></label>
+      <label>Afdeling <input name="dept" list="dept-list" placeholder="bijv. zuivel"></label>
+      <datalist id="dept-list"></datalist>
+      <div id="spot-pickers" class="spot-pickers"></div>
+      <div class="photo-edit">
+        <img id="dialog-photo" alt="" hidden>
+        <label class="button">Foto kiezen of maken
+          <input id="photo-input" type="file" accept="image/*" hidden>
+        </label>
+        <button type="button" id="photo-remove" hidden>Foto weghalen</button>
+      </div>
+      <div class="dialog-actions">
+        <button value="cancel" formnovalidate>Annuleren</button>
+        <button value="save" class="primary">Bewaren</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="import-dialog">
+    <form method="dialog" class="dialog-form">
+      <h2>Lijst importeren</h2>
+      <div id="import-step1" class="dialog-form-body">
+        <label>Plak hier je lijst, bijvoorbeeld een of meer OneNote-pagina's. Elke regel wordt een artikel; een paginatitel wordt een gangpad.
+          <textarea id="import-text" rows="9" placeholder="Melk 2 liter&#10;- pindakaas&#10;☐ 2x brood&#10;kattenvoer (groot pak)"></textarea>
+        </label>
+        <label>Winkel (optioneel)
+          <input id="import-store" list="import-store-list" autocapitalize="sentences" autocomplete="off" placeholder="Kies of typ een nieuwe winkel">
+          <datalist id="import-store-list"></datalist>
+        </label>
+        <label>Gangpad (optioneel, voor tekst zonder paginatitel)
+          <input id="import-aisle" list="import-aisle-list" autocapitalize="sentences" autocomplete="off" placeholder="bijv. Bij de spaghetti">
+          <datalist id="import-aisle-list"></datalist>
+        </label>
+      </div>
+      <div id="import-step2" hidden>
+        <p class="hint" id="import-summary"></p>
+        <div id="import-preview" class="import-preview"></div>
+      </div>
+      <div class="dialog-actions wrap">
+        <button value="cancel" formnovalidate>Annuleren</button>
+        <button type="button" id="import-next" class="primary">Voorbeeld</button>
+        <button type="button" id="import-back" hidden>Terug</button>
+        <button type="button" id="import-go" class="primary" hidden>Importeren</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="photo-dialog" class="photo-dialog">
+    <form method="dialog"><button class="photo-close" aria-label="Sluiten"><img id="photo-big" alt=""></button></form>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

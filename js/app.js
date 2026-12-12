@@ -1,0 +1,485 @@
+// Padvinker - schermen. Stap 2: Samenstellen (lokaal opgeslagen).
+import * as m from './model.js';
+import { CATALOG, catalogItem, searchCatalog, defaultQty } from './catalog.js';
+import { initStores } from './ui-stores.js';
+import { parsePages } from './import.js';
+import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
+
+const $ = (sel) => document.querySelector(sel);
+let state = (await loadState()) || m.newState();
+
+// ---------- Opslaan (kort vertraagd) ----------
+// scheduleSave: alleen bewaren (de focus blijft waar hij is);
+// changed: bewaren en het scherm opnieuw opbouwen.
+let saveTimer = null;
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => saveState(state), 300);
+}
+function changed() {
+  scheduleSave();
+  render();
+}
+window.addEventListener('pagehide', () => { clearTimeout(saveTimer); saveState(state); });
+
+// ---------- DOM-hulpje (tekst altijd via textContent) ----------
+function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (v != null && v !== false) el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) if (c != null) el.append(c);
+  return el;
+}
+
+// ---------- Foto's ----------
+const urlCache = new Map();
+async function imageUrl(id) {
+  if (!id) return null;
+  if (!urlCache.has(id)) {
+    const blob = await getImage(id);
+    urlCache.set(id, blob ? URL.createObjectURL(blob) : null);
+  }
+  return urlCache.get(id);
+}
+function thumb(imageId) {
+  const img = h('img', { class: 'thumb', alt: '', hidden: true });
+  imageUrl(imageId).then((url) => {
+    if (!url) return;
+    img.src = url;
+    img.hidden = false;
+    img.addEventListener('click', () => { $('#photo-big').src = url; $('#photo-dialog').showModal(); });
+  });
+  return img;
+}
+// Foto sluiten: tikken op de foto (knop in het formulier) of ernaast (achtergrond).
+$('#photo-dialog').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) e.currentTarget.close();
+});
+
+// ---------- Schermen ----------
+let currentView = 'compose';
+function showView(name) {
+  currentView = name;
+  for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.dataset.view === name);
+  for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
+  if (name === 'shop') startShopVisit();
+  render();
+}
+for (const tab of document.querySelectorAll('.tab')) {
+  tab.addEventListener('click', () => showView(tab.dataset.view));
+}
+
+// Alle afdelingen: van je eigen artikelen en van de gangbare artikelen.
+function allDepartments() {
+  return [...new Set([...m.departments(state), ...CATALOG.map((c) => c.dept)])]
+    .sort((a, b) => a.localeCompare(b, 'nl'));
+}
+
+const stores = initStores({
+  getState: () => state, h, changed, allDepartments,
+  onBack: () => showView('shop'),
+});
+
+// ---------- Winkel: lijst op routevolgorde ----------
+const STORE_KEY = 'padvinker.storeId';
+const shopSelect = $('#shop-store');
+let visit = null;
+
+function shopStoreId() {
+  const list = m.listStores(state);
+  const saved = localStorage.getItem(STORE_KEY);
+  return list.some((s) => s.id === saved) ? saved : list[0]?.id || null;
+}
+
+// Een bezoek telt de volgorde waarin je afvinkt; het begint bij het openen
+// van de winkelweergave of bij het kiezen van een andere winkel.
+function startShopVisit() {
+  const id = shopStoreId();
+  visit = id ? m.startVisit(id, m.listItems(state).filter((i) => !i.checked).length) : null;
+}
+
+shopSelect.addEventListener('change', () => {
+  localStorage.setItem(STORE_KEY, shopSelect.value);
+  startShopVisit();
+  render();
+});
+$('#manage-stores').addEventListener('click', () => { stores.open(shopStoreId()); showView('stores'); });
+
+$('#shop-done').addEventListener('click', () => {
+  m.clearChecked(state);
+  startShopVisit();
+  changed();
+});
+
+function toggleInShop(item) {
+  const nowChecked = !item.checked;
+  m.setChecked(state, item.id, nowChecked);
+  if (nowChecked && visit) {
+    if (visit.storeId !== shopStoreId()) startShopVisit();
+    m.learnCheck(state, visit, item.productId);
+  }
+  changed();
+}
+
+function shopRow(item, storeId) {
+  const where = m.spotLabel(state, storeId, item.productId);
+  return h('li', {
+    class: item.checked ? 'row shop-row checked' : 'row shop-row',
+    role: 'button', tabindex: '0',
+    onclick: (e) => { if (!e.target.closest('.thumb')) toggleInShop(item); },
+    onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleInShop(item); } },
+  }, h('div', { class: 'row-main' },
+    h('span', { class: 'check', 'aria-hidden': 'true' }, item.checked ? '✓' : ''),
+    thumb(item.product.imageId),
+    h('span', { class: 'name' }, item.product.name, where ? h('span', { class: 'dept' }, where) : null),
+    item.qty ? h('span', { class: 'qty-text' }, item.qty) : null));
+}
+
+function renderShop() {
+  const list = m.listStores(state);
+  const storeId = shopStoreId();
+  shopSelect.replaceChildren(...list.map((s) => h('option', { value: s.id }, s.name)));
+  shopSelect.value = storeId || '';
+  shopSelect.hidden = !storeId;
+  $('#shop-nostore').hidden = !!storeId;
+  $('#shop-panel').hidden = !storeId;
+  const items = storeId ? m.listItems(state) : [];
+  const open = m.sortForStore(state, storeId, items.filter((i) => !i.checked));
+  const done = m.sortByName(items.filter((i) => i.checked));
+  $('#shop-empty').hidden = !storeId || open.length > 0;
+  $('#shop-count').textContent = open.length ? `(${open.length})` : '';
+  $('#shop-list').replaceChildren(...open.map((i) => shopRow(i, storeId)));
+  $('#basket').replaceChildren(...done.map((i) => shopRow(i, storeId)));
+  $('#basket-wrap').hidden = done.length === 0;
+}
+
+// ---------- Zoeken: filtert de lijsten; Enter voegt toe ----------
+const q = $('#q');
+const query = () => q.value.trim();
+
+// Een nieuw product krijgt de afdeling van het gangbare artikel met dezelfde naam.
+function addByName(name) {
+  name = name.trim();
+  if (!name) return;
+  const c = catalogItem(name);
+  const p = m.findProductByName(state, name) ||
+    m.addProduct(state, { name: c ? c.name : name, dept: c ? c.dept : '' });
+  m.addToList(state, p.id);
+  q.value = '';
+  changed();
+}
+
+// Wat Enter gaat doen, onder het zoekveld.
+function renderSearchHint() {
+  const text = query();
+  const hint = $('#search-hint');
+  hint.hidden = !text;
+  if (!text) return;
+  const own = m.findProductByName(state, text);
+  const onList = own && m.listItems(state).some((i) => i.productId === own.id && !i.checked);
+  const c = !own && catalogItem(text);
+  hint.textContent = onList ? `"${own.name}" staat al op de lijst.`
+    : own ? `Enter: "${own.name}" op de lijst zetten`
+    : c ? `Enter: "${c.name}" op de lijst zetten`
+    : `Enter: "${m.capFirst(text)}" als nieuw artikel toevoegen`;
+}
+
+q.addEventListener('input', () => { historyShown = HISTORY_STEP; render(); });
+q.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); addByName(q.value); }
+  if (e.key === 'Escape') { q.value = ''; render(); }
+});
+
+// ---------- Inklapbare panelen (per apparaat onthouden; open tijdens zoeken) ----------
+const COLLAPSE_KEY = 'padvinker.collapsed.';
+for (const panel of document.querySelectorAll('.panel.collapsible')) {
+  panel.querySelector('.panel-toggle').addEventListener('click', () => {
+    const key = COLLAPSE_KEY + panel.dataset.key;
+    localStorage.setItem(key, localStorage.getItem(key) === '1' ? '0' : '1');
+    render();
+  });
+}
+function applyCollapsed() {
+  const searching = !!query();
+  for (const panel of document.querySelectorAll('.panel.collapsible')) {
+    const collapsed = !searching && localStorage.getItem(COLLAPSE_KEY + panel.dataset.key) === '1';
+    panel.classList.toggle('collapsed', collapsed);
+    panel.querySelector('.panel-toggle').setAttribute('aria-expanded', String(!collapsed));
+  }
+}
+
+// Een rij om aan te tikken (Eerder gekocht, Gangbare artikelen): leeg rondje.
+function pickRow({ name, sub, imageId, extra, onPick }) {
+  return h('li', {
+    class: 'row pick-row', role: 'button', tabindex: '0', 'aria-label': `${name} op de lijst zetten`,
+    onclick: (e) => { if (!e.target.closest('.thumb')) onPick(); },
+    onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } },
+  }, h('div', { class: 'row-main' },
+    h('span', { class: 'check', 'aria-hidden': 'true' }),
+    imageId ? thumb(imageId) : null,
+    h('span', { class: 'name' }, name, sub ? h('span', { class: 'dept' }, sub) : null),
+    extra || null));
+}
+
+// ---------- Eerder gekocht: aanvinken zet het op de lijst ----------
+const HISTORY_STEP = 30;
+let historyShown = HISTORY_STEP;
+$('#history-more').addEventListener('click', () => { historyShown += HISTORY_STEP; render(); });
+
+function renderHistory() {
+  const all = m.previouslyUsed(state);
+  const prev = query() ? m.rankMatches(all, query()) : all;
+  $('#history-wrap').hidden = prev.length === 0;
+  $('#history-count').textContent = !prev.length ? '' : query() ? `(${prev.length} van ${all.length})` : `(${prev.length})`;
+  $('#history-more').hidden = prev.length <= historyShown;
+  $('#history').replaceChildren(...prev.slice(0, historyShown).map((p) => pickRow({
+    name: p.name, sub: p.dept, imageId: p.imageId,
+    extra: p.useCount ? h('span', { class: 'qty-text', title: 'Zo vaak op de lijst gezet' }, `${p.useCount}×`) : null,
+    onPick: () => { m.addToList(state, p.id); q.value = ''; changed(); },
+  })));
+}
+
+// Gangbare artikelen: alleen tijdens zoeken, zonder namen die je al hebt.
+function renderCommon() {
+  const text = query();
+  const ownNames = new Set(m.searchProducts(state, '').map((p) => m.norm(p.name)));
+  const common = text ? searchCatalog(text, ownNames).slice(0, 12) : [];
+  $('#common-wrap').hidden = common.length === 0;
+  $('#common').replaceChildren(...common.map((c) => pickRow({
+    name: c.name, sub: c.dept, onPick: () => addByName(c.name),
+  })));
+}
+
+// ---------- Importeren (plakken) ----------
+// Alles komt bij je artikelen (Eerder gekocht), niets op de lijst. Met een winkel
+// krijgt elk artikel een plek: de paginatitel, of anders het veld Gangpad.
+const impDlg = $('#import-dialog');
+let impPages = [];
+const impStep = (n) => {
+  $('#import-step1').hidden = n !== 1;
+  $('#import-step2').hidden = n !== 2;
+  $('#import-next').hidden = n !== 1;
+  $('#import-back').hidden = n !== 2;
+  $('#import-go').hidden = n !== 2;
+};
+
+function fillAisleList() {
+  const store = m.listStores(state).find((s) => m.norm(s.name) === m.norm($('#import-store').value));
+  $('#import-aisle-list').replaceChildren(...(store ? store.spots : []).map((sp) => h('option', { value: sp.name })));
+}
+
+$('#import-open').addEventListener('click', () => {
+  $('#import-text').value = '';
+  $('#import-store').value = m.listStores(state).find((s) => s.id === shopStoreId())?.name || '';
+  $('#import-aisle').value = '';
+  $('#import-store-list').replaceChildren(...m.listStores(state).map((s) => h('option', { value: s.name })));
+  fillAisleList();
+  impStep(1);
+  impDlg.showModal();
+});
+$('#import-store').addEventListener('input', fillAisleList);
+$('#import-back').addEventListener('click', () => impStep(1));
+
+$('#import-next').addEventListener('click', () => {
+  impPages = parsePages($('#import-text').value);
+  if (!impPages.length) { $('#import-text').focus(); return; }
+  const storeName = $('#import-store').value.trim();
+  const aisle = $('#import-aisle').value.trim();
+  const firstAisle = new Map(); // genormaliseerde naam -> gangpad waar hij het eerst stond
+  let total = 0, fresh = 0;
+  const groups = impPages.map((page) => {
+    const title = page.title || (storeName && aisle ? m.capFirst(aisle) : '');
+    return h('section', { class: 'import-group' },
+      h('h3', {}, title ? (storeName ? `Gangpad: ${title}` : title) : 'Zonder gangpad'),
+      h('ul', {}, page.rows.map((r) => {
+        const k = m.norm(r.name);
+        const dup = firstAisle.has(k);
+        if (!dup) firstAisle.set(k, title);
+        const own = m.findProductByName(state, r.name);
+        const c = !own && catalogItem(r.name);
+        total += 1;
+        if (!own && !dup) fresh += 1;
+        // Labels: limoen "nieuw" = wordt aangemaakt; "afdeling: …" alleen als de app die zelf invult.
+        const where = firstAisle.get(k);
+        const labels = dup ? [h('span', { class: 'imp-label dup' }, where ? `dubbel: staat al bij ${where}` : 'dubbel')]
+          : own ? [h('span', { class: 'imp-label' }, 'heb je al')]
+          : [h('span', { class: 'imp-label new' }, 'nieuw'),
+            c ? h('span', { class: 'imp-label' }, `afdeling: ${c.dept}`) : null];
+        return h('li', { class: dup ? 'import-row off' : 'import-row', 'data-aisle': title },
+          h('input', { type: 'checkbox', class: 'imp-on', checked: !dup, 'aria-label': `${r.name} importeren` }),
+          h('input', { class: 'imp-name', value: r.name, autocapitalize: 'sentences', 'aria-label': 'Naam' }),
+          h('input', { class: 'imp-qty', value: r.qty, placeholder: 'hoeveel', 'aria-label': 'Hoeveel' }),
+          h('div', { class: 'imp-labels' }, labels));
+      })));
+  });
+  const where = storeName ? ` in ${m.capFirst(storeName)}` : '';
+  $('#import-summary').textContent = `${total} artikelen gevonden${where}, waarvan ${fresh} nieuw. ` +
+    'Ze komen bij Eerder gekocht, niet op de lijst. Pas aan wat niet klopt en vink uit wat je niet wilt.';
+  $('#import-preview').replaceChildren(...groups);
+  impStep(2);
+});
+
+$('#import-go').addEventListener('click', () => {
+  const storeName = $('#import-store').value.trim();
+  const store = storeName ? m.findOrAddStore(state, storeName) : null;
+  for (const row of $('#import-preview').querySelectorAll('.import-row')) {
+    if (!row.querySelector('.imp-on').checked) continue;
+    const name = row.querySelector('.imp-name').value.trim();
+    if (!name) continue;
+    const c = catalogItem(name);
+    const p = m.findProductByName(state, name) || m.addProduct(state, { name, dept: c ? c.dept : '' });
+    m.recordQty(state, p.id, row.querySelector('.imp-qty').value, { first: true });
+    const aisle = row.dataset.aisle;
+    if (store && aisle) m.setProductSpot(state, store.id, p.id, m.findOrAddSpot(state, store.id, aisle).id);
+  }
+  impDlg.close();
+  changed();
+});
+
+// ---------- "Hoeveel": vrije tekst met suggesties ----------
+function qtyField(item) {
+  const chips = h('div', { class: 'qty-chips', hidden: true });
+  const input = h('input', {
+    class: 'qty', value: item.qty || '', placeholder: 'hoeveel', inputmode: 'text',
+    enterkeyhint: 'done', 'aria-label': `Hoeveel ${item.product.name}`,
+    onchange: (e) => { m.setQty(state, item.id, e.target.value); scheduleSave(); },
+    onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
+    onfocus: () => {
+      const opts = m.qtySuggestions(item.product, defaultQty(item.product));
+      chips.replaceChildren(...opts.map((v) => h('button', {
+        type: 'button', class: 'chip',
+        onpointerdown: (e) => e.preventDefault(), // focus blijft in het veld
+        onclick: () => { input.value = v; m.setQty(state, item.id, v); input.blur(); changed(); },
+      }, v)));
+      chips.hidden = opts.length === 0;
+    },
+    onblur: () => setTimeout(() => { chips.hidden = true; }, 150),
+  });
+  return [input, chips];
+}
+
+// ---------- Alles opnieuw tekenen ----------
+function render() {
+  if (currentView === 'compose') renderCompose();
+  if (currentView === 'shop') renderShop();
+  if (currentView === 'stores') stores.render();
+}
+
+// ---------- Lijst (Samenstellen: op naam; tijdens zoeken gefilterd) ----------
+function renderCompose() {
+  applyCollapsed();
+  renderSearchHint();
+  renderHistory();
+  renderCommon();
+  const all = m.sortByName(m.listItems(state));
+  const items = query() ? m.rankMatches(all, query(), (i) => i.product.name) : all;
+  $('#empty').hidden = all.length > 0;
+  $('#list-panel').hidden = !!query() && items.length === 0;
+  $('#list-count').textContent = !all.length ? '' : query() ? `(${items.length} van ${all.length})` : `(${all.length})`;
+  $('#list').replaceChildren(...items.map((item) => {
+    const [qty, chips] = qtyField(item);
+    // Op de lijst = aangevinkt rondje; vinkje weghalen = terug naar Eerder gekocht.
+    const sub = [item.product.dept, item.checked ? 'in je mandje' : ''].filter(Boolean).join(' · ');
+    return h('li', { class: item.checked ? 'row on-list in-basket' : 'row on-list' },
+      h('div', { class: 'row-main' },
+        h('button', {
+          type: 'button', class: 'check', title: 'Van de lijst halen',
+          'aria-label': `${item.product.name} van de lijst halen`,
+          onclick: () => { m.removeItem(state, item.id); changed(); },
+        }, '✓'),
+        thumb(item.product.imageId),
+        h('span', { class: 'name', onclick: () => editProduct(item.product.id) },
+          item.product.name, sub ? h('span', { class: 'dept' }, sub) : null),
+        qty),
+      chips);
+  }));
+}
+
+// ---------- Product bewerken (naam, afdeling, foto) ----------
+const dlg = $('#product-dialog');
+const form = dlg.querySelector('form');
+let editing = null; // { id, imageId, newBlob, removed }
+
+function showDialogPhoto(url) {
+  const img = $('#dialog-photo');
+  img.hidden = !url;
+  if (url) img.src = url;
+  $('#photo-remove').hidden = !url;
+}
+
+async function editProduct(id) {
+  const p = state.products[id];
+  editing = { id, imageId: p.imageId, newBlob: null, removed: false };
+  form.elements.name.value = p.name;
+  form.elements.name.setCustomValidity('');
+  form.elements.dept.value = p.dept || '';
+  $('#dept-list').replaceChildren(...allDepartments().map((d) => h('option', { value: d })));
+  // Per winkel: zelf een plek kiezen, of automatisch (afdeling en leren).
+  $('#spot-pickers').replaceChildren(...m.listStores(state).filter((s) => s.spots.length).map((s) => {
+    const sel = h('select', { 'data-store': s.id },
+      h('option', { value: '' }, 'Automatisch'),
+      s.spots.map((sp) => h('option', { value: sp.id }, sp.name)));
+    sel.value = m.getPlacement(state, s.id, id)?.spotId || '';
+    return h('label', {}, `Plek in ${s.name}`, sel);
+  }));
+  showDialogPhoto(await imageUrl(p.imageId));
+  $('#photo-input').value = '';
+  dlg.returnValue = '';
+  dlg.showModal();
+}
+
+$('#photo-input').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file || !editing) return;
+  editing.newBlob = await resizeImage(file);
+  editing.removed = false;
+  showDialogPhoto(URL.createObjectURL(editing.newBlob));
+});
+
+$('#photo-remove').addEventListener('click', () => {
+  if (!editing) return;
+  editing.newBlob = null;
+  editing.removed = true;
+  showDialogPhoto(null);
+});
+
+form.elements.name.addEventListener('input', () => form.elements.name.setCustomValidity(''));
+
+form.addEventListener('submit', async (e) => {
+  const ed = editing;
+  if (!ed || e.submitter?.value !== 'save') { editing = null; return; }
+  const name = form.elements.name.value.trim();
+  const other = m.findProductByName(state, name);
+  if (!name || (other && other.id !== ed.id)) {
+    e.preventDefault(); // dialoog blijft open
+    form.elements.name.setCustomValidity(name ? `Er bestaat al een product "${name}".` : 'Een naam is verplicht.');
+    form.elements.name.reportValidity();
+    return;
+  }
+  editing = null;
+  let imageId = ed.imageId;
+  if (ed.newBlob || ed.removed) {
+    if (imageId) { await deleteImage(imageId); urlCache.delete(imageId); }
+    imageId = null;
+  }
+  if (ed.newBlob) {
+    imageId = m.uid();
+    await putImage(imageId, ed.newBlob);
+  }
+  m.updateProduct(state, ed.id, { name, dept: form.elements.dept.value.trim(), imageId });
+  for (const sel of $('#spot-pickers').querySelectorAll('select')) {
+    const cur = m.getPlacement(state, sel.dataset.store, ed.id)?.spotId || '';
+    if (sel.value !== cur) m.setProductSpot(state, sel.dataset.store, ed.id, sel.value || null);
+  }
+  changed();
+});
+
+render();
+
+// ---------- Offline: service worker ----------
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Padvinker: service worker niet geregistreerd', err));
+}
