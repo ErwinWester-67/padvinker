@@ -11,6 +11,9 @@ const ROLE_TEXT = {
 
 export function initSettings({ onBack }) {
   let signupMode = false;
+  let accountChanged = () => {};
+  let syncNow = () => {};
+  let lastSync = { kind: 'uit' };
 
   function msg(el, text, kind = 'info') {
     el.textContent = text || '';
@@ -38,7 +41,7 @@ export function initSettings({ onBack }) {
     try {
       const before = getBackend();
       const v = setBackend({ url: $('#backend-url').value, key: $('#backend-key').value });
-      if (!before || before.url !== v.url || before.key !== v.key) await resetClient();
+      if (!before || before.url !== v.url || before.key !== v.key) { await resetClient(); accountChanged(); }
       $('#backend-link').value = '';
       msg($('#backend-msg'), 'Opgeslagen.', 'ok');
       render();
@@ -67,6 +70,7 @@ export function initSettings({ onBack }) {
     if (!confirm('Dit apparaat loskoppelen van de gedeelde lijst? Je lijst op dit apparaat blijft bewaard.')) return;
     await resetClient();
     clearBackend();
+    accountChanged();
     $('#backend-url').value = '';
     $('#backend-key').value = '';
     msg($('#backend-msg'), 'Losgekoppeld.', 'ok');
@@ -95,6 +99,7 @@ export function initSettings({ onBack }) {
       else await signIn($('#login-email').value, $('#login-pw').value);
       $('#login-pw').value = '';
       msg($('#login-msg'), '');
+      accountChanged();
       await renderAccount();
     } catch (err) {
       msg($('#login-msg'), err.message, 'error');
@@ -105,6 +110,7 @@ export function initSettings({ onBack }) {
 
   $('#logout').addEventListener('click', async () => {
     await signOut();
+    accountChanged();
     setMode(false);
     await renderAccount();
   });
@@ -133,8 +139,24 @@ export function initSettings({ onBack }) {
     $('#account-who').textContent = `Ingelogd als ${st.email}`;
     if (st.error) msg($('#account-msg'), st.error, 'error');
     else if (st.role === 'geen-toegang') msg($('#account-msg'), 'Je hebt nog geen toegang tot deze lijst. Vraag de eigenaar om je e-mailadres uit te nodigen.', 'error');
-    else msg($('#account-msg'), `Je bent ${ROLE_TEXT[st.role] || st.role}. Het delen van de lijst zelf komt in de volgende versie; je lijst staat nu nog alleen op dit apparaat.`, 'ok');
+    else {
+      $('#account-who').textContent = `Ingelogd als ${st.email}, ${ROLE_TEXT[st.role] || st.role}.`;
+      msg($('#account-msg'), '');
+    }
+    showSync();
   }
+
+  // ---------- Status van het delen ----------
+  const time = (t) => new Date(t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  function showSync() {
+    const st = lastSync;
+    const el = $('#sync-status');
+    if (st.kind === 'ok') msg(el, `Gedeeld met je gezin. Laatst bijgewerkt om ${time(st.lastSync)}.`, 'ok');
+    else if (st.kind === 'bezig') msg(el, st.lastSync ? `Bijwerken… (laatst om ${time(st.lastSync)})` : 'Bijwerken…');
+    else if (st.kind === 'offline' || st.kind === 'fout') msg(el, st.message, st.kind === 'fout' ? 'error' : 'info');
+    else msg(el, '');
+  }
+  $('#sync-now').addEventListener('click', () => syncNow());
 
   function render() {
     const b = getBackend();
@@ -161,5 +183,12 @@ export function initSettings({ onBack }) {
   }
 
   setMode(false);
-  return { render, takeLinkFromUrl, validate: validateBackend };
+  return {
+    render,
+    takeLinkFromUrl,
+    validate: validateBackend,
+    onAccountChange: (fn) => { accountChanged = fn; },
+    onSyncNow: (fn) => { syncNow = fn; },
+    syncStatus: (st) => { lastSync = st; showSync(); },
+  };
 }

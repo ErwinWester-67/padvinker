@@ -3,6 +3,7 @@ import * as m from './model.js';
 import { CATALOG, catalogItem, searchCatalog, defaultQty } from './catalog.js';
 import { initStores } from './ui-stores.js';
 import { initSettings } from './ui-settings.js';
+import { createSync, supabaseAdapter } from './sync.js';
 import { parsePages } from './import.js';
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
 
@@ -13,9 +14,14 @@ let state = (await loadState()) || m.newState();
 // scheduleSave: alleen bewaren (de focus blijft waar hij is);
 // changed: bewaren en het scherm opnieuw opbouwen.
 let saveTimer = null;
-function scheduleSave() {
+let sync = null; // gedeelde lijst (zie "Delen met het gezin")
+function saveLocal() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => saveState(state), 300);
+}
+function scheduleSave() {
+  saveLocal();
+  if (sync) sync.localChanged();
 }
 function changed() {
   scheduleSave();
@@ -93,6 +99,54 @@ $('#settings-open').addEventListener('click', () => {
 });
 // Geopende koppellink (…#koppel=…): meteen naar Instellingen.
 if (settings.takeLinkFromUrl()) showView('settings');
+
+// ---------- Delen met het gezin (Supabase) ----------
+const adapter = supabaseAdapter();
+// Komt er een nieuwe versie binnen terwijl je iets typt, dan wacht het
+// scherm met bijwerken tot je klaar bent (anders verspringt je invoer).
+let renderWhenIdle = false;
+function busyTyping() {
+  const a = document.activeElement;
+  return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT')
+    && a.id !== 'q' && !a.closest('dialog') && !a.closest('#view-settings');
+}
+document.addEventListener('focusout', () => setTimeout(() => {
+  if (renderWhenIdle && !busyTyping()) { renderWhenIdle = false; render(); }
+}, 0));
+function askChoice() {
+  return new Promise((resolve) => {
+    const dlg = $('#sync-choice');
+    const done = (choice) => { dlg.close(); resolve(choice); };
+    $('#choice-merge').onclick = () => done('merge');
+    $('#choice-remote').onclick = () => done('remote');
+    dlg.oncancel = (e) => e.preventDefault();
+    dlg.showModal();
+  });
+}
+function showSyncStatus(st) {
+  const dot = $('#sync-dot');
+  if (st.kind !== 'bezig') {
+    dot.hidden = st.kind === 'uit';
+    dot.className = `sync-dot ${st.kind}`;
+  }
+  settings.syncStatus(st);
+}
+sync = createSync({
+  adapter,
+  getState: () => state,
+  setState: (s) => {
+    state = s;
+    saveLocal();
+    if (busyTyping()) renderWhenIdle = true;
+    else render();
+  },
+  onStatus: showSyncStatus,
+  askChoice,
+});
+settings.onAccountChange(() => { adapter.reset(); sync.restart(); });
+settings.onSyncNow(() => sync.syncNow());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync.syncNow(); });
+window.addEventListener('online', () => sync.syncNow());
 
 // ---------- Winkel: lijst op routevolgorde ----------
 const STORE_KEY = 'padvinker.storeId';
@@ -490,6 +544,7 @@ form.addEventListener('submit', async (e) => {
 });
 
 render();
+sync.syncNow();
 
 // ---------- Offline: service worker ----------
 if ('serviceWorker' in navigator) {

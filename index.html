@@ -17,7 +17,7 @@
 <body>
   <header class="topbar">
     <h1><img class="logo" src="icons/pin.svg" alt="">Padvinker</h1>
-    <button id="settings-open" type="button" class="topbar-btn" aria-label="Instellingen">&#x2699;&#xFE0E;</button>
+    <button id="settings-open" type="button" class="topbar-btn" aria-label="Instellingen">&#x2699;&#xFE0E;<span id="sync-dot" class="sync-dot" hidden></span></button>
   </header>
 
   <nav class="tabs" role="tablist">
@@ -149,7 +149,11 @@
         </form>
         <div id="account-in" hidden>
           <p id="account-who"></p>
-          <div class="button-row"><button id="logout" type="button">Uitloggen</button></div>
+          <p id="sync-status" class="form-msg" hidden></p>
+          <div class="button-row">
+            <button id="sync-now" type="button">Nu bijwerken</button>
+            <button id="logout" type="button">Uitloggen</button>
+          </div>
         </div>
       </section>
     </section>
@@ -203,6 +207,18 @@
         <button type="button" id="import-go" class="primary" hidden>Importeren</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="sync-choice">
+    <div class="dialog-form">
+      <h2>Gedeelde lijst gevonden</h2>
+      <p>Op dit apparaat staan al artikelen, en in de gedeelde lijst van je gezin ook. Wat wil je?</p>
+      <p class="hint"><b>Samenvoegen:</b> alles bij elkaar.<br><b>De gedeelde lijst gebruiken:</b> wat nu alleen op dit apparaat staat, vervalt.</p>
+      <div class="dialog-actions wrap">
+        <button type="button" id="choice-remote">De gedeelde lijst gebruiken</button>
+        <button type="button" id="choice-merge" class="primary">Samenvoegen</button>
+      </div>
+    </div>
   </dialog>
 
   <dialog id="photo-dialog" class="photo-dialog">

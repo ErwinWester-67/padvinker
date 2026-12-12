@@ -268,3 +268,11 @@ textarea {
 .form-msg.ok { color: var(--brand-text); font-weight: 600; }
 .form-msg.error { color: var(--danger); font-weight: 600; }
 #account-who { margin: 0; }
+
+/* Bolletje bij ⚙: limoen = bijgewerkt, grijs = offline/niet ingelogd, rood = probleem */
+.sync-dot {
+  position: absolute; right: 7px; top: 8px; width: 10px; height: 10px; border-radius: 50%;
+  border: 2px solid var(--brand); background: #b8b8b8;
+}
+.sync-dot.ok { background: var(--accent); }
+.sync-dot.fout, .sync-dot.geen-toegang { background: #e5534b; }
