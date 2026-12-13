@@ -373,3 +373,84 @@ test('aliassen: zoeken, categorie, en de naam van de gebruiker blijft', () => {
   // Zonder aliasesOf (eigen producten): geen aliassen.
   assert.equal(m.rankMatches([{ name: 'Water', aliases: ['spa'] }], 'spa').length, 0);
 });
+
+// ---------- v0.24.0: betere gok, plek bij leren, deels terugzetten ----------
+test('guessCats: namen met details, merken en bijsturen', () => {
+  const cases = {
+    'Melk bio halfvol, groot pak': 'zuivel', // eerste woord, vulwoorden tellen niet
+    'Chips paprika': 'chips-noten', // eerder in de naam wint
+    'Azijn witte/witte wijn': 'sauzen-olie',
+    'Tonijn blikje per 3 op water': 'conserven-soep', // "tonijn in blik"
+    'Augurken, zoet zuur': 'conserven-soep',
+    'Aardappels kruimig': 'groente-fruit', // meervoud
+    'Sjalotjes': 'groente-fruit', // verkleinwoord
+    'Knakworstjes': 'vleeswaren',
+    'Aarbeien': 'groente-fruit', // tikfout
+    'Paprika poeder mild': 'kruiden', // los = aan elkaar
+    'Lays BBQ ham': 'chips-noten', // merk
+    'Vaatwasser onthardingszout': 'huishouden',
+    'Vega spekjes': 'vega',
+    'IJs vegan': 'diepvries',
+    'Croissant diepvries': 'diepvries',
+    'Salade: zalm': 'maaltijden',
+    'Lasagne kruiden zakje': 'kruiden',
+    'Tomaten gepelde blik': 'conserven-soep', // blik bij groente
+    'Vaseline klein pot': 'verzorging', // "pot" telt niet als conserven
+    'Kattenvoer: blikjes Gourmet': 'huisdier',
+  };
+  for (const [name, cat] of Object.entries(cases)) assert.equal(guessCats(name, 1)[0], cat, name);
+  assert.deepEqual(guessCats('Let op ingrediënten'), [], 'alleen vulwoorden: geen gok');
+});
+
+test('categorieën: voorbeelden kloppen met de catalogus', () => {
+  for (const c of CATEGORIES) {
+    if (c.id === OTHER) continue;
+    assert.ok(c.examples, `${c.id} heeft voorbeelden`);
+    for (const w of c.examples.split(', ')) {
+      const hit = catalogMatch(w);
+      assert.ok(!hit || hit.cat === c.id, `voorbeeld "${w}" van ${c.id} staat in de catalogus bij ${hit?.cat}`);
+    }
+  }
+});
+
+test('learnCheck met plek: pos blijft binnen die plek', () => {
+  const { s, st, g1, g3, p } = shop();
+  const bier = p('Bier', 'alcohol');
+  const v = m.startVisit(st.id, 10); // eerste van 10: rang 0, zou naar voren trekken
+  m.assignSpot(s, st.id, bier.id, g3.id);
+  m.learnCheck(s, v, bier.id, Date.now(), g3.id);
+  const pos = m.getPlacement(s, st.id, bier.id).pos;
+  assert.ok(pos >= 2 / 3 && pos <= 1, `pos ${pos} in plek 3 van 3`);
+  const w = m.startVisit(st.id, 1);
+  m.learnCheck(s, w, bier.id, Date.now(), g1.id);
+  assert.ok(m.getPlacement(s, st.id, bier.id).pos <= 1 / 3, 'en andersom: binnen plek 1');
+});
+
+test('undoAssignsExcept: behouden blijft, uitgevinkt gaat terug', () => {
+  const { s, st, g1, g2, p } = shop();
+  const melk = p('Melk', 'zuivel'), yog = p('Yoghurt', 'zuivel'), bier = p('Bier', 'alcohol');
+  m.setProductSpot(s, st.id, yog.id, g2.id);
+  const recs = [melk, yog, bier].map((x) => m.assignSpot(s, st.id, x.id, g1.id));
+  assert.equal(s.stores[st.id].catSpot.zuivel, g1.id);
+  assert.equal(s.stores[st.id].catSpot.alcohol, g1.id);
+  // Melk blijft; yoghurt en bier kloppen niet.
+  m.undoAssignsExcept(s, recs, new Set([melk.id]));
+  assert.equal(s.stores[st.id].catSpot.zuivel, g1.id, 'melk ligt er via de categorie: die blijft');
+  assert.equal(m.routeInfo(s, st.id, melk.id).spotId, g1.id);
+  assert.equal(m.getPlacement(s, st.id, yog.id).spotId, g2.id, 'yoghurt terug naar zijn eigen plek');
+  assert.equal(s.stores[st.id].catSpot.alcohol, undefined, 'niemand meer bij bier: categorie terug');
+  assert.equal(m.routeInfo(s, st.id, bier.id).spotId, null);
+});
+
+test('undoAssignsExcept: categorie blijft, uitgevinkt product krijgt oude plek van de categorie', () => {
+  const { s, st, g1, g2, p } = shop();
+  m.setCatSpot(s, st.id, 'zuivel', g2.id);
+  const melk = p('Melk', 'zuivel'), kwark = p('Kwark', 'zuivel');
+  // Beide liggen op plek 1, de categorie verhuist mee (zoals Verplaatsen doet).
+  const recs = [{ storeId: st.id, productId: null, cat: 'zuivel', catSet: true, oldCatSpot: g2.id }];
+  m.setCatSpot(s, st.id, 'zuivel', g1.id);
+  recs.push(m.assignSpot(s, st.id, melk.id, g1.id), m.assignSpot(s, st.id, kwark.id, g1.id));
+  m.undoAssignsExcept(s, recs, new Set([melk.id]));
+  assert.equal(s.stores[st.id].catSpot.zuivel, g1.id, 'melk heeft de categorie nog nodig');
+  assert.equal(m.routeInfo(s, st.id, kwark.id).spotId, g2.id, 'kwark terug naar plek 2');
+});

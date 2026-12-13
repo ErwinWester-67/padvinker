@@ -65,7 +65,8 @@ function renderList() {
     'aria-current': c.id === current ? 'true' : 'false',
     onclick: () => finish(c.id),
     onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); finish(c.id); } },
-  }, el('span', { class: 'cat-row-name' }, c.name), c.id === current ? el('span', { class: 'cat-row-check', 'aria-hidden': 'true' }, '✓') : null));
+  }, el('span', { class: 'cat-row-text' }, el('span', { class: 'cat-row-name' }, c.name),
+    c.examples ? el('span', { class: 'cat-row-ex' }, c.examples) : null), c.id === current ? el('span', { class: 'cat-row-check', 'aria-hidden': 'true' }, '✓') : null));
   list.replaceChildren(...(rows.length ? rows : [el('li', { class: 'cat-empty' }, 'Geen categorie gevonden. Kies er een uit de lijst (zoekveld leegmaken).')]));
 }
 

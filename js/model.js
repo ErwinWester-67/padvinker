@@ -592,7 +592,33 @@ export function undoAssign(state, rec, t = Date.now()) {
   upsertPlacement(state, rec.storeId, rec.productId, { spotId: rec.oldOwn, pos: rec.oldPos }, t);
 }
 export function undoAssigns(state, recs, t = Date.now()) {
-  for (const rec of [...recs].reverse()) undoAssign(state, rec, t);
+  undoAssignsExcept(state, recs, new Set(), t);
+}
+
+// Een deel terugdraaien (samenvatting bij Klaar: de gebruiker vinkt uit wat niet
+// klopt). keepIds = productIds die blijven zoals ze nu zijn.
+// - Een categorie gaat alleen terug naar haar oude plek als geen behouden product
+//   daar via die categorie ligt (laatste plek van het product = plek van de categorie).
+// - Blijft de categorie op een andere plek dan bij het begin van het bezoek, dan
+//   krijgt een uitgevinkt product de plek van toen als eigen plek. Lag de
+//   categorie toen nog nergens, dan volgt het product de categorie (meer weten we niet).
+// Twee rondes: eerst de categorieën, dan de producten (die kijken naar de uitkomst).
+export function undoAssignsExcept(state, recs, keepIds, t = Date.now()) {
+  const last = new Map(recs.filter((r) => r.productId).map((r) => [r.productId, r]));
+  const catAt = (rec) => state.stores[rec.storeId]?.catSpot[rec.cat] ?? null;
+  const needed = (rec) => [...last.values()].some((r) => keepIds.has(r.productId) && r.cat === rec.cat && r.spotId === catAt(rec));
+  const catStart = new Map(); // categorie → plek bij het begin van het bezoek
+  for (const r of recs) if (!catStart.has(r.cat)) catStart.set(r.cat, r.oldCatSpot ?? null);
+  const undone = [...recs].reverse().filter((r) => !(r.productId && keepIds.has(r.productId)));
+  for (const rec of undone) {
+    if (rec.catSet && !needed(rec)) setCatSpot(state, rec.storeId, rec.cat, rec.oldCatSpot, t);
+  }
+  for (const rec of undone) {
+    if (!rec.productId) continue;
+    const was = catStart.get(rec.cat);
+    const own = rec.oldOwn ?? (catAt(rec) !== was ? was : null);
+    upsertPlacement(state, rec.storeId, rec.productId, { spotId: own, pos: rec.oldPos }, t);
+  }
 }
 
 // ---------- Leren uit de afvinkvolgorde ----------
@@ -606,12 +632,21 @@ export function startVisit(storeId, total) {
 // Nieuwe pos = 0,7 × wat we wisten + 0,3 × rang. "Wat we wisten" telt alleen als
 // het iets over deze winkel zegt (geleerd, eigen spot, spot of mediaan van de
 // categorie). Een standaardroute is een gok: dan geldt de eerste waarneming.
-export function learnCheck(state, visit, productId, t = Date.now()) {
+// spotId (optioneel): de plek waar de gebruiker zegt te zijn (plekken vastleggen).
+// Dan blijft de nieuwe pos binnen die plek: spot i van n = [i/n, (i+1)/n].
+// Anders zou de rang in de afvinkvolgorde hem naar een andere plek trekken.
+export function learnCheck(state, visit, productId, t = Date.now(), spotId = null) {
   const rank = visit.total <= 1 ? 0.5 : Math.min(visit.count / (visit.total - 1), 1);
   visit.count += 1;
   const { pos: known, source } = routeInfo(state, visit.storeId, productId);
   const guess = source === 'default' || source === 'other';
-  const pos = guess ? rank : (1 - LEARN_WEIGHT) * known + LEARN_WEIGHT * rank;
+  let pos = guess ? rank : (1 - LEARN_WEIGHT) * known + LEARN_WEIGHT * rank;
+  const store = state.stores[visit.storeId];
+  const i = spotId && store ? store.spots.findIndex((x) => x.id === spotId) : -1;
+  if (i >= 0) {
+    const n = store.spots.length;
+    pos = Math.min(Math.max(pos, i / n), (i + 1) / n);
+  }
   return upsertPlacement(state, visit.storeId, productId, { pos }, t);
 }
 

@@ -16,7 +16,10 @@
 //          gangbare supermarkt, niet onderzocht; leren corrigeert dit per winkel.
 //          Stappen van 10, zodat er later iets tussen kan zonder alles te hernummeren.
 // - words: zoekwoorden en synoniemen (kleine letters). Voor het categorie-sheet
-//          ("fris" vindt "Fris, water en sap") en later voor het automatisch indelen.
+//          ("fris" vindt "Fris, water en sap") en voor de gok (guessCats in catalog.js).
+// - examples: grijze regel onder de naam in het categorie-sheet, zodat de gebruiker
+//          ziet wat erin hoort zonder de lijst uit zijn hoofd te kennen. Moet kloppen
+//          met de catalogus: een voorbeeld dat daar elders staat, verwart (test).
 //
 // `anders` is geen echte categorie maar een status: "nog niet ingedeeld".
 // Hij staat altijd onderaan (route 999) en hoort niet in de keuzelijst-voorstellen.
@@ -24,35 +27,35 @@
 export const OTHER = 'anders';
 
 export const CATEGORIES = [
-  { id: 'groente-fruit', name: 'Groente en fruit', route: 10, words: ['groente', 'groenten', 'fruit', 'aardappel', 'aardappelen', 'sla', 'verse kruiden'] },
-  { id: 'brood', name: 'Brood en bakkerij', route: 20, words: ['brood', 'bakker', 'bakkerij', 'broodjes', 'croissant', 'gebak'] },
-  { id: 'vlees', name: 'Vlees', route: 30, words: ['vlees', 'slager', 'slagerij', 'kip', 'gehakt', 'biefstuk', 'worst'] },
-  { id: 'vis', name: 'Vis', route: 40, words: ['vis', 'zalm', 'garnalen', 'kabeljauw'] },
-  { id: 'vega', name: 'Vegetarisch', route: 50, words: ['vega', 'vegetarisch', 'vegan', 'tofu', 'tempeh', 'vleesvervanger'] },
-  { id: 'maaltijden', name: 'Maaltijden en salades', route: 60, words: ['maaltijd', 'maaltijden', 'salade', 'salades', 'kant-en-klaar', 'verse soep', 'hummus'] },
-  { id: 'vleeswaren', name: 'Vleeswaren', route: 70, words: ['vleeswaren', 'ham', 'salami', 'kipfilet'] },
-  { id: 'kaas', name: 'Kaas', route: 80, words: ['kaas', 'brie', 'smeerkaas'] },
-  { id: 'zuivel', name: 'Zuivel', route: 90, words: ['zuivel', 'melk', 'yoghurt', 'boter', 'vla', 'toetje', 'toetjes', 'kwark', 'sojamelk', 'havermelk', 'plantaardig'] },
-  { id: 'eieren', name: 'Eieren', route: 100, words: ['ei', 'eieren'] },
-  { id: 'pasta-rijst', name: 'Pasta en rijst', route: 110, words: ['pasta', 'rijst', 'spaghetti', 'macaroni', 'couscous', 'noedels', 'granen'] },
-  { id: 'wereldkeuken', name: 'Wereldkeuken', route: 120, words: ['wereldkeuken', 'oosters', 'mexicaans', 'wraps', 'sambal', 'ketjap', 'kokosmelk', 'nasi', 'bami'] },
-  { id: 'conserven-soep', name: 'Conserven en soep', route: 130, words: ['conserven', 'blik', 'pot', 'soep', 'bonen', 'augurken'] },
-  { id: 'sauzen-olie', name: 'Sauzen en olie', route: 140, words: ['saus', 'sauzen', 'olie', 'mayonaise', 'mayo', 'mosterd', 'azijn', 'dressing', 'ketchup'] },
-  { id: 'kruiden', name: 'Kruiden en specerijen', route: 150, words: ['kruiden', 'specerijen', 'zout', 'peper', 'bouillon', 'gedroogde kruiden'] },
-  { id: 'bakken', name: 'Bakken', route: 160, words: ['bakken', 'meel', 'bloem', 'suiker', 'gist', 'bakpoeder', 'bakmix'] },
-  { id: 'ontbijt', name: 'Ontbijt', route: 170, words: ['ontbijt', 'muesli', 'cornflakes', 'havermout', 'beschuit', 'crackers', 'ontbijtkoek'] },
-  { id: 'beleg', name: 'Houdbaar beleg', route: 180, words: ['beleg', 'jam', 'pindakaas', 'hagelslag', 'honing', 'chocopasta'] },
-  { id: 'koffie-thee', name: 'Koffie en thee', route: 190, words: ['koffie', 'thee', 'cups', 'pads', 'koffiebonen', 'theezakjes'] },
-  { id: 'koek-snoep', name: 'Koek en snoep', route: 200, words: ['koek', 'koekjes', 'snoep', 'drop', 'chocolade', 'reep'] },
-  { id: 'chips-noten', name: 'Chips en noten', route: 210, words: ['chips', 'noten', 'nootjes', "pinda's", 'popcorn', 'zoutjes', 'snacks', 'borrel'] },
-  { id: 'fris-water-sap', name: 'Fris, water en sap', route: 220, words: ['fris', 'frisdrank', 'water', 'sap', 'cola', 'limonade', 'siroop', 'mineraalwater'] },
-  { id: 'alcohol', name: 'Bier en wijn', route: 230, words: ['bier', 'wijn', 'alcohol', 'sterke drank', 'jenever', 'whisky', 'drank'] },
-  { id: 'diepvries', name: 'Diepvries', route: 240, words: ['diepvries', 'bevroren', 'ijs', 'pizza', 'diepvriesgroente'] },
-  { id: 'baby', name: 'Baby en kind', route: 250, words: ['baby', 'kind', 'luiers', 'babyvoeding'] },
-  { id: 'verzorging', name: 'Verzorging', route: 260, words: ['verzorging', 'drogist', 'shampoo', 'tandpasta', 'deo', 'deodorant', 'pleisters', 'zeep'] },
-  { id: 'huishouden', name: 'Huishouden', route: 270, words: ['huishouden', 'schoonmaak', 'wasmiddel', 'wc-papier', 'keukenrol', 'afwas'] },
-  { id: 'huisdier', name: 'Huisdier', route: 280, words: ['huisdier', 'kat', 'hond', 'kattenvoer', 'hondenvoer', 'kattenbakvulling'] },
-  { id: 'overig', name: 'Overig non-food', route: 290, words: ['overig', 'non-food', 'batterijen', 'kaarsen', 'bloemen', 'planten'] },
+  { id: 'groente-fruit', name: 'Groente en fruit', route: 10, words: ['groente', 'groenten', 'fruit', 'aardappel', 'aardappelen', 'sla', 'verse kruiden'], examples: 'aardappelen, sla, appels, verse kruiden' },
+  { id: 'brood', name: 'Brood en bakkerij', route: 20, words: ['brood', 'bakker', 'bakkerij', 'broodjes', 'croissant', 'gebak'], examples: 'brood, broodjes, croissants, gebak' },
+  { id: 'vlees', name: 'Vlees', route: 30, words: ['vlees', 'slager', 'slagerij', 'kip', 'gehakt', 'biefstuk', 'worst'], examples: 'kip, gehakt, worst, spekjes' },
+  { id: 'vis', name: 'Vis', route: 40, words: ['vis', 'zalm', 'garnalen', 'kabeljauw'], examples: 'zalm, kibbeling, garnalen' },
+  { id: 'vega', name: 'Vegetarisch', route: 50, words: ['vega', 'vegetarisch', 'vegan', 'tofu', 'tempeh', 'vleesvervanger'], examples: 'tofu, vegaburger, vleesvervangers' },
+  { id: 'maaltijden', name: 'Maaltijden en salades', route: 60, words: ['maaltijd', 'maaltijden', 'salade', 'salades', 'kant-en-klaar', 'verse soep', 'hummus'], examples: 'kant-en-klaar, salades, verse pasta, verse soep' },
+  { id: 'vleeswaren', name: 'Vleeswaren', route: 70, words: ['vleeswaren', 'ham', 'salami', 'kipfilet'], examples: 'ham, salami, rookvlees' },
+  { id: 'kaas', name: 'Kaas', route: 80, words: ['kaas', 'brie', 'smeerkaas'], examples: 'jong belegen, brie, geraspte kaas' },
+  { id: 'zuivel', name: 'Zuivel', route: 90, words: ['zuivel', 'melk', 'yoghurt', 'boter', 'vla', 'toetje', 'toetjes', 'kwark', 'sojamelk', 'havermelk', 'plantaardig'], examples: 'melk, yoghurt, boter, slagroom' },
+  { id: 'eieren', name: 'Eieren', route: 100, words: ['ei', 'eieren'], examples: 'eieren' },
+  { id: 'pasta-rijst', name: 'Pasta en rijst', route: 110, words: ['pasta', 'rijst', 'spaghetti', 'macaroni', 'couscous', 'noedels', 'granen'], examples: 'spaghetti, macaroni, rijst, couscous' },
+  { id: 'wereldkeuken', name: 'Wereldkeuken', route: 120, words: ['wereldkeuken', 'oosters', 'mexicaans', 'wraps', 'sambal', 'ketjap', 'kokosmelk', 'nasi', 'bami'], examples: 'sambal, ketjap, wraps, kroepoek' },
+  { id: 'conserven-soep', name: 'Conserven en soep', route: 130, words: ['conserven', 'blik', 'pot', 'soep', 'bonen', 'augurken', 'zilveruitjes', 'appelmoes', 'zuur'], examples: 'blik en pot, augurken, appelmoes, soep' },
+  { id: 'sauzen-olie', name: 'Sauzen en olie', route: 140, words: ['saus', 'sauzen', 'olie', 'mayonaise', 'mayo', 'mosterd', 'azijn', 'dressing', 'ketchup'], examples: 'azijn, mayonaise, olie, pesto' },
+  { id: 'kruiden', name: 'Kruiden en specerijen', route: 150, words: ['kruiden', 'specerijen', 'zout', 'peper', 'bouillon', 'gedroogde kruiden'], examples: 'peper en zout, bouillon, gedroogde kruiden, zaden' },
+  { id: 'bakken', name: 'Bakken', route: 160, words: ['bakken', 'meel', 'bloem', 'suiker', 'gist', 'bakpoeder', 'bakmix'], examples: 'meel, suiker, gist, bakmix' },
+  { id: 'ontbijt', name: 'Ontbijt', route: 170, words: ['ontbijt', 'muesli', 'cornflakes', 'havermout', 'beschuit', 'crackers', 'ontbijtkoek'], examples: 'muesli, havermout, beschuit, crackers' },
+  { id: 'beleg', name: 'Houdbaar beleg', route: 180, words: ['beleg', 'jam', 'pindakaas', 'hagelslag', 'honing', 'chocopasta'], examples: 'jam, pindakaas, hagelslag, honing' },
+  { id: 'koffie-thee', name: 'Koffie en thee', route: 190, words: ['koffie', 'thee', 'cups', 'pads', 'koffiebonen', 'theezakjes'], examples: 'koffie, thee, cups, koffiemelk' },
+  { id: 'koek-snoep', name: 'Koek en snoep', route: 200, words: ['koek', 'koekjes', 'snoep', 'drop', 'chocolade', 'reep'], examples: 'koekjes, chocolade, drop, snoep' },
+  { id: 'chips-noten', name: 'Chips en noten', route: 210, words: ['chips', 'noten', 'nootjes', "pinda's", 'popcorn', 'zoutjes', 'snacks', 'borrel'], examples: 'chips, nootjes, zoutjes, popcorn' },
+  { id: 'fris-water-sap', name: 'Fris, water en sap', route: 220, words: ['fris', 'frisdrank', 'water', 'sap', 'cola', 'limonade', 'siroop', 'mineraalwater'], examples: 'frisdrank, water, sap, siroop' },
+  { id: 'alcohol', name: 'Bier en wijn', route: 230, words: ['bier', 'wijn', 'alcohol', 'sterke drank', 'jenever', 'whisky', 'drank'], examples: 'bier, wijn, sterke drank' },
+  { id: 'diepvries', name: 'Diepvries', route: 240, words: ['diepvries', 'bevroren', 'ijs', 'pizza', 'diepvriesgroente'], examples: 'ijs, pizza, friet, diepvriesgroente' },
+  { id: 'baby', name: 'Baby en kind', route: 250, words: ['baby', 'kind', 'luiers', 'babyvoeding'], examples: 'luiers, babyvoeding, billendoekjes' },
+  { id: 'verzorging', name: 'Verzorging', route: 260, words: ['verzorging', 'drogist', 'shampoo', 'tandpasta', 'deo', 'deodorant', 'pleisters', 'zeep'], examples: 'shampoo, tandpasta, deo, vitamines' },
+  { id: 'huishouden', name: 'Huishouden', route: 270, words: ['huishouden', 'schoonmaak', 'vaatwasser', 'wasmiddel', 'wc-papier', 'keukenrol', 'afwas'], examples: 'wasmiddel, wc-papier, schoonmaak, vuilniszakken' },
+  { id: 'huisdier', name: 'Huisdier', route: 280, words: ['huisdier', 'kat', 'hond', 'kattenvoer', 'hondenvoer', 'kattenbakvulling'], examples: 'kattenvoer, hondenvoer, kattenbakvulling' },
+  { id: 'overig', name: 'Overig non-food', route: 290, words: ['overig', 'non-food', 'batterijen', 'kaarsen', 'bloemen', 'planten'], examples: 'batterijen, lampen, kaarsen, bloemen' },
   { id: OTHER, name: 'Nog niet ingedeeld', route: 999, words: [] },
 ];
 

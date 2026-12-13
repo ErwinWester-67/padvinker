@@ -18,7 +18,7 @@
 // wat het "is". Voorbeelden: crackers en beschuit bij Ontbijt (niet bij Brood),
 // wraps en ketjap bij Wereldkeuken, verse pasta bij Maaltijden (koeling).
 // Secties staan in de volgorde van de standaardroute (zie categories.js).
-import { norm, compact, rankMatches, capFirst } from './model.js';
+import { norm, compact, fold, stem, rankMatches, capFirst } from './model.js';
 import { CATEGORIES, OTHER, categoryByText } from './categories.js';
 
 const RAW = `
@@ -190,7 +190,7 @@ perziken
 kersen
 bramen
 rode bessen
-cranberries
+cranberries=cranberry
 kruisbessen
 physalis
 honingmeloen
@@ -209,6 +209,9 @@ avocado eetrijp
 kurkuma vers
 microgroenten
 eetbare bloemen
+kropsla
+zwarte bessen=zwarte besjes
+paddenstoelenmix
 
 [brood|1 stuk;2 stuks;heel;half;gesneden]
 brood|heel;half;volkoren;wit;bruin;meergranen
@@ -280,6 +283,8 @@ pizzabodem
 broodmix
 beschuitbollen
 eierkoeken
+bolletjes=bolletje
+flatbread=platbrood
 
 [vlees|1 stuk;500 gram;1 kilo;pak]
 gehakt=half-om-half gehakt|500 gram;1 kilo;rundergehakt;half-om-half
@@ -351,7 +356,7 @@ chipolataworstjes
 merguez
 bbq worstjes
 bbq pakket
-gourmetschotel
+gourmetschotel=gourmetvlees
 fonduevlees
 steengrillvlees
 blinde vinken
@@ -625,6 +630,7 @@ zuivelspread
 babybel
 kaassnacks
 30+ kaas
+paturain
 
 [zuivel|1 stuk;1 liter;pak;fles]
 melk|1 liter;1,5 liter;2 liter;halfvol;vol;mager
@@ -796,7 +802,7 @@ kroepoek pinda
 emping
 sambal badjak
 sriracha
-chilisaus
+chilisaus=chilli sauce,chili sauce
 sweet chilisaus
 zoetzure saus
 oestersaus
@@ -936,6 +942,9 @@ noedelsoep
 soepballetjes
 soepstengels
 croutons
+smac
+tomatenpulp=tomaten pulpa,pulpa
+gepelde tomaten
 
 [sauzen-olie|fles;pot]
 olijfolie|fles;1 liter;extra vierge
@@ -1015,6 +1024,8 @@ tapenade pot
 worcestershiresaus
 tabasco
 maggi
+citroensap
+limoensap
 
 [kruiden|potje;pakje]
 zout|pak;zeezout
@@ -1048,7 +1059,7 @@ gemberpoeder
 kardemom
 kruidnagel
 steranijs
-laurier
+laurier=laurierbladen,laurierblad
 laurierblaadjes
 tijm gedroogd
 rozemarijn gedroogd
@@ -1093,6 +1104,9 @@ lijnzaad
 chiazaad
 pompoenpitten
 zonnebloempitten
+chilipoeder
+piment
+komijnzaad
 
 [bakken|pak;zakje]
 bloem=tarwebloem|1 kilo;pak
@@ -1165,6 +1179,7 @@ krenten
 vanillepudding
 bakvormpjes
 cupcakevormpjes
+panko
 
 [ontbijt|pak]
 vlokken|pak
@@ -1207,6 +1222,7 @@ evergreen
 liga
 sultana
 yoghurt cruesli
+matzes=matze
 
 [beleg|pot;pak]
 pindakaas|pot;grof;fijn;600 gram
@@ -1253,6 +1269,7 @@ komkommersalade beleg
 selderijsalade
 smeerleverworst
 kokosbrood
+penotti
 
 [koffie-thee|pak;doos]
 koffie|pak;bonen;gemalen;cups;pads
@@ -1291,12 +1308,13 @@ warme chocolademelk
 cacaodrank
 chocomel poeder
 oploschocolade
+nesquik=nesquick,chocolademelkpoeder
 
 [koek-snoep|zak;pak;1 stuk]
 koekjes=koek|pak;2 pakken
 biscuit|pak
 stroopwafels|pak
-speculaas=speculaasjes|pak
+speculaas=speculaasjes,speculoos|pak
 ontbijtkoekjes|pak
 mueslirepen|pak
 chocolade=chocola|reep;puur;melk;wit
@@ -1322,7 +1340,7 @@ volkoren biscuit
 liga milk
 digestives
 krakelingen
-wafels
+wafels=waffles
 stroopkoeken
 frangipane
 appeltaartjes
@@ -1367,6 +1385,7 @@ proteïnerepen
 granenrepen
 noten repen
 rijstwafel chocolade
+maltesers=maltezers
 
 [chips-noten|zak]
 chips|zak;naturel;paprika;groot
@@ -1419,6 +1438,9 @@ groentechips
 linzenchips
 popcorn chips
 borrelhapjes
+tuc
+zoute sticks=zoutsticks
+hamka's
 
 [fris-water-sap|fles;1,5 liter;6-pack]
 water=spa,mineraalwater,plat water|fles;6-pack;bruisend;plat
@@ -1683,7 +1705,7 @@ nachtcrème
 gezichtscrème
 gezichtsreiniger
 reinigingsmelk
-make-up remover
+make-up remover=make-up verwijderaar
 make-updoekjes
 micellair water
 gezichtsmasker
@@ -1753,6 +1775,8 @@ intiemwas
 handgel
 desinfecterende gel
 mondkapjes
+vaseline
+strepsils
 
 [huishouden|1 stuk;pak;fles]
 wc-papier=toiletpapier,closetpapier|pak;8 rollen;16 rollen
@@ -1833,7 +1857,7 @@ wc-blokjes
 wc-borstel
 ontstopper
 gootsteenontstopper
-luchtverfrisser
+luchtverfrisser=luchtspray,wc-spray
 geurstokjes
 geurkaarsen
 pedaalemmerzakken
@@ -1854,6 +1878,9 @@ schoensmeer
 insectenspray
 mottenballen
 muizenval
+toiletblok=wc-blok,toiletblokjes
+onthardingszout=vaatwasserzout
+aluminium bakjes
 
 [huisdier|zak;blik;doos]
 kattenvoer|zakjes;blik;doos;brokken
@@ -1893,10 +1920,11 @@ pindasnoeren
 visvoer
 aquariumvoer
 dierenshampoo
+brokjes=kattenbrokjes,hondenbrokjes
 
 [overig|pak;1 stuk]
 batterijen|pak;AA;AAA
-lampjes=lampen,ledlampen|1 stuk
+lampjes=lampen,ledlampen,gloeilamp|1 stuk
 kaarsen|pak;waxinelichtjes
 waxinelichtjes|pak
 lucifers|doosje
@@ -1955,6 +1983,7 @@ beltegoed
 fietslampjes
 fietsbanden plakset
 paraplu
+tl-starter
 `;
 
 const CAT_IDS = new Set(CATEGORIES.map((c) => c.id));
@@ -2018,34 +2047,158 @@ export function defaultQty(product) {
   return d ? d.qty.slice(-5) : ['1 stuk', '2 stuks', 'pak'];
 }
 
-// ---------- Categorie raden (woorddeel-gok) ----------
-// Voor een naam die niet (precies) in de catalogus staat. Nederlands zet het
-// belangrijkste woord achteraan: "boerenkool" is een soort "kool", "kippenpoten"
-// een soort "poten"... dus we kijken naar het laatste woord(deel).
-// Punten per categorie (hoger = zekerder), opgeteld over alle aanwijzingen:
-//   100  de naam staat zo in de catalogus
-//    90  de naam is een categorienaam of zoekwoord ("fris", "zuivel")
-//   20+  de naam eindigt op het laatste woord van een catalogusartikel van
-//        4+ letters ("boerenkool" → "Witte kool" → Groente en fruit); langer = zekerder
-//   15+  de naam eindigt op een zoekwoord van een categorie ("roggebrood" → "brood")
+// ---------- Categorie raden ----------
+// Voor een naam die niet precies in de catalogus staat. Gebruikers schrijven
+// meestal eerst het product en dan details: "Melk bio halfvol", "Augurken, zoet
+// zuur, kesbeke", "Kattenvoer: blikjes Gourmet". Daarom zoeken we per woordgroep
+// in de catalogus, en telt een woord vooraan zwaarder dan een woord achteraan.
+//
+// Stappen (punten per categorie; per categorie telt de hoogste, niet de som):
+//   300  de hele naam staat zo in de catalogus (of als alias)
+//   125  een merknaam (BRANDS), waar ook in de naam: "Lays BBQ ham" → Chips
+//   100 + 10·n − 10·i   een groep van n woorden (1–3) vanaf woord i staat in de
+//        catalogus. Langer wint, eerder wint: "Chips paprika" → Chips (110)
+//        boven Groente (paprika, 100). Woorden worden vergeleken op hun stam
+//        (stem, model.js), dus meervoud en "tomaatjes" = "tomaten".
+//    70 + lengte − 10·i  een woord eindigt op een artikel uit de catalogus
+//        ("rundrookvlees" → Rookvlees)
+//    60 − 10·i  een woord is een zoekwoord van een categorie (categories.js);
+//    50 − 10·i  een woord eindigt erop ("frietsaus" → saus)
+//    40 − 10·i  één letter verschil met een artikel (tikfout, woorden ≥ 5 letters)
+// Daarna bijsturen (zie onder in guessCats): diepvries, vega, blik/pot, salade, kruiden.
 // Geeft categorie-id's, beste eerst, zonder 'anders'.
-export function guessCats(name, max = 3) {
-  const n = norm(name);
-  if (!n) return [];
-  const score = new Map();
-  const add = (cat, s) => { if (cat && cat !== OTHER) score.set(cat, (score.get(cat) || 0) + s); };
-  add(catalogMatch(name)?.cat, 100);
-  add(categoryByText(name)?.id, 90);
-  const nc = n.replace(/ /g, '');
+
+// Woorden die niets zeggen over de soort product. Ze tellen niet mee.
+const STOP = new Set('in met en of voor van op de het een bij uit zonder per a'.split(' '));
+const FILL = new Set(('bio biologisch biologische klein kleine kleintje groot grote jumbo merk pak pakje pakken '
+  + 'zak zakje zakjes bakje bakjes bak stuk stuks gram gr kg liter ml let ingredienten extra geen niet '
+  + 'normaal normale vers verse ca ook mogelijk liefst ofzo x voordeelpak verpakking').split(' '));
+// Verpakking die wél iets zegt (blik/pot = conserven), maar nooit alleen een artikel is.
+const PACK = new Set(['blik', 'pot']);
+
+// Merknamen → categorie. Kleine letters, zonder apostrof (fold haalt die weg).
+// Alleen merken die vrijwel altijd in één categorie liggen.
+const BRANDS = {
+  lays: 'chips-noten', pringles: 'chips-noten', tuc: 'chips-noten', doritos: 'chips-noten',
+  conimex: 'wereldkeuken', 'go-tan': 'wereldkeuken', gotan: 'wereldkeuken', wijko: 'wereldkeuken',
+  hak: 'conserven-soep',
+  kelloggs: 'ontbijt', kellogs: 'ontbijt', quaker: 'ontbijt', wasa: 'ontbijt', zonnatura: 'ontbijt',
+  dreft: 'huishouden', cif: 'huishouden', glassex: 'huishouden', andy: 'huishouden', glade: 'huishouden',
+  ajax: 'huishouden', vanish: 'huishouden', robijn: 'huishouden', finish: 'huishouden',
+  // Geen merk, maar net zo sterk: "Vaatwasser onthardingszout" is geen keukenzout.
+  vaatwasser: 'huishouden', wasmachine: 'huishouden',
+  nivea: 'verzorging', elmex: 'verzorging', palmolive: 'verzorging', strepsils: 'verzorging',
+  davitamon: 'verzorging', dove: 'verzorging', sensodyne: 'verzorging', zendium: 'verzorging',
+  valess: 'vega', garden: 'vega', vivera: 'vega',
+  oatly: 'zuivel', alpro: 'zuivel',
+};
+
+// Woorden van een naam: kleine letters, zonder (…), getallen, leestekens en vulwoorden.
+function guessWords(name) {
+  return fold(name).replace(/\([^)]*\)/g, ' ').split(/[^\p{L}-]+/u)
+    .map((w) => w.replace(/^-+|-+$/g, ''))
+    .filter((w) => w && !STOP.has(w) && !FILL.has(w));
+}
+// Verkleinwoord terug naar het grondwoord: "bietjes" → biet, "boontjes" → boon,
+// "kommetjes" → kom, "blikje" → blik. Geeft ook het woord zelf (spekjes = Spekjes).
+// Alle mogelijke inkortingen, want "-tjes" kan ook "t" + "-jes" zijn:
+// "tomaatjes" → tomaa én tomaat, "knakworstjes" → knakwors én knakworst.
+// De verkeerde vinden niets in de catalogus en kosten verder niets.
+function variants(w) {
+  const out = new Set([w]);
+  for (const suf of ['etjes', 'etje', 'tjes', 'tje', 'pjes', 'pje', 'jes', 'je']) {
+    if (!w.endsWith(suf) || w.length - suf.length < 3) continue;
+    const base = w.slice(0, -suf.length);
+    out.add(suf.startsWith('e') ? base.replace(/(.)\1$/, '$1') : base);
+  }
+  return [...out];
+}
+const keyOf = (words) => words.map(stem).join(' ');
+const catalogWords = (s) => fold(s).split(/[^\p{L}-]+/u).filter((w) => w && !STOP.has(w));
+// Eén keer opbouwen: stam-sleutel → artikel (namen en aliassen; de eerste wint).
+let guessIndex = null;
+function buildGuessIndex() {
+  const byKey = new Map();
   for (const c of CATALOG) {
-    const cn = norm(c.name);
-    const head = cn.split(' ').pop();
-    if (cn === n || head.length < 4) continue;
-    if (nc.endsWith(head)) add(c.cat, 20 + head.length);
+    for (const n of [c.name, ...c.aliases]) {
+      const k = keyOf(catalogWords(n));
+      if (k && !byKey.has(k)) byKey.set(k, c);
+    }
   }
-  for (const cat of CATEGORIES) {
-    for (const w of cat.words) if (w.length >= 4 && !w.includes(' ') && nc.endsWith(w)) add(cat.id, 15 + w.length);
+  // Losse woorden van 4+ letters: voor "eindigt op" en voor tikfouten.
+  const singles = [...byKey].filter(([k]) => !k.includes(' ') && k.length >= 4);
+  return { byKey, singles };
+}
+// Precies één letter verschil (erbij, eraf of anders)?
+function oneEdit(a, b) {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+
+export function guessCats(name, max = 3) {
+  const words = guessWords(name);
+  if (!words.length) return [];
+  guessIndex ||= buildGuessIndex();
+  const { byKey, singles } = guessIndex;
+  const score = new Map();
+  const add = (cat, s) => { if (cat && cat !== OTHER && s > (score.get(cat) || 0)) score.set(cat, s); };
+
+  add(catalogMatch(name)?.cat, 300);
+  add(categoryByText(name)?.id, 300);
+  for (const w of words) add(BRANDS[w], 125);
+
+  // Per woord de varianten (verkleinwoord); een groep probeert alle combinaties
+  // van "woord zelf" en "grondwoord" (hooguit 2 × 2 × 2).
+  const vs = words.map(variants);
+  const combos = (i, n) => {
+    let acc = [[]];
+    for (let j = i; j < i + n; j++) acc = acc.flatMap((a) => vs[j].map((v) => [...a, v]));
+    return acc;
+  };
+  for (let n = Math.min(3, words.length); n >= 1; n--) {
+    for (let i = 0; i + n <= words.length; i++) {
+      if (n === 1 && PACK.has(vs[i].at(-1))) continue;
+      for (const ws of combos(i, n)) {
+        // Los of aan elkaar: "paprika poeder" = Paprikapoeder, "boeren cake" = Boerencake.
+        const hit = byKey.get(keyOf(ws)) || (n > 1 && byKey.get(stem(ws.join(''))));
+        if (hit) add(hit.cat, 100 + 10 * n - 10 * i);
+      }
+    }
   }
+  vs.forEach((forms, i) => {
+    for (const w of forms) {
+      const sw = stem(w);
+      // Samenstelling: langste artikel waarop het woord eindigt.
+      let best = null;
+      for (const [k, c] of singles) if (sw !== k && sw.endsWith(k) && (!best || k.length > best[0].length)) best = [k, c];
+      if (best) add(best[1].cat, 70 + best[0].length - 10 * i);
+      for (const cat of CATEGORIES) {
+        for (const cw of cat.words) {
+          if (cw.includes(' ') || PACK.has(cw)) continue; // "pot" zegt niets over vaseline
+          const sc = stem(cw);
+          if (sc === sw) add(cat.id, 60 - 10 * i);
+          else if ((sc.length >= 4 && sw.endsWith(sc)) || (cw.length >= 4 && w.endsWith(cw))) add(cat.id, 50 - 10 * i);
+        }
+      }
+      // Alleen het eerste woord: "Toilett blokjes" ≠ Brokjes.
+      if (i === 0 && sw.length >= 5 && !score.size) {
+        const typo = singles.find(([k]) => oneEdit(sw, k));
+        if (typo) add(typo[1].cat, 40 - 10 * i);
+      }
+    }
+  });
+
+  // Bijsturen. Volgorde doet ertoe: elke regel kijkt naar de stand tot dan toe.
+  const has = (...ws) => vs.some((f) => f.some((w) => ws.includes(w)));
+  const best = () => [...score].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (has('blik', 'pot') && best() === 'groente-fruit') add('conserven-soep', score.get('groente-fruit') + 5);
+  if (words[0] === 'salade' && words.length > 1) add('maaltijden', 250);
+  if (words.indexOf('kruiden') > 0) add('kruiden', 250);
+  if (has('vega', 'vegan', 'vegetarisch', 'vegetarische') && !has('ijs') && best() !== 'zuivel') add('vega', 260);
+  if (has('diepvries')) add('diepvries', 280);
   return [...score].sort((a, b) => b[1] - a[1]).slice(0, max).map(([id]) => id);
 }
 

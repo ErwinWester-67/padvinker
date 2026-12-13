@@ -127,6 +127,8 @@ main { max-width: 720px; margin: 0 auto; padding: 12px 12px calc(88px + env(safe
   display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 3px;
   font-size: var(--fs-small); color: var(--muted);
 }
+/* "net vastgelegd" (plekken vastleggen): niet doorgestreept, in de merkkleur. */
+.name .labels .just-set { display: inline-block; text-decoration: none; color: var(--shop, var(--brand-text)); font-weight: 700; }
 .cat-chip {
   display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; border-radius: 999px;
   font-size: var(--fs-small); line-height: 1.5; white-space: nowrap; color: var(--text);
@@ -161,6 +163,9 @@ main { max-width: 720px; margin: 0 auto; padding: 12px 12px calc(88px + env(safe
 dialog {
   border: 0; border-radius: 16px; padding: 0; width: min(92vw, 420px);
   background: var(--card); color: var(--text);
+  /* Een hoge dialog (Wijzigen) blijft tussen statusbalk en onderrand en scrolt zelf. */
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  overflow-y: auto;
 }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 .dialog-form { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
@@ -641,7 +646,8 @@ button.cat-chip::after { content: '▾'; font-size: 10px; margin-left: 2px; opac
 dialog.sheet {
   position: fixed; inset: auto 0 var(--kb, 0px) 0; margin: 0 auto;
   width: min(100vw, 560px); max-width: 100vw;
-  max-height: min(85vh, calc(var(--vvh, 100vh) - 24px));
+  /* Nooit onder de statusbalk van de iPhone (die is wazig en niet weg te halen). */
+  max-height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-inset-top) - 16px));
   border-radius: 18px 18px 0 0; padding: 0;
 }
 dialog.sheet[open] { display: flex; flex-direction: column; }
@@ -664,6 +670,8 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
   -webkit-tap-highlight-color: transparent;
 }
 .cat-row:active { background: var(--bg); }
+.cat-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cat-row-ex { font-size: var(--fs-small); color: var(--muted); font-weight: 400; }
 .cat-row.on { font-weight: 700; color: var(--brand-text); }
 .cat-row-check { color: var(--brand-text); font-weight: 700; }
 .cat-empty { padding: 12px 6px; color: var(--muted); font-size: var(--fs-small); }
@@ -731,3 +739,13 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 .shop-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .shop-tools[hidden] { display: none; }
 .shop-tools .help-btn { font-size: 20px; padding: 4px 8px; }
+
+/* Samenvatting bij Klaar (plekken vastleggen): per plek de producten met een vinkje. */
+.visit-list { overflow-y: auto; min-height: 0; flex: 1; border-top: 1px solid var(--line); }
+.visit-group h3.visit-spot { margin: 12px 0 4px; font-size: var(--fs-body); }
+.visit-group ul { list-style: none; margin: 0; padding: 0; }
+.visit-item { display: flex; align-items: center; gap: 10px; padding: 8px 2px; cursor: pointer; }
+.visit-item input { width: 20px; height: 20px; flex: none; accent-color: var(--brand); }
+.visit-item .cat-chip { margin-left: auto; }
+#visit-summary .hint { margin: 0; }
+#visit-none { align-self: flex-start; }

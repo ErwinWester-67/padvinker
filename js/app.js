@@ -350,7 +350,40 @@ $('#manage-stores').addEventListener('click', () => {
   window.scrollTo(0, 0);
 });
 
-$('#shop-done').addEventListener('click', () => {
+// Samenvatting van de vastgelegde plekken (#visit-summary in index.html).
+// recs = per product de laatste toewijzing van dit bezoek.
+// Geeft een Set met de productIds die blijven (aangevinkt), of null = terug naar de winkel.
+function openVisitSummary(recs) {
+  const dlg = $('#visit-summary');
+  const spots = state.stores[visit.storeId]?.spots || [];
+  const groups = spots.map((sp) => [sp, recs.filter((r) => r.spotId === sp.id)]).filter(([, rs]) => rs.length);
+  $('#visit-list').replaceChildren(...groups.map(([sp, rs]) => h('section', { class: 'visit-group' },
+    h('h3', { class: 'visit-spot' }, h('span', { class: 'spot-text' }, sp.name), ` (${rs.length})`),
+    h('ul', {}, ...rs.map((r) => h('li', {}, h('label', { class: 'visit-item' },
+      h('input', { type: 'checkbox', checked: true, 'data-id': r.productId }),
+      h('span', {}, state.products[r.productId]?.name || '?'), ' ', catChip(state.products[r.productId]?.cat))))))));
+  return new Promise((resolve) => {
+    const boxes = () => [...$('#visit-list').querySelectorAll('input[type=checkbox]')];
+    const finish = (value) => {
+      dlg.removeEventListener('cancel', onCancel);
+      dlg.removeEventListener('click', onBackdrop);
+      $('#visit-done').onclick = $('#visit-back').onclick = $('#visit-none').onclick = null;
+      if (dlg.open) dlg.close();
+      resolve(value);
+    };
+    const onCancel = (e) => { e.preventDefault(); finish(null); };    // Esc
+    const onBackdrop = (e) => { if (e.target === dlg) finish(null); }; // ernaast tikken
+    dlg.addEventListener('cancel', onCancel);
+    dlg.addEventListener('click', onBackdrop);
+    $('#visit-back').onclick = () => finish(null);
+    $('#visit-none').onclick = () => { for (const b of boxes()) b.checked = false; };
+    $('#visit-done').onclick = () => finish(new Set(boxes().filter((b) => b.checked).map((b) => b.dataset.id)));
+    dlg.showModal();
+    $('#visit-done').focus();
+  });
+}
+
+$('#shop-done').addEventListener('click', async () => {
   // Nog niet alles gehaald? Eerst even vragen; wat open staat, blijft op de lijst.
   const left = m.listItems(state).filter((i) => !i.checked);
   if (left.length) {
@@ -358,15 +391,13 @@ $('#shop-done').addEventListener('click', () => {
     const what = left.length === 1 ? 'Er staat nog 1 artikel op je lijst dat' : `Er staan nog ${left.length} artikelen op je lijst die`;
     if (!confirm(`${what} je niet in je mandje hebt gedaan: ${names}.\n\nToch klaar? Wat je niet hebt, blijft op je boodschappenlijst staan.`)) return;
   }
-  // Plekken vastgelegd in dit bezoek? Samenvatting, met de keuze om alles terug te draaien.
+  // Plekken vastgelegd in dit bezoek? Samenvatting per plek; uitgevinkt = terugzetten.
   // Per product telt de laatste toewijzing (na Verplaatsen staat hij elders).
   const recs = [...new Map((visit?.assigned || []).filter((r) => r.productId).map((r) => [r.productId, r])).values()];
   if (recs.length) {
-    const spots = state.stores[visit.storeId]?.spots || [];
-    const per = spots.map((sp) => [sp.name, recs.filter((r) => r.spotId === sp.id).length]).filter(([, n]) => n);
-    if (!confirm(`Vastgelegd: ${per.map(([n, k]) => `${n} (${k})`).join(', ')}.\n\nKlopt dat?\nOK = ja, bewaren\nAnnuleren = ongedaan maken (de plekken zelf blijven bestaan)`)) {
-      m.undoAssigns(state, visit.assigned);
-    }
+    const keep = await openVisitSummary(recs);
+    if (!keep) return; // terug naar de winkel: niets veranderd
+    if (keep.size < recs.length) m.undoAssignsExcept(state, visit.assigned, keep);
   }
   m.clearChecked(state);
   startShopVisit();
@@ -385,7 +416,7 @@ function toggleInShop(item) {
     if (visit.storeId !== shopStoreId()) startShopVisit();
     const sp = curSpot();
     if (sp) { const rec = m.assignSpot(state, visit.storeId, item.productId, sp.id); if (rec) visit.assigned.push(rec); }
-    m.learnCheck(state, visit, item.productId);
+    m.learnCheck(state, visit, item.productId, Date.now(), sp?.id || null);
   } else if (!nowChecked && visit) {
     // Terug uit het mandje: de plek van dit bezoek voor dit product terugdraaien.
     const i = visit.assigned.findLastIndex((r) => r.productId === item.productId);
@@ -393,6 +424,8 @@ function toggleInShop(item) {
   }
   changed();
 }
+
+const justSet = (productId) => !!visit?.assigned.some((r) => r.productId === productId);
 
 function shopRow(item, storeId) {
   const selecting = !!visit?.moving && item.checked;
@@ -407,8 +440,11 @@ function shopRow(item, storeId) {
     h('span', { class: 'check', 'aria-hidden': 'true' }, (selecting ? picked : item.checked) ? '✓' : ''),
     thumb(item.product.imageId),
     // Onder de naam: categorie-chip en waar Padvinker het product verwacht (routeInfo).
+    // In dit bezoek op een plek vastgelegd? Dan "net vastgelegd" erachter, zodat je
+    // in het mandje ziet wat Padvinker heeft onthouden.
     h('span', { class: 'name' }, item.product.name,
-      labelLine(rowChip(item.product), spotText(state, storeId, item.productId))),
+      labelLine(rowChip(item.product), spotText(state, storeId, item.productId),
+        item.checked && justSet(item.productId) ? h('span', { class: 'label-extra just-set' }, 'net vastgelegd') : null)),
     item.qty ? h('span', { class: 'qty-text' }, item.qty) : null,
     editBtn(item.productId, item.product.name)));
 }

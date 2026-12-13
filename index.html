@@ -425,7 +425,7 @@
         </ol>
         <h3>Twee manieren, vrij te combineren</h3>
         <p><b>Zelf aangeven</b>: bij Wijzigen kies je per winkel een plek. Ligt de categorie nog nergens, dan vraagt Padvinker of de hele categorie daar ligt.</p>
-        <p><b>Leren in de winkel</b>: tik op <i>Plekken onderweg vastleggen</i>. Wat je afvinkt, krijgt de plek waar je bent; tik op <i>Volgende plek</i> als je verder loopt. Vergeten door te tikken? Bij <i>Klaar met boodschappen</i> kun je alles ongedaan maken, of zet je met <i>Verplaatsen naar een andere plek…</i> een paar producten op de goede plek.</p>
+        <p><b>Leren in de winkel</b>: tik op <i>Plekken onderweg vastleggen</i>. Wat je afvinkt, krijgt de plek waar je bent; tik op <i>Volgende plek</i> als je verder loopt. In je mandje staat dan <i>net vastgelegd</i>. Vergeten door te tikken? Bij <i>Klaar met boodschappen</i> zie je per plek wat is vastgelegd en vink je uit wat niet klopt, of zet je met <i>Verplaatsen naar een andere plek…</i> een paar producten op de goede plek.</p>
         <h3>Wat de labels betekenen</h3>
         <ul class="help-labels">
           <li><span class="spot-text">Gangpad 4</span> eigen plek, of geleerd van je afvinken</li>
@@ -437,6 +437,23 @@
         <p class="hint">Meer in de <a href="handleiding.html#volgorde" target="_blank" rel="noopener">handleiding</a>.</p>
       </div>
       <button type="button" class="primary wide help-close" autofocus>Begrepen</button>
+    </div>
+  </dialog>
+
+  <!-- Samenvatting bij "Klaar met boodschappen" als je plekken hebt vastgelegd.
+       app.js (openVisitSummary) vult #visit-list: per plek de producten met een vinkje.
+       Klaar = bewaren wat aangevinkt is, de rest terugzetten (m.undoAssignsExcept).
+       Terug naar de winkel / Esc / ernaast tikken = niets doen. -->
+  <dialog id="visit-summary" class="sheet" aria-label="Vastgelegde plekken">
+    <div class="sheet-body">
+      <h2 class="sheet-title">Vastgelegde plekken</h2>
+      <p class="hint">Dit heeft Padvinker onthouden. Vink uit wat niet klopt; dat wordt teruggezet.</p>
+      <div id="visit-list" class="visit-list"></div>
+      <button type="button" id="visit-none" class="link-btn">Alles uitvinken</button>
+      <div class="dialog-actions">
+        <button type="button" id="visit-back">Terug naar de winkel</button>
+        <button type="button" id="visit-done" class="primary">Klaar</button>
+      </div>
     </div>
   </dialog>
 
