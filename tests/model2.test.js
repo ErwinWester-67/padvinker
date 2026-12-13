@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as m from '../js/model.js';
-import { CATALOG } from '../js/catalog.js';
+import { CATALOG, guessCats, autoCat, searchCategories } from '../js/catalog.js';
 import { CATEGORIES, OTHER } from '../js/categories.js';
 
 const catOf = (name) => (CATALOG.find((c) => m.fold(c.name) === m.fold(name)) || {}).cat;
@@ -278,4 +278,28 @@ test('splitNames: komma en puntkomma', () => {
   assert.deepEqual(m.splitNames('melk, brood,kaas ;  eieren,, '), ['melk', 'brood', 'kaas', 'eieren']);
   assert.deepEqual(m.splitNames('melk'), ['melk']);
   assert.deepEqual(m.splitNames(''), []);
+});
+
+// ---------- Release 4: categorie raden en zoeken ----------
+
+test('guessCats/autoCat: catalogus, categoriewoord, woorddeel', () => {
+  assert.equal(autoCat('Melk'), 'zuivel', 'catalogus');
+  assert.equal(autoCat('fris'), 'fris-water-sap', 'categoriewoord');
+  assert.equal(autoCat('Boerenkool'), 'groente-fruit', 'laatste woorddeel: kool');
+  assert.equal(autoCat('Roggebrood'), 'brood');
+  assert.equal(autoCat('Kattenbrokken'), 'huisdier');
+  assert.equal(autoCat('Raar ding'), OTHER, 'geen gok: nog niet ingedeeld');
+  assert.ok(guessCats('Tandpasta').length <= 3);
+  assert.ok(!guessCats('Tandpasta').includes(OTHER));
+});
+
+test('searchCategories: naam, zoekwoord en via de catalogus', () => {
+  const names = (t) => searchCategories(t).map((c) => c.id);
+  assert.equal(names('')[0], 'groente-fruit', 'leeg: routevolgorde');
+  assert.equal(names('').at(-1), OTHER, "'anders' achteraan");
+  assert.equal(names('fris')[0], 'fris-water-sap');
+  assert.equal(names('kaa')[0], 'kaas');
+  assert.equal(names('koek')[0], 'koek-snoep', 'naam vóór zoekwoord');
+  assert.ok(names('kool').includes('groente-fruit'), 'via catalogus');
+  assert.ok(!names('kaas').includes(OTHER));
 });

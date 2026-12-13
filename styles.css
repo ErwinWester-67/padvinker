@@ -631,3 +631,48 @@ body.typing .addbar { bottom: var(--kb, 0px); }
 }
 .added-name { font-weight: 600; }
 .added .added-edit { padding: 0; margin-left: auto; font-size: var(--fs-small); }
+
+/* ---------- Categorie-chip als knop; categorie-sheet (release 4) ---------- */
+button.cat-chip { font: inherit; font-size: var(--fs-small); cursor: pointer; padding: 0 8px 0 6px; }
+button.cat-chip::after { content: '▾'; font-size: 10px; margin-left: 2px; opacity: .7; }
+.cat-chip.big { font-size: var(--fs-body); padding: 6px 14px 6px 10px; line-height: 1.3; }
+.cat-chip.big::before { width: 15px; height: 15px; }
+
+dialog.sheet {
+  position: fixed; inset: auto 0 var(--kb, 0px) 0; margin: 0 auto;
+  width: min(100vw, 560px); max-width: 100vw;
+  max-height: min(85vh, calc(var(--vvh, 100vh) - 24px));
+  border-radius: 18px 18px 0 0; padding: 0;
+}
+dialog.sheet[open] { display: flex; flex-direction: column; }
+.sheet-body {
+  display: flex; flex-direction: column; gap: 10px; min-height: 0;
+  padding: 14px 14px calc(10px + env(safe-area-inset-bottom));
+}
+.sheet-title { margin: 0; font-size: var(--fs-title); }
+.cat-q {
+  width: 100%; padding: 10px 12px; font: inherit; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--text);
+}
+.cat-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cat-suggest[hidden] { display: none; }
+.cat-suggest-label { font-size: var(--fs-small); color: var(--muted); }
+.cat-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; flex: 1; border-top: 1px solid var(--line); }
+.cat-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px 6px; border-bottom: 1px solid var(--line); cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.cat-row:active { background: var(--bg); }
+.cat-row.on { font-weight: 700; color: var(--brand-text); }
+.cat-row-check { color: var(--brand-text); font-weight: 700; }
+.cat-empty { padding: 12px 6px; color: var(--muted); font-size: var(--fs-small); }
+
+/* Dialog Wijzigen: categorie en plek per winkel */
+.cat-field { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.field-label { font-size: var(--fs-small); color: var(--muted); }
+.spot-picker { display: flex; flex-direction: column; gap: 6px; }
+.scope { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; border-radius: 10px; background: var(--bg); }
+.dialog-form .scope-opt { flex-direction: row; align-items: center; gap: 6px; color: var(--text); font-size: var(--fs-small); }
+.scope-opt input { accent-color: var(--brand); margin: 0; }
+.spot-now { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: var(--fs-small); color: var(--muted); }

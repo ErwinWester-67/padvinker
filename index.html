@@ -217,7 +217,10 @@
     <form method="dialog" class="dialog-form">
       <h2>Wijzigen</h2>
       <label>Naam <input name="name" autocapitalize="sentences" required></label>
-      <label>Categorie <select name="cat"></select></label>
+      <div class="cat-field"><span class="field-label">Categorie</span>
+        <input type="hidden" name="cat">
+        <div id="dlg-cat"></div>
+      </div>
       <div id="spot-pickers" class="spot-pickers"></div>
       <p id="bought-row" class="bought-row" hidden><span id="bought-text"></span>
         <button type="button" id="bought-reset" class="link-btn">Op 0 zetten</button></p>

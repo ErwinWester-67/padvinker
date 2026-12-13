@@ -1,8 +1,9 @@
 // Padvinker - schermen. Stap 2: Samenstellen (lokaal opgeslagen).
 import { VERSION } from './version.js';
 import * as m from './model.js';
-import { CATALOG, catalogItem, catalogCat, searchCatalog, defaultQty } from './catalog.js';
-import { CATEGORIES, category } from './categories.js';
+import { CATALOG, catalogItem, catalogCat, searchCatalog, defaultQty, autoCat } from './catalog.js';
+import { OTHER, category } from './categories.js';
+import { pickCategory } from './ui-category.js';
 import { catChip, spotText, labelLine } from './ui-labels.js';
 import { initStores } from './ui-stores.js';
 import { initSettings } from './ui-settings.js';
@@ -80,7 +81,16 @@ function editBtn(productId, name) {
   }, '✎\uFE0E');
 }
 // Klik of toets binnen een rij die niet voor de rij zelf bedoeld is (foto, potlood).
-const notForRow = (e) => !!e.target.closest('.thumb, .edit-btn');
+const notForRow = (e) => !!e.target.closest('.thumb, .edit-btn, .cat-chip');
+
+// Tik op een categorie-chip in een rij: categorie-sheet, en meteen bewaren.
+async function changeCat(productId) {
+  const p = state.products[productId];
+  if (!p) return;
+  const cat = await pickCategory({ name: p.name, current: p.cat });
+  if (cat && cat !== p.cat) { m.updateProduct(state, productId, { cat }); changed(); }
+}
+const rowChip = (p) => catChip(p.cat, () => changeCat(p.id));
 
 // Foto sluiten: tikken waar dan ook (de foto vult het scherm).
 $('#photo-dialog').addEventListener('click', (e) => e.currentTarget.close());
@@ -270,7 +280,7 @@ function shopRow(item, storeId) {
     thumb(item.product.imageId),
     // Onder de naam: categorie-chip en waar Padvinker het product verwacht (routeInfo).
     h('span', { class: 'name' }, item.product.name,
-      labelLine(catChip(item.product.cat), spotText(state, storeId, item.productId))),
+      labelLine(rowChip(item.product), spotText(state, storeId, item.productId))),
     item.qty ? h('span', { class: 'qty-text' }, item.qty) : null,
     editBtn(item.productId, item.product.name)));
 }
@@ -320,12 +330,13 @@ const MAX_SUGGEST = 6;
 const onListIds = () => new Set(m.listItems(state).filter((i) => !i.checked).map((i) => i.productId));
 
 // Eén artikel op de lijst: eigen product, anders het gangbare artikel met
-// dezelfde naam (met zijn categorie), anders nieuw ('anders' = nog niet ingedeeld).
+// dezelfde naam (met zijn categorie), anders nieuw met de beste gok (autoCat;
+// geen gok = 'anders', nog niet ingedeeld).
 function addOne(text) {
   const r = parseLine(text);
   if (!r) return null;
   const c = catalogItem(r.name);
-  const p = m.findProductByName(state, r.name) || m.addProduct(state, { name: c ? c.name : r.name, cat: c?.cat });
+  const p = m.findProductByName(state, r.name) || m.addProduct(state, { name: c ? c.name : r.name, cat: autoCat(r.name) });
   const wasOn = onListIds().has(p.id);
   const item = m.addToList(state, p.id, { qty: r.qty });
   if (r.qty && item.qty !== r.qty) m.setQty(state, item.id, r.qty);
@@ -361,7 +372,7 @@ function showAdded(added) {
     const { product: p, wasOn } = added[0];
     box.replaceChildren(...[
       h('span', { class: 'added-name' }, wasOn ? `${p.name} stond al op de lijst` : `${p.name} →`),
-      wasOn ? null : catChip(p.cat),
+      wasOn ? null : catChip(p.cat, () => { box.hidden = true; changeCat(p.id); }),
       h('button', {
         type: 'button', class: 'link-btn added-edit',
         onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open tot het venster opent
@@ -576,7 +587,7 @@ function renderHistory() {
   $('#history-wrap').hidden = prev.length === 0;
   $('#history-count').textContent = prev.length ? `(${prev.length})` : '';
   const row = (p) => pickRow({
-    productId: p.id, name: p.name, sub: labelLine(catChip(p.cat)), imageId: p.imageId,
+    productId: p.id, name: p.name, sub: labelLine(rowChip(p)), imageId: p.imageId,
     extra: p.useCount ? h('span', { class: 'qty-text', title: 'Zo vaak afgevinkt in de winkel' }, `${p.useCount}× gekocht`) : null,
     onPick: () => { m.addToList(state, p.id); changed(); },
   });
@@ -635,15 +646,14 @@ $('#import-next').addEventListener('click', () => {
         const dup = firstAisle.has(k);
         if (!dup) firstAisle.set(k, title);
         const own = m.findProductByName(state, r.name);
-        const c = !own && catalogItem(r.name);
         total += 1;
         if (!own && !dup) fresh += 1;
-        // Labels: limoen "nieuw" = wordt aangemaakt; categorie-chip alleen als de app die zelf invult.
+        // Labels: limoen "nieuw" = wordt aangemaakt, met de categorie die het krijgt (autoCat).
         const where = firstAisle.get(k);
         const labels = dup ? [h('span', { class: 'imp-label dup' }, where ? `dubbel: staat al bij ${where}` : 'dubbel')]
           : own ? [h('span', { class: 'imp-label' }, 'heb je al')]
           : [h('span', { class: 'imp-label new' }, 'nieuw'),
-            c ? catChip(c.cat) : null];
+            catChip(autoCat(r.name))];
         return h('li', { class: dup ? 'import-row off' : 'import-row', 'data-aisle': title },
           h('input', { type: 'checkbox', class: 'imp-on', checked: !dup, 'aria-label': `${r.name} importeren` }),
           h('input', { class: 'imp-name', value: r.name, autocapitalize: 'sentences', 'aria-label': 'Naam' }),
@@ -665,8 +675,7 @@ $('#import-go').addEventListener('click', () => {
     if (!row.querySelector('.imp-on').checked) continue;
     const name = row.querySelector('.imp-name').value.trim();
     if (!name) continue;
-    const c = catalogItem(name);
-    const p = m.findProductByName(state, name) || m.addProduct(state, { name, cat: c?.cat });
+    const p = m.findProductByName(state, name) || m.addProduct(state, { name, cat: autoCat(name) });
     m.recordQty(state, p.id, row.querySelector('.imp-qty').value, { first: true });
     const aisle = row.dataset.aisle;
     if (store && aisle) m.setProductSpot(state, store.id, p.id, m.findOrAddSpot(state, store.id, aisle).id);
@@ -750,7 +759,7 @@ function composeRow(item) {
       }, '✓'),
       thumb(item.product.imageId),
       h('span', { class: 'name' },
-        item.product.name, labelLine(catChip(item.product.cat), item.checked ? 'in je mandje' : '')),
+        item.product.name, labelLine(rowChip(item.product), item.checked ? 'in je mandje' : '')),
       qty,
       editBtn(item.productId, item.product.name)),
     chips);
@@ -759,11 +768,113 @@ function composeRow(item) {
 // ---------- Product bewerken (naam, categorie, plek, foto) ----------
 const dlg = $('#product-dialog');
 const form = dlg.querySelector('form');
-// Categorie: tijdelijk een gewone keuzelijst in routevolgorde, 'Nog niet ingedeeld'
-// onderaan. Release 4 vervangt dit door het categorie-sheet (lijst én typen).
-form.elements.cat.replaceChildren(...[...CATEGORIES].sort((a, b) => a.route - b.route)
-  .map((c) => h('option', { value: c.id }, c.name)));
-let editing = null; // { id, imageId, newBlob, removed }
+// Categorie: een chip die het categorie-sheet opent (waarde in een verborgen veld).
+let editing = null; // { id, imageId, newBlob, removed, resetCount, newSpots: { storeId: [naam] } }
+
+// ---------- Plek kiezen in de dialog (manier A: zelf aangeven) ----------
+// Per winkel een keuzelijst: "Automatisch" (Padvinker gebruikt de categorie en
+// leert in de winkel), een bestaande plek, of "+ Nieuwe plek…". Kies je een plek
+// terwijl de categorie in die winkel nog geen plek heeft, dan vraagt de dialog:
+// alle producten van die categorie hier, of alleen dit product.
+// Onder elke winkel staat waar Padvinker het product zoekt. Dat is geen aparte
+// logica: we passen de keuzes toe op een kopie van de state en vragen
+// routeInfo/placeText (zelfde code als sorteren en labels in de winkel).
+const NEW_SPOT = '__new';
+
+function dialogCat() { return form.elements.cat.value; }
+
+function renderDialogCat() {
+  $('#dlg-cat').replaceChildren(catChip(dialogCat(), async () => {
+    const cat = await pickCategory({ name: form.elements.name.value.trim(), current: dialogCat() });
+    if (cat) { form.elements.cat.value = cat; renderDialogCat(); renderSpotPickers(); }
+  }));
+}
+
+// Keuzes uit de dialog: [{ storeId, value, scope }]; value = spotId, 'new:Naam' of ''.
+function spotChoices() {
+  return [...$('#spot-pickers').querySelectorAll('.spot-picker')].map((box) => ({
+    storeId: box.dataset.store,
+    value: box.querySelector('select').value,
+    scope: box.querySelector('input[type=radio]:checked')?.value || null, // null = geen vraag gesteld
+  }));
+}
+
+// Keuzes toepassen op st (de echte state bij Bewaren, of een kopie voor "Na Bewaren").
+// scope 'cat': de categorie komt op die plek; het product volgt de categorie
+// (eigen plek en geleerde pos leeg). scope 'own': alleen dit product.
+function applySpotChoices(st, productId, cat, choices) {
+  for (const { storeId, value, scope } of choices) {
+    const cur = m.getPlacement(st, storeId, productId)?.spotId || '';
+    const spotId = value.startsWith('new:') ? m.findOrAddSpot(st, storeId, value.slice(4)).id : value;
+    if (spotId && scope === 'cat') {
+      m.setCatSpot(st, storeId, cat, spotId);
+      m.setProductSpot(st, storeId, productId, null);
+    } else if (spotId !== cur) {
+      m.setProductSpot(st, storeId, productId, spotId || null);
+    }
+  }
+}
+
+// Vragen we "alle producten van deze categorie hier?" Alleen als de gebruiker in
+// deze dialog een (andere) plek kiest, de categorie echt is (niet 'anders') en in
+// die winkel nog geen plek heeft. Een plek die al zo bewaard was, verandert niets.
+function askScope(store, value, saved, cat) {
+  return !!value && value !== saved && cat !== OTHER && !store.catSpot[cat];
+}
+
+function renderSpotPickers() {
+  if (!editing) return;
+  const id = editing.id;
+  const cat = dialogCat();
+  const prev = new Map(spotChoices().map((c) => [c.storeId, c]));
+  $('#spot-pickers').replaceChildren(...m.listStores(state).map((s) => {
+    const before = prev.get(s.id);
+    const sel = h('select', { 'aria-label': `Plek in ${s.name}` },
+      h('option', { value: '' }, 'Automatisch (categorie en leren)'),
+      s.spots.map((sp) => h('option', { value: sp.id }, sp.name)),
+      (editing.newSpots[s.id] || []).map((n) => h('option', { value: `new:${n}` }, `${n} (nieuw)`)),
+      h('option', { value: NEW_SPOT }, '+ Nieuwe plek…'));
+    const saved = m.getPlacement(state, s.id, id)?.spotId || '';
+    sel.value = before ? before.value : saved;
+    sel.dataset.last = sel.value;
+    sel.addEventListener('change', () => {
+      if (sel.value === NEW_SPOT) {
+        const name = (prompt(`Naam van de nieuwe plek in ${s.name}, bijv. "Gangpad 4" of "Bij het bier":`, '') || '').trim();
+        if (!name) { sel.value = sel.dataset.last; return; }
+        const existing = s.spots.find((x) => m.compact(x.name) === m.compact(name));
+        if (existing) sel.value = existing.id;
+        else {
+          editing.newSpots[s.id] = [...(editing.newSpots[s.id] || []), m.capFirst(name)];
+          sel.add(h('option', { value: `new:${m.capFirst(name)}` }, `${m.capFirst(name)} (nieuw)`), sel.options.length - 1);
+          sel.value = `new:${m.capFirst(name)}`;
+        }
+      }
+      sel.dataset.last = sel.value;
+      renderSpotPickers();
+    });
+    const box = h('div', { class: 'spot-picker', 'data-store': s.id }, h('label', {}, `Plek in ${s.name}`, sel));
+    const asking = askScope(s, sel.value, saved, cat);
+    const scope = asking ? (before?.scope || 'cat') : null; // standaard: de hele categorie hier
+    if (asking) {
+      const radio = (value, ...label) => h('label', { class: 'scope-opt' },
+        h('input', { type: 'radio', name: `scope-${s.id}`, value, checked: scope === value, onchange: () => renderSpotPickers() }), ...label);
+      box.append(h('div', { class: 'scope', role: 'radiogroup' },
+        radio('cat', 'Alle ', catChip(cat), ' hier'), radio('own', 'Alleen dit product')));
+    }
+    box.append(h('p', { class: 'spot-now' }, 'Zoekt hier: ', spotPreview({ storeId: s.id, value: sel.value, scope }, cat)));
+    return box;
+  }));
+}
+
+// Waar Padvinker het product zoekt na Bewaren, uit routeInfo op een kopie.
+// choice = de keuze zoals hij nu getekend wordt (niet uit het oude scherm lezen).
+function spotPreview(choice, cat) {
+  const copy = structuredClone(state);
+  m.updateProduct(copy, editing.id, { cat });
+  applySpotChoices(copy, editing.id, cat, [choice]);
+  return spotText(copy, choice.storeId, editing.id);
+}
+
 
 function showDialogPhoto(url) {
   const img = $('#dialog-photo');
@@ -774,19 +885,15 @@ function showDialogPhoto(url) {
 
 async function editProduct(id) {
   const p = state.products[id];
-  editing = { id, imageId: p.imageId, newBlob: null, removed: false, resetCount: false };
+  editing = { id, imageId: p.imageId, newBlob: null, removed: false, resetCount: false, newSpots: {} };
   showBought(p.useCount || 0);
   form.elements.name.value = p.name;
   form.elements.name.setCustomValidity('');
   form.elements.cat.value = category(p.cat).id;
+  renderDialogCat();
   // Per winkel: zelf een plek kiezen, of automatisch (categorie en leren).
-  $('#spot-pickers').replaceChildren(...m.listStores(state).filter((s) => s.spots.length).map((s) => {
-    const sel = h('select', { 'data-store': s.id },
-      h('option', { value: '' }, 'Automatisch'),
-      s.spots.map((sp) => h('option', { value: sp.id }, sp.name)));
-    sel.value = m.getPlacement(state, s.id, id)?.spotId || '';
-    return h('label', {}, `Plek in ${s.name}`, sel);
-  }));
+  $('#spot-pickers').replaceChildren();
+  renderSpotPickers();
   showDialogPhoto(await imageUrl(p.imageId));
   $('#photo-input').value = '';
   editing.snapshot = dialogValues();
@@ -810,8 +917,7 @@ $('#bought-reset').addEventListener('click', () => {
 
 // Wat er in het venster staat, om wijzigingen te herkennen.
 function dialogValues() {
-  return JSON.stringify([form.elements.name.value, form.elements.cat.value,
-    [...$('#spot-pickers').querySelectorAll('select')].map((s) => s.value)]);
+  return JSON.stringify([form.elements.name.value, form.elements.cat.value, spotChoices()]);
 }
 function dialogChanged() {
   return !!editing && (editing.newBlob || editing.removed || editing.resetCount || dialogValues() !== editing.snapshot);
@@ -865,11 +971,10 @@ form.addEventListener('submit', async (e) => {
     imageId = m.uid();
     await photos.add(imageId, ed.newBlob);
   }
-  m.updateProduct(state, ed.id, { name, cat: form.elements.cat.value, imageId, ...(ed.resetCount ? { useCount: 0 } : {}) });
-  for (const sel of $('#spot-pickers').querySelectorAll('select')) {
-    const cur = m.getPlacement(state, sel.dataset.store, ed.id)?.spotId || '';
-    if (sel.value !== cur) m.setProductSpot(state, sel.dataset.store, ed.id, sel.value || null);
-  }
+  const cat = form.elements.cat.value;
+  const choices = spotChoices();
+  m.updateProduct(state, ed.id, { name, cat, imageId, ...(ed.resetCount ? { useCount: 0 } : {}) });
+  applySpotChoices(state, ed.id, cat, choices);
   changed();
 });
 

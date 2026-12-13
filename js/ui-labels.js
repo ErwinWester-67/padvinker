@@ -4,8 +4,8 @@
 // - plek      = gewone tekst met een pin: "📍 Bij het bier (via categorie)".
 // De iconen zijn CSS-masks (styles.css: .cat-chip::before, .spot-text::before),
 // zodat ze de tekstkleur volgen, ook in donkere modus.
-// Vanaf release 4 opent een tik op de chip het categorie-sheet; tot dan is het
-// alleen een label (geen knop, dus ook niet zo vormgegeven).
+// Met onPick is de chip een knop (tik = categorie-sheet openen, zie ui-category.js);
+// zonder is hij alleen een label, bijv. in een treffer die zelf al een knop is.
 import { OTHER, category } from './categories.js';
 import { placeText } from './model.js';
 
@@ -18,10 +18,16 @@ function el(tag, cls, text) {
 
 // Categorie-chip. 'anders' krijgt een gestippelde rand: "Nog niet ingedeeld"
 // valt zo op als iets om nog te doen, zonder te schreeuwen.
-export function catChip(cat) {
+// onPick: als gegeven, wordt het een knop; de tik gaat niet door naar de rij.
+export function catChip(cat, onPick = null) {
   const c = category(cat);
-  const chip = el('span', c.id === OTHER ? 'cat-chip other' : 'cat-chip', '');
-  chip.title = c.name;
+  const cls = c.id === OTHER ? 'cat-chip other' : 'cat-chip';
+  const chip = el(onPick ? 'button' : 'span', onPick ? `${cls} tap` : cls, '');
+  chip.title = onPick ? `Categorie: ${c.name} (tik om te wijzigen)` : c.name;
+  if (onPick) {
+    chip.type = 'button';
+    chip.addEventListener('click', (e) => { e.stopPropagation(); onPick(); });
+  }
   chip.append(el('span', 'cat-name', c.name)); // eigen span: nodig voor afkappen met …
   return chip;
 }

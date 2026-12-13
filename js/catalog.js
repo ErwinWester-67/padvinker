@@ -12,7 +12,7 @@
 // wraps en ketjap bij Wereldkeuken, verse pasta bij Maaltijden (koeling).
 // Secties staan in de volgorde van de standaardroute (zie categories.js).
 import { norm, compact, rankMatches, capFirst } from './model.js';
-import { CATEGORIES } from './categories.js';
+import { CATEGORIES, OTHER, categoryByText } from './categories.js';
 
 const RAW = `
 [groente-fruit|1 stuk;2 stuks;500 gram;1 kilo;zak]
@@ -504,4 +504,62 @@ export function defaultQty(product) {
   if (c) return c.qty;
   const d = product?.cat && CATALOG.find((x) => x.cat === product.cat);
   return d ? d.qty.slice(-5) : ['1 stuk', '2 stuks', 'pak'];
+}
+
+// ---------- Categorie raden (woorddeel-gok) ----------
+// Voor een naam die niet (precies) in de catalogus staat. Nederlands zet het
+// belangrijkste woord achteraan: "boerenkool" is een soort "kool", "kippenpoten"
+// een soort "poten"... dus we kijken naar het laatste woord(deel).
+// Punten per categorie (hoger = zekerder), opgeteld over alle aanwijzingen:
+//   100  de naam staat zo in de catalogus
+//    90  de naam is een categorienaam of zoekwoord ("fris", "zuivel")
+//   20+  de naam eindigt op het laatste woord van een catalogusartikel van
+//        4+ letters ("boerenkool" → "Witte kool" → Groente en fruit); langer = zekerder
+//   15+  de naam eindigt op een zoekwoord van een categorie ("roggebrood" → "brood")
+// Geeft categorie-id's, beste eerst, zonder 'anders'.
+export function guessCats(name, max = 3) {
+  const n = norm(name);
+  if (!n) return [];
+  const score = new Map();
+  const add = (cat, s) => { if (cat && cat !== OTHER) score.set(cat, (score.get(cat) || 0) + s); };
+  add(catalogItem(name)?.cat, 100);
+  add(categoryByText(name)?.id, 90);
+  const nc = n.replace(/ /g, '');
+  for (const c of CATALOG) {
+    const cn = norm(c.name);
+    const head = cn.split(' ').pop();
+    if (cn === n || head.length < 4) continue;
+    if (nc.endsWith(head)) add(c.cat, 20 + head.length);
+  }
+  for (const cat of CATEGORIES) {
+    for (const w of cat.words) if (w.length >= 4 && !w.includes(' ') && nc.endsWith(w)) add(cat.id, 15 + w.length);
+  }
+  return [...score].sort((a, b) => b[1] - a[1]).slice(0, max).map(([id]) => id);
+}
+
+// Categorie voor een nieuw product: uit de catalogus, anders de beste gok,
+// anders 'anders' (nog niet ingedeeld). De gebruiker ziet het resultaat altijd
+// (melding na toevoegen, chip in de rij) en past het met één tik aan.
+export function autoCat(name) {
+  return catalogItem(name)?.cat || guessCats(name, 1)[0] || OTHER;
+}
+
+// Zoeken in het categorie-sheet: eerst categorieën waarvan de naam of een
+// zoekwoord met de tekst begint (of hem bevat, vanaf 3 letters), daarna de
+// categorieën van gangbare artikelen die passen ("kool" → Groente en fruit).
+// Zonder tekst: alle categorieën op routevolgorde, 'anders' achteraan.
+export function searchCategories(text) {
+  const all = [...CATEGORIES].sort((a, b) => a.route - b.route);
+  const q = norm(text);
+  if (!q) return all;
+  // Rang: 0 = naam begint ermee (ook een later woord), 1 = zoekwoord begint ermee,
+  // 2 = naam of zoekwoord bevat het (vanaf 3 letters). Binnen een rang: routevolgorde.
+  const starts = (s) => { const f = norm(s); return f.startsWith(q) || f.split(' ').some((w) => w.startsWith(q)); };
+  const has = (s) => q.length >= 3 && norm(s).includes(q);
+  const rank = (c) => (starts(c.name) ? 0 : c.words.some(starts) ? 1 : has(c.name) || c.words.some(has) ? 2 : -1);
+  const direct = all.filter((c) => c.id !== OTHER).map((c) => [rank(c), c]).filter(([r]) => r >= 0)
+    .sort((a, b) => a[0] - b[0]).map(([, c]) => c); // sort is stabiel: routevolgorde blijft binnen een rang
+  const viaCatalog = [...new Set(searchCatalog(text).map((c) => c.cat))]
+    .filter((id) => !direct.some((c) => c.id === id)).map((id) => all.find((c) => c.id === id));
+  return [...direct, ...viaCatalog];
 }
