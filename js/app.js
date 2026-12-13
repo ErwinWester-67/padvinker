@@ -11,7 +11,7 @@ import { createSync, supabaseAdapter } from './sync.js';
 import { getBackend } from './settings.js';
 import { initOnboarding, onInstallAvailable, promptInstall } from './onboarding.js';
 import { createPhotos, supabasePhotos } from './photos.js';
-import { parsePages, parseLine } from './import.js';
+import { parsePages, parseLine, spotTemplate } from './import.js';
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -721,7 +721,13 @@ function renderHistory() {
 
 // ---------- Importeren (plakken) ----------
 // Alles komt bij je artikelen (Eerder gekocht), niets op de lijst. Met een winkel
-// krijgt elk artikel een plek: de paginatitel, of anders het veld Gangpad.
+// krijgt elk artikel een plek: de kop (# … of …:) of paginatitel, of anders het
+// veld Plek. Plekken komen in de volgorde van de koppen; een categorie die in de
+// winkel nog geen plek heeft, komt op de plek van haar kop (m.assignSpot, zelfde
+// regel als plekken vastleggen in de winkel).
+// Nakijken: elke rij heeft een categorie-chip (tik = categorie-sheet); met
+// Selecteer… geef je meerdere rijen in één keer een categorie. De gekozen
+// categorie staat in row.dataset.cat; dataset.touched = door de gebruiker gekozen.
 const impDlg = $('#import-dialog');
 let impPages = [];
 const impStep = (n) => {
@@ -774,21 +780,90 @@ $('#import-next').addEventListener('click', () => {
         // Labels: limoen "nieuw" = wordt aangemaakt, met de categorie die het krijgt (autoCat).
         const where = firstAisle.get(k);
         const labels = dup ? [h('span', { class: 'imp-label dup' }, where ? `dubbel: staat al bij ${where}` : 'dubbel')]
-          : own ? [h('span', { class: 'imp-label' }, 'heb je al')]
-          : [h('span', { class: 'imp-label new' }, 'nieuw'),
-            catChip(autoCat(r.name))];
-        return h('li', { class: dup ? 'import-row off' : 'import-row', 'data-aisle': title },
+          : [h('span', { class: own ? 'imp-label' : 'imp-label new' }, own ? 'heb je al' : 'nieuw'), h('span', { class: 'imp-cat' })];
+        const li = h('li', { class: dup ? 'import-row off' : 'import-row', 'data-aisle': title, 'data-cat': own ? own.cat : autoCat(r.name) },
           h('input', { type: 'checkbox', class: 'imp-on', checked: !dup, 'aria-label': `${r.name} importeren` }),
           h('input', { class: 'imp-name', value: r.name, autocapitalize: 'sentences', 'aria-label': 'Naam' }),
           h('input', { class: 'imp-qty', value: r.qty, placeholder: 'hoeveel', 'aria-label': 'Hoeveel' }),
           h('div', { class: 'imp-labels' }, labels));
+        if (!dup) renderImpChip(li);
+        return li;
       })));
   });
   const where = storeName ? ` in ${m.capFirst(storeName)}` : '';
   $('#import-summary').textContent = `${total} artikelen gevonden${where}, waarvan ${fresh} nieuw. ` +
     'Ze komen bij Eerder gekocht, niet op de lijst. Pas aan wat niet klopt en vink uit wat je niet wilt.';
   $('#import-preview').replaceChildren(...groups);
+  impSelecting = false;
+  renderImpSelect();
   impStep(2);
+});
+
+// Categorie-chip van een importrij (opnieuw tekenen na kiezen).
+function renderImpChip(li) {
+  li.querySelector('.imp-cat')?.replaceChildren(catChip(li.dataset.cat, async () => {
+    const cat = await pickCategory({ name: li.querySelector('.imp-name').value.trim(), current: li.dataset.cat });
+    if (cat) { li.dataset.cat = cat; li.dataset.touched = '1'; renderImpChip(li); }
+  }));
+}
+// Naam aangepast en categorie nog niet zelf gekozen: opnieuw raden.
+$('#import-preview').addEventListener('input', (e) => {
+  const li = e.target.closest('.import-row');
+  if (!li || !e.target.classList.contains('imp-name') || li.dataset.touched || !li.querySelector('.imp-cat')) return;
+  const name = e.target.value.trim();
+  li.dataset.cat = m.findProductByName(state, name)?.cat || autoCat(name);
+  renderImpChip(li);
+});
+
+// Selecteer…: tik rijen aan (niet op de velden) en kies één categorie voor allemaal.
+let impSelecting = false;
+function renderImpSelect() {
+  const sel = $('#import-preview').querySelectorAll('.import-row.sel');
+  $('#import-select').hidden = impSelecting;
+  $('#import-select-bar').hidden = !impSelecting;
+  $('#import-preview').classList.toggle('selecting', impSelecting);
+  $('#import-select-count').textContent = `${sel.length} geselecteerd`;
+  $('#import-select-cat').disabled = !sel.length;
+}
+$('#import-select').addEventListener('click', () => { impSelecting = true; renderImpSelect(); });
+$('#import-select-done').addEventListener('click', () => {
+  impSelecting = false;
+  for (const li of $('#import-preview').querySelectorAll('.import-row.sel')) li.classList.remove('sel');
+  renderImpSelect();
+});
+$('#import-preview').addEventListener('click', (e) => {
+  const li = e.target.closest('.import-row');
+  if (!impSelecting || !li || li.classList.contains('off') || e.target.closest('input, button')) return;
+  li.classList.toggle('sel');
+  renderImpSelect();
+});
+$('#import-select-cat').addEventListener('click', async () => {
+  const rows = [...$('#import-preview').querySelectorAll('.import-row.sel')];
+  if (!rows.length) return;
+  const cat = await pickCategory({ name: rows.length === 1 ? rows[0].querySelector('.imp-name').value : '', current: '' });
+  if (!cat) return;
+  for (const li of rows) { li.dataset.cat = cat; li.dataset.touched = '1'; li.classList.remove('sel'); renderImpChip(li); }
+  renderImpSelect();
+});
+
+// Plek-sjabloon: met wat Padvinker al weet van de gekozen winkel, anders een voorbeeld.
+function templateText() {
+  const store = m.listStores(state).find((x) => m.compact(x.name) === m.compact($('#import-store').value));
+  const groups = store ? store.spots.map((sp) => ({
+    spot: sp.name,
+    names: m.searchProducts(state, '').filter((p) => m.routeInfo(state, store.id, p.id).spotId === sp.id).map((p) => p.name),
+  })) : [];
+  return spotTemplate(store?.name || $('#import-store').value.trim(), groups);
+}
+$('#template-share').hidden = !navigator.share;
+$('#template-copy').addEventListener('click', async () => {
+  const text = templateText();
+  try { await navigator.clipboard.writeText(text); $('#template-copy').textContent = 'Gekopieerd ✓'; }
+  catch { $('#import-text').value = text; $('#template-copy').textContent = 'Staat in het veld'; }
+  setTimeout(() => { $('#template-copy').textContent = 'Sjabloon kopiëren'; }, 2500);
+});
+$('#template-share').addEventListener('click', () => {
+  navigator.share({ title: 'Plek-sjabloon voor Padvinker', text: templateText() }).catch(() => {});
 });
 
 $('#import-go').addEventListener('click', () => {
@@ -798,10 +873,13 @@ $('#import-go').addEventListener('click', () => {
     if (!row.querySelector('.imp-on').checked) continue;
     const name = row.querySelector('.imp-name').value.trim();
     if (!name) continue;
-    const p = m.findProductByName(state, name) || m.addProduct(state, { name, cat: autoCat(name) });
+    const own = m.findProductByName(state, name);
+    const cat = row.dataset.cat || autoCat(name);
+    const p = own || m.addProduct(state, { name, cat });
+    if (own && row.dataset.touched && own.cat !== cat) m.updateProduct(state, own.id, { cat });
     m.recordQty(state, p.id, row.querySelector('.imp-qty').value, { first: true });
     const aisle = row.dataset.aisle;
-    if (store && aisle) m.setProductSpot(state, store.id, p.id, m.findOrAddSpot(state, store.id, aisle).id);
+    if (store && aisle) m.assignSpot(state, store.id, p.id, m.findOrAddSpot(state, store.id, aisle).id);
   }
   impDlg.close();
   changed();

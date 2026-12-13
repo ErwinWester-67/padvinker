@@ -263,20 +263,33 @@
     <form method="dialog" class="dialog-form">
       <h2>Lijst importeren</h2>
       <div id="import-step1" class="dialog-form-body">
-        <label>Plak hier je lijst, bijvoorbeeld een of meer OneNote-pagina's. Elke regel wordt een artikel; een paginatitel wordt een plek.
+        <label>Plak hier je lijst, bijvoorbeeld uit een notitie, je to-do-app of OneNote. Elke regel wordt een artikel. Een regel met # ervoor (of een dubbele punt erachter) en een OneNote-paginatitel worden een plek.
           <textarea id="import-text" rows="9" placeholder="Melk 2 liter&#10;- pindakaas&#10;☐ 2x brood&#10;kattenvoer (groot pak)"></textarea>
         </label>
         <label>Winkel (optioneel)
           <input id="import-store" list="import-store-list" autocapitalize="sentences" autocomplete="off" placeholder="Kies of typ een nieuwe winkel">
           <datalist id="import-store-list"></datalist>
         </label>
-        <label>Plek (optioneel, voor tekst zonder paginatitel)
+        <div class="template-row">
+          <span class="hint">Weet je al waar alles ligt? Vul het plek-sjabloon in je eigen notitie-app in en plak het hier.</span>
+          <button type="button" id="template-copy">Sjabloon kopiëren</button>
+          <button type="button" id="template-share" hidden>Delen…</button>
+        </div>
+        <label>Plek (optioneel, voor tekst zonder kop)
           <input id="import-aisle" list="import-aisle-list" autocapitalize="sentences" autocomplete="off" placeholder="bijv. Bij de spaghetti">
           <datalist id="import-aisle-list"></datalist>
         </label>
       </div>
       <div id="import-step2" hidden>
         <p class="hint" id="import-summary"></p>
+        <div class="select-bar">
+          <button type="button" id="import-select" class="link-btn">Selecteer…</button>
+          <span id="import-select-bar" hidden>
+            <span id="import-select-count" class="hint"></span>
+            <button type="button" id="import-select-cat" class="primary">Categorie kiezen…</button>
+            <button type="button" id="import-select-done">Klaar</button>
+          </span>
+        </div>
         <div id="import-preview" class="import-preview"></div>
       </div>
       <div class="dialog-actions wrap">

@@ -32,6 +32,7 @@ export function cleanLine(line) {
 }
 
 export function parseLine(line) {
+  if (/^\s*\/\//.test(line || '')) return null; // "// uitleg" (bijv. in het plek-sjabloon)
   let s = cleanLine(line).replace(BULLET, '').trim();
   if (!s) return null;
   let qty = '';
@@ -76,7 +77,17 @@ export function parseImport(text) {
   return [...seen.values()];
 }
 
-// Eén of meer OneNote-pagina's. Tekst vóór de eerste paginakop krijgt title ''.
+// Kop van een plek in een eigen lijst of het plek-sjabloon: "# Gangpad 2" of
+// "Bij het bier:". Geeft de naam, of null. (Een artikel met een dubbele punt
+// aan het eind wordt dus een kop; zo staat het ook in de uitleg.)
+export function headingOf(line) {
+  const t = cleanLine(line);
+  const m = t.match(/^#+\s*(.*\S)\s*$/) || t.match(/^(?!\/\/)(.*\p{L}.*?)\s*:$/u);
+  return m ? capFirst(m[1].replace(/:$/, '').trim()) : null;
+}
+
+// Eén of meer OneNote-pagina's, of een lijst met koppen (# of :). Tekst vóór de
+// eerste kop krijgt title ''.
 // Pagina's zonder artikelen vallen weg.
 export function parsePages(text) {
   const lines = (text || '').split(/\r?\n/).map(cleanLine);
@@ -90,10 +101,36 @@ export function parsePages(text) {
       if (TIME_LINE.test(lines[i + 1] || '')) i += 1;  // tijdregel overslaan
       continue;
     }
+    const head = headingOf(lines[i]);
+    if (head) {
+      pages.push(cur);
+      cur = { title: head, lines: [] };
+      continue;
+    }
     cur.lines.push(lines[i]);
   }
   pages.push(cur);
   return pages
     .map((p) => ({ title: p.title, rows: parseImport(p.lines.join('\n')) }))
     .filter((p) => p.rows.length);
+}
+
+// Plek-sjabloon om in je eigen notitie-app in te vullen en daarna te plakken.
+// groups = [{ spot: 'Gangpad 2', names: ['Melk', …] }] in looproute-volgorde
+// (wat Padvinker al weet); leeg = een voorbeeld. Uitleg staat op regels met //.
+export function spotTemplate(storeName = '', groups = []) {
+  const head = [
+    `// Plek-sjabloon voor Padvinker${storeName ? ` (${storeName})` : ''}.`,
+    '// Zet je plekken in de volgorde waarin je door de winkel loopt.',
+    '// Een plek is een regel met # ervoor; de naam kies je zelf.',
+    '// Daaronder wat je daar koopt, één per regel (hoeveelheid mag erachter).',
+    '// Klaar? Kopieer alles en plak het in Padvinker bij Lijst importeren.',
+    '',
+  ];
+  const body = groups.length ? groups : [
+    { spot: 'Groente bij de ingang', names: ['Boerenkool', 'Spitskool 1 stuk', 'Bananen'] },
+    { spot: 'Gangpad 2', names: ['Volkorenbrood', 'Pindakaas'] },
+    { spot: 'Bij het bier', names: ['Bier 6', 'Chips'] },
+  ];
+  return [...head, ...body.flatMap((g) => [`# ${g.spot}`, ...g.names, ''])].join('\n').trimEnd() + '\n';
 }
