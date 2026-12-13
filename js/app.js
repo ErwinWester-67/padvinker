@@ -1,7 +1,7 @@
 // Padvinker - schermen. Stap 2: Samenstellen (lokaal opgeslagen).
 import { VERSION } from './version.js';
 import * as m from './model.js';
-import { CATALOG, catalogItem, catalogCat, searchCatalog, defaultQty, autoCat } from './catalog.js';
+import { CATALOG, catalogItem, catalogCat, searchCatalog, defaultQty, autoCat, guessCats } from './catalog.js';
 import { OTHER, category } from './categories.js';
 import { pickCategory } from './ui-category.js';
 import { catChip, spotText, labelLine } from './ui-labels.js';
@@ -721,8 +721,40 @@ for (const b of document.querySelectorAll('#list-sort button')) {
   b.addEventListener('click', () => { localStorage.setItem(SORT_KEY, b.dataset.sort); render(); });
 }
 
+// ---------- Categorie nakijken ----------
+// Producten op 'anders' (nog niet ingedeeld), met per product het beste voorstel
+// (guessCats). ✓ neemt het voorstel; de chip opent het categorie-sheet om zelf te
+// kiezen. "Alle voorstellen nemen" doet ✓ voor elk product met een voorstel.
+function reviewItems() {
+  return m.searchProducts(state, '').filter((p) => p.cat === OTHER)
+    .sort((a, b) => a.name.localeCompare(b.name, 'nl'))
+    .map((p) => ({ product: p, idea: guessCats(p.name, 1)[0] || null }));
+}
+function renderReview() {
+  const items = reviewItems();
+  $('#review-wrap').hidden = !items.length;
+  $('#review-count').textContent = items.length ? `(${items.length})` : '';
+  const withIdea = items.filter((i) => i.idea);
+  $('#review-all').hidden = withIdea.length < 2;
+  $('#review-all').textContent = `Alle ${withIdea.length} voorstellen nemen`;
+  $('#review').replaceChildren(...items.map(({ product: p, idea }) => h('li', { class: 'row review-row' },
+    h('div', { class: 'row-main' },
+      h('span', { class: 'name' }, p.name,
+        labelLine(rowChip(p), idea ? h('span', { class: 'review-idea' }, 'voorstel: ', catChip(idea)) : 'geen voorstel: tik op het label')),
+      idea ? h('button', {
+        type: 'button', class: 'icon-btn accept-btn', title: `${category(idea).name} nemen`, 'aria-label': `${p.name}: ${category(idea).name} nemen`,
+        onclick: () => { m.updateProduct(state, p.id, { cat: idea }); changed(); },
+      }, '✓') : null,
+      editBtn(p.id, p.name)))));
+}
+$('#review-all').addEventListener('click', () => {
+  for (const { product, idea } of reviewItems()) if (idea) m.updateProduct(state, product.id, { cat: idea });
+  changed();
+});
+
 function renderCompose() {
   renderSuggest();
+  renderReview();
   renderHistory();
   const storeId = shopStoreId();
   const byAisle = !!storeId && localStorage.getItem(SORT_KEY) === 'aisle';

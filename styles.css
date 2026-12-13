@@ -676,3 +676,8 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 .dialog-form .scope-opt { flex-direction: row; align-items: center; gap: 6px; color: var(--text); font-size: var(--fs-small); }
 .scope-opt input { accent-color: var(--brand); margin: 0; }
 .spot-now { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
+
+/* ---------- Categorie nakijken (release 5) ---------- */
+.review-idea { display: inline-flex; align-items: center; gap: 4px; }
+.accept-btn { color: var(--brand-text); font-weight: 700; font-size: 22px; }
+#review-all { margin-top: 8px; }

@@ -32,6 +32,12 @@
           <ul id="list" class="list"></ul>
         </div>
       </section>
+      <!-- Categorie nakijken: alleen als er producten "Nog niet ingedeeld" zijn -->
+      <section id="review-wrap" class="panel" data-key="review" hidden>
+        <h2 class="panel-title">Categorie nakijken <span id="review-count" class="count"></span><span class="panel-hint">nog niet ingedeeld; tik op ✓ om een voorstel te nemen</span></h2>
+        <ul id="review" class="list"></ul>
+        <button id="review-all" type="button" class="primary wide keep-open" hidden>Alle voorstellen nemen</button>
+      </section>
       <section id="history-wrap" class="panel collapsible" data-key="history" hidden>
         <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Eerder gekocht <span id="history-count" class="count"></span></button><span class="seg" id="history-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="freq" title="Vaakst gekocht eerst">Vaak</button><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle" title="Op volgorde van de plekken in de winkel">Plek</button></span><span class="panel-hint">tik om op de lijst te zetten</span></h2>
         <div class="panel-body">
