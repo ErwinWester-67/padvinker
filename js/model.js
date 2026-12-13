@@ -1,11 +1,35 @@
 // Padvinker - datamodel, routevolgorde, leren en samenvoegen.
-// Pure functies zonder DOM of opslag, zodat ze los te testen zijn.
+// Pure functies zonder DOM of opslag, zodat ze los te testen zijn
+// (in de browser én met `node --test`).
 //
 // Elke verzameling is een object { id: record }. Elk record heeft
 // `updatedAt` (ms) en eventueel `deleted: true` (een "verwijderd"-markering).
-// Zo kunnen twee versies per record worden samengevoegd.
+// Zo kunnen twee versies per record worden samengevoegd (zie merge()).
+//
+// ---------- Woordenlijst ----------
+// product    Iets wat je koopt: { name, cat, imageId, useCount, qtyHistory, … }.
+// cat        Categorie-id van een product, uit de vaste lijst in categories.js
+//            (bijv. 'zuivel'). Nooit vrije tekst. 'anders' = nog niet ingedeeld.
+// store      Een winkel: { name, spots, catSpot }.
+// spot       Een plek in een winkel: een gangpad, maar ook de kassa, de slagerij
+//            of een koelwand. In de UI heet dit "Plek"; de gebruiker kiest de naam
+//            ("Gangpad 7", "Bij het bier"). store.spots staat in looproute-volgorde.
+// catSpot    Per winkel: categorie → hooguit één spot ({ zuivel: spotId }).
+// placement  Per (winkel, product): { spotId, pos }.
+//            spotId = eigen plek van dit product (uitzondering op de categorie).
+//            pos    = geleerde positie in de route, 0..1, uit de volgorde van afvinken.
+//
+// ---------- De keten ----------
+//   product → cat → catSpot → spot → positie in de lijst
+// De positie wordt niet opgeslagen maar bij het tonen berekend (routeInfo):
+// geleerde pos, dan eigen spot, dan de spot van de categorie, enz.
+//
+// ---------- Schema-versies ----------
+// 1: product.dept (vrije tekst), store.deptSpots { afdeling: [spotId, …] }.
+// 2: product.cat (vaste id), store.catSpot { cat: spotId }. Zie normalizeState().
+import { OTHER, CATEGORIES, category } from './categories.js';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const UNKNOWN_POS = 2; // onbekende plek: onderaan (posities liggen in 0..1)
 const LEARN_WEIGHT = 0.3;     // nieuw = 0,7 * oud + 0,3 * rang
 
@@ -19,7 +43,31 @@ export function newState() {
 }
 
 const live = (coll) => Object.values(coll).filter((r) => !r.deleted);
-export const norm = (s) => (s || '').trim().toLocaleLowerCase('nl');
+
+// ---------- Schrijfwijzes gelijktrekken ----------
+// fold(): tekst zo omzetten dat gangbare varianten gelijk worden:
+// - hoofdletters en spaties aan begin/eind maken niet uit;
+// - accenten weg: "Crème fraîche" → "creme fraiche", "Hüttenkäse" → "huttenkase"
+//   (NFD splitst een letter met accent in letter + los accentteken; die tekens
+//   (Unicode-categorie M) halen we weg);
+// - apostrofs weg, ook de "krul": "pinda's" / "pinda’s" / "pindas" → "pindas";
+// - streepjes en meerdere spaties worden één spatie: "wc-papier" → "wc papier".
+// Gebruikt voor zoeken en voor het vergelijken van namen. Nooit voor weergave.
+export function fold(s) {
+  return (s || '')
+    .normalize('NFD').replace(/\p{M}/gu, '')
+    .toLocaleLowerCase('nl')
+    .replace(/['’‘`´]/g, '')
+    .replace(/[\s\-–—_]+/g, ' ')
+    .trim();
+}
+
+// Zelfde als fold(), maar ook zonder spaties: "wc papier", "wc-papier" en
+// "wcpapier" geven allemaal "wcpapier". Voor "is dit dezelfde naam?".
+export const compact = (s) => fold(s).replace(/ /g, '');
+
+// norm() is de oude naam; die blijft bestaan omdat veel code hem gebruikt.
+export const norm = fold;
 
 // Eerste letter een hoofdletter (Nederlands: "ij" wordt "IJ"); de rest blijft zoals getypt.
 export function capFirst(s) {
@@ -30,18 +78,24 @@ export function capFirst(s) {
 
 // ---------- Producten ----------
 
-export function addProduct(state, { name, dept = '', imageId = null }, t = Date.now()) {
+// Nieuw product. Bestaat de naam al (zie findProductByName), dan krijg je dat
+// product terug en verandert er niets. cat moet een id uit categories.js zijn;
+// een lege of onbekende id wordt 'anders' (nog niet ingedeeld).
+export function addProduct(state, { name, cat = OTHER, imageId = null }, t = Date.now()) {
   const existing = findProductByName(state, name);
   if (existing) return existing;
-  const p = { id: uid(), name: capFirst(name), dept: dept.trim(), imageId, updatedAt: t };
+  const p = { id: uid(), name: capFirst(name), cat: category(cat).id, imageId, updatedAt: t };
   state.products[p.id] = p;
   return p;
 }
 
+// Product wijzigen. name krijgt een hoofdletter; cat wordt gecontroleerd
+// zoals bij addProduct (onbekend → 'anders').
 export function updateProduct(state, id, changes, t = Date.now()) {
   const p = state.products[id];
   if (!p) return null;
   if (changes.name != null) changes = { ...changes, name: capFirst(changes.name) };
+  if (changes.cat !== undefined) changes = { ...changes, cat: category(changes.cat).id };
   Object.assign(p, changes, { updatedAt: t });
   return p;
 }
@@ -51,21 +105,28 @@ export function deleteProduct(state, id, t = Date.now()) {
   if (p) Object.assign(p, { deleted: true, updatedAt: t });
 }
 
+// Product met dezelfde naam. "Dezelfde naam" = gelijk na compact(): hoofdletters,
+// accenten, apostrofs, streepjes en spaties maken niet uit ("Crème fraîche" =
+// "creme fraiche", "WC-papier" = "wcpapier"). Meervoud telt hier NIET:
+// "Ui" en "Uien" blijven twee producten.
 export function findProductByName(state, name) {
-  const n = norm(name);
-  return live(state.products).find((p) => norm(p.name) === n) || null;
+  const n = compact(name);
+  return live(state.products).find((p) => compact(p.name) === n) || null;
 }
 
 // Zoeken op het begin van een woord: "ui" vindt "Uien" en "Rode uien",
-// maar niet "Bami kruiden". Eerst namen die met de zoekterm beginnen,
-// daarna namen waarin een later woord ermee begint; binnen elke groep op naam.
+// maar niet "Bami kruiden". Eerst namen die met de zoekterm beginnen
+// (ook zonder spaties: "wcpap" vindt "WC-papier"), daarna namen waarin een
+// later woord ermee begint; binnen elke groep op naam.
+// Alles na fold(), dus accenten en apostrofs maken niet uit.
 export function rankMatches(items, query, nameOf = (x) => x.name) {
-  const q = norm(query);
+  const q = fold(query);
+  const qc = q.replace(/ /g, '');
   const score = (name) => {
-    const n = norm(name);
+    const n = fold(name);
     if (!q) return 0;
-    if (n.startsWith(q)) return 0;
-    return n.split(/[\s\-()/,.]+/).some((w) => w.startsWith(q)) ? 1 : -1;
+    if (n.startsWith(q) || n.replace(/ /g, '').startsWith(qc)) return 0;
+    return n.split(/[\s()/,.]+/).some((w) => w.startsWith(q)) ? 1 : -1;
   };
   return items
     .map((x) => [score(nameOf(x)), x])
@@ -76,11 +137,6 @@ export function rankMatches(items, query, nameOf = (x) => x.name) {
 
 export function searchProducts(state, query) {
   return rankMatches(live(state.products), query);
-}
-
-export function departments(state) {
-  return [...new Set(live(state.products).map((p) => p.dept).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, 'nl'));
 }
 
 // ---------- Lijst ----------
@@ -177,11 +233,14 @@ export function sortByName(items) {
 }
 
 // ---------- Winkels en plekken ----------
-// store = { id, name, spots: [{ id, name }] in routevolgorde,
-//           deptSpots: { afdeling: [spotId, ...] }, updatedAt }
+// store = { id, name, spots: [{ id, name }] in looproute-volgorde,
+//           catSpot: { cat: spotId }, updatedAt }
+// Een categorie hoort per winkel bij hooguit één spot. Ligt ze op twee plekken,
+// dan is één onthouden genoeg: daar vind je het product altijd. Ligt één product
+// ergens anders, dan krijgt dat product een eigen spot (placement.spotId).
 
 export function addStore(state, name, t = Date.now()) {
-  const s = { id: uid(), name: capFirst(name), spots: [], deptSpots: {}, updatedAt: t };
+  const s = { id: uid(), name: capFirst(name), spots: [], catSpot: {}, updatedAt: t };
   state.stores[s.id] = s;
   return s;
 }
@@ -201,42 +260,66 @@ export function addSpot(state, storeId, name, t = Date.now()) {
   return spot;
 }
 
+// Spot een stap naar voren/achteren (delta -1/+1) of naar een plaats (slepen).
+// Een geleerde pos is absoluut (0..1) en schuift niet mee met de spot. Daarom
+// wissen we pos van producten in de spots die van plaats veranderen: die volgen
+// dan de nieuwe volgorde en leren opnieuw (zie clearPosInSpots).
 export function moveSpot(state, storeId, spotId, delta, t = Date.now()) {
-  const spots = [...state.stores[storeId].spots];
+  const spots = state.stores[storeId].spots;
   const i = spots.findIndex((x) => x.id === spotId);
   const j = i + delta;
-  if (i < 0 || j < 0 || j >= spots.length) return;
-  [spots[i], spots[j]] = [spots[j], spots[i]];
-  updateStore(state, storeId, { spots }, t);
+  if (i >= 0 && j >= 0 && j < spots.length) moveSpotTo(state, storeId, spotId, j, t);
 }
 
-// Gangpad naar een bepaalde plek in de looproute (slepen).
 export function moveSpotTo(state, storeId, spotId, index, t = Date.now()) {
-  const spots = [...state.stores[storeId].spots];
+  const before = state.stores[storeId].spots;
+  const spots = [...before];
   const i = spots.findIndex((x) => x.id === spotId);
   const j = Math.max(0, Math.min(index, spots.length - 1));
   if (i < 0 || i === j) return;
   spots.splice(j, 0, ...spots.splice(i, 1));
+  const moved = spots.filter((x, k) => before[k].id !== x.id).map((x) => x.id);
   updateStore(state, storeId, { spots }, t);
+  clearPosInSpots(state, storeId, new Set(moved), t);
 }
 
-export function setDeptSpots(state, storeId, dept, spotIds, t = Date.now()) {
-  const deptSpots = { ...state.stores[storeId].deptSpots, [dept]: spotIds };
-  updateStore(state, storeId, { deptSpots }, t);
+// pos wissen van producten die (eigen spot, of anders via hun categorie)
+// in een van deze spots liggen.
+function clearPosInSpots(state, storeId, spotIds, t) {
+  const store = state.stores[storeId];
+  for (const pl of live(state.placement)) {
+    if (pl.storeId !== storeId || pl.pos == null) continue;
+    const product = state.products[pl.productId];
+    const own = pl.spotId && hasSpot(store, pl.spotId) ? pl.spotId : null;
+    const spot = own || (product && store.catSpot[product.cat]);
+    if (spot && spotIds.has(spot)) upsertPlacement(state, storeId, pl.productId, { pos: null }, t);
+  }
 }
 
-// Winkel of plek op naam (hoofdletters en spaties maken niet uit); anders aanmaken.
+const hasSpot = (store, spotId) => store.spots.some((x) => x.id === spotId);
+
+// Categorie aan een spot koppelen (spotId) of loskoppelen (null).
+// Hoort de categorie al bij een andere spot, dan verhuist ze.
+export function setCatSpot(state, storeId, cat, spotId, t = Date.now()) {
+  const catSpot = { ...state.stores[storeId].catSpot };
+  if (spotId) catSpot[cat] = spotId;
+  else delete catSpot[cat];
+  updateStore(state, storeId, { catSpot }, t);
+}
+
+// Tik op een categorie-chip bij een spot: aan als hij er nog niet bij hoorde
+// (ook als hij bij een andere spot hoorde: dan verhuist hij), anders uit.
+export function toggleCatSpot(state, storeId, cat, spotId, t = Date.now()) {
+  const cur = state.stores[storeId].catSpot[cat];
+  setCatSpot(state, storeId, cat, cur === spotId ? null : spotId, t);
+}
+
+// Winkel of plek op naam (schrijfwijze maakt niet uit); anders aanmaken.
 export function findOrAddStore(state, name, t = Date.now()) {
-  return live(state.stores).find((s) => norm(s.name) === norm(name)) || addStore(state, name, t);
+  return live(state.stores).find((s) => compact(s.name) === compact(name)) || addStore(state, name, t);
 }
 export function findOrAddSpot(state, storeId, name, t = Date.now()) {
-  return state.stores[storeId].spots.find((x) => norm(x.name) === norm(name)) || addSpot(state, storeId, name, t);
-}
-
-export function toggleDeptSpot(state, storeId, dept, spotId, t = Date.now()) {
-  const cur = state.stores[storeId].deptSpots[dept] || [];
-  const next = cur.includes(spotId) ? cur.filter((x) => x !== spotId) : [...cur, spotId];
-  setDeptSpots(state, storeId, dept, next, t);
+  return state.stores[storeId].spots.find((x) => compact(x.name) === compact(name)) || addSpot(state, storeId, name, t);
 }
 
 export function renameSpot(state, storeId, spotId, name, t = Date.now()) {
@@ -244,13 +327,13 @@ export function renameSpot(state, storeId, spotId, name, t = Date.now()) {
   updateStore(state, storeId, { spots }, t);
 }
 
-// Plek weghalen: ook uit de afdelingen; producten met deze plek vallen terug op automatisch.
+// Spot weghalen: categorieën op deze spot worden losgekoppeld, producten met
+// deze eigen spot vallen terug op hun categorie (of op wat geleerd is).
 export function removeSpot(state, storeId, spotId, t = Date.now()) {
   const s = state.stores[storeId];
-  const deptSpots = Object.fromEntries(Object.entries(s.deptSpots)
-    .map(([d, ids]) => [d, ids.filter((x) => x !== spotId)]));
-  updateStore(state, storeId, { spots: s.spots.filter((x) => x.id !== spotId), deptSpots }, t);
-  for (const pl of Object.values(state.placement)) {
+  const catSpot = Object.fromEntries(Object.entries(s.catSpot).filter(([, id]) => id !== spotId));
+  updateStore(state, storeId, { spots: s.spots.filter((x) => x.id !== spotId), catSpot }, t);
+  for (const pl of live(state.placement)) {
     if (pl.storeId === storeId && pl.spotId === spotId) upsertPlacement(state, storeId, pl.productId, { spotId: null }, t);
   }
 }
@@ -259,21 +342,16 @@ export function deleteStore(state, storeId, t = Date.now()) {
   updateStore(state, storeId, { deleted: true }, t);
 }
 
-// Afdelingen die op deze plek liggen.
-export function spotDepts(store, spotId) {
-  return Object.entries(store.deptSpots).filter(([, ids]) => ids.includes(spotId)).map(([d]) => d)
-    .sort((a, b) => a.localeCompare(b, 'nl'));
+// Categorieën (id's) die aan deze spot gekoppeld zijn, in routevolgorde.
+export function spotCats(store, spotId) {
+  return CATEGORIES.filter((c) => store.catSpot[c.id] === spotId).map((c) => c.id);
 }
 
-// Naam van de plek die we voor een product in deze winkel kennen (voor weergave).
+// Naam van de spot die we voor een product in deze winkel kennen (voor weergave):
+// eigen spot, anders die van de categorie. Leeg als er geen is.
 export function spotLabel(state, storeId, productId) {
-  const store = state.stores[storeId];
-  const product = state.products[productId];
-  if (!store || !product) return '';
-  const byId = (id) => store.spots.find((x) => x.id === id)?.name;
-  const own = getPlacement(state, storeId, productId)?.spotId;
-  if (own && byId(own)) return byId(own);
-  return (store.deptSpots[product.dept] || []).map(byId).filter(Boolean).join(' / ');
+  const { spotId } = routeInfo(state, storeId, productId);
+  return state.stores[storeId]?.spots.find((x) => x.id === spotId)?.name || '';
 }
 
 export function listStores(state) {
@@ -296,22 +374,35 @@ function upsertPlacement(state, storeId, productId, changes, t) {
   return state.placement[k];
 }
 
-// Een zelf gekozen plek gaat vóór wat eerder is geleerd: de geleerde positie
-// begint opnieuw, vanaf die plek.
+// Zelf een spot kiezen (of null = geen eigen spot) wist de geleerde pos.
+// Reden: pos gaat vóór spotId (zie routeInfo); een oude pos zou de keuze dus
+// verbergen. Daarna begint het leren opnieuw vanaf het midden van die spot.
 export function setProductSpot(state, storeId, productId, spotId, t = Date.now()) {
   return upsertPlacement(state, storeId, productId, { spotId, pos: null }, t);
 }
 
-// Positie van een plek in de route, in 0..1 (midden van zijn vak).
+// Positie van een spot in de route, in 0..1: spot i van n → (i + 0,5) / n.
 function spotPos(store, spotId) {
   const i = store.spots.findIndex((x) => x.id === spotId);
   return i < 0 ? null : (i + 0.5) / store.spots.length;
 }
 
-// Sorteersleutel in de winkel: geleerde positie, dan eigen plek,
-// dan de eerste plek van de afdeling, anders onderaan.
-// Geleerde volgorde van één winkel wissen: alleen de geleerde posities; zelf
-// gekozen gangpaden per artikel en de afdelingen per gangpad blijven.
+// Standaardpositie van een categorie in 0..1, uit `route` in categories.js:
+// zelfde formule als spotPos, over de echte categorieën in routevolgorde.
+const ROUTE = CATEGORIES.filter((c) => c.id !== OTHER).sort((a, b) => a.route - b.route);
+function defaultPos(cat) {
+  const i = ROUTE.findIndex((c) => c.id === cat);
+  return i < 0 ? null : (i + 0.5) / ROUTE.length;
+}
+
+function median(xs) {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+// Geleerde volgorde van één winkel wissen: alleen de geleerde posities; eigen
+// spots per product en de koppeling categorie → spot blijven.
 export function learnedCount(state, storeId) {
   return live(state.placement).filter((p) => p.storeId === storeId && p.pos != null).length;
 }
@@ -321,26 +412,51 @@ export function clearLearned(state, storeId, t = Date.now()) {
   }
 }
 
-export function routePos(state, storeId, productId) {
+// ---------- Positie in de winkel: routeInfo ----------
+// Geeft { pos, source, spotId } voor een product in een winkel.
+// pos     sorteersleutel (0..1; UNKNOWN_POS = onderaan).
+// source  waar pos vandaan komt; de UI maakt hier het label van:
+//   1 'learned'    geleerde placement.pos (uit afvinken)
+//   2 'own'        eigen spot van dit product (placement.spotId)
+//   3 'cat'        spot van de categorie in deze winkel (store.catSpot[cat])
+//   4 'catLearned' mediaan van de geleerde pos van andere producten met dezelfde
+//                  categorie in deze winkel. Mediaan, geen gemiddelde: één of twee
+//                  uitschieters trekken hem nauwelijks scheef. Wordt berekend,
+//                  niet opgeslagen, dus geen sync-conflict.
+//   5 'default'    standaardroute van de categorie (schatting uit categories.js)
+//   6 'other'      cat = 'anders' (nog niet ingedeeld): onderaan
+// spotId  de bekende spot (eigen, anders die van de categorie) of null.
+//         Ook bij 'learned': dan is het de spot die de gebruiker heeft gekozen;
+//         we leiden geen spot af uit pos (dat zou een gok zijn).
+export function routeInfo(state, storeId, productId) {
   const store = state.stores[storeId];
   const product = state.products[productId];
-  if (!store || !product) return UNKNOWN_POS;
+  if (!store || !product) return { pos: UNKNOWN_POS, source: 'other', spotId: null };
   const pl = getPlacement(state, storeId, productId);
-  if (pl?.pos != null) return pl.pos;
-  if (pl?.spotId) {
-    const p = spotPos(store, pl.spotId);
-    if (p != null) return p;
-  }
-  const ds = (store.deptSpots[product.dept] || [])
-    .map((id) => spotPos(store, id))
-    .filter((p) => p != null);
-  if (ds.length) return Math.min(...ds);
-  return UNKNOWN_POS;
+  const own = pl?.spotId && hasSpot(store, pl.spotId) ? pl.spotId : null;
+  const viaCat = hasSpot(store, store.catSpot[product.cat]) ? store.catSpot[product.cat] : null;
+  const spotId = own || viaCat;
+
+  if (pl?.pos != null) return { pos: pl.pos, source: 'learned', spotId };
+  if (own) return { pos: spotPos(store, own), source: 'own', spotId };
+  if (viaCat) return { pos: spotPos(store, viaCat), source: 'cat', spotId };
+  if (product.cat === OTHER) return { pos: UNKNOWN_POS, source: 'other', spotId: null };
+  const known = live(state.placement)
+    .filter((p) => p.storeId === storeId && p.pos != null && p.productId !== productId)
+    .filter((p) => { const q = state.products[p.productId]; return q && !q.deleted && q.cat === product.cat; })
+    .map((p) => p.pos);
+  if (known.length) return { pos: median(known), source: 'catLearned', spotId: null };
+  return { pos: defaultPos(product.cat) ?? UNKNOWN_POS, source: 'default', spotId: null };
+}
+
+export function routePos(state, storeId, productId) {
+  return routeInfo(state, storeId, productId).pos;
 }
 
 export function sortForStore(state, storeId, items) {
+  const pos = new Map(items.map((i) => [i.productId, routePos(state, storeId, i.productId)]));
   return [...items].sort((a, b) =>
-    routePos(state, storeId, a.productId) - routePos(state, storeId, b.productId) ||
+    pos.get(a.productId) - pos.get(b.productId) ||
     a.product.name.localeCompare(b.product.name, 'nl'));
 }
 
@@ -352,11 +468,15 @@ export function startVisit(storeId, total) {
   return { storeId, total: Math.max(total, 1), count: 0 };
 }
 
+// Nieuwe pos = 0,7 × wat we wisten + 0,3 × rang. "Wat we wisten" telt alleen als
+// het iets over deze winkel zegt (geleerd, eigen spot, spot of mediaan van de
+// categorie). Een standaardroute is een gok: dan geldt de eerste waarneming.
 export function learnCheck(state, visit, productId, t = Date.now()) {
   const rank = visit.total <= 1 ? 0.5 : Math.min(visit.count / (visit.total - 1), 1);
   visit.count += 1;
-  const known = routePos(state, visit.storeId, productId); // geleerd, plek of afdeling
-  const pos = known >= UNKNOWN_POS ? rank : (1 - LEARN_WEIGHT) * known + LEARN_WEIGHT * rank;
+  const { pos: known, source } = routeInfo(state, visit.storeId, productId);
+  const guess = source === 'default' || source === 'other';
+  const pos = guess ? rank : (1 - LEARN_WEIGHT) * known + LEARN_WEIGHT * rank;
   return upsertPlacement(state, visit.storeId, productId, { pos }, t);
 }
 
@@ -414,6 +534,36 @@ export function alignNames(local, remote, t = Date.now()) {
     stores: live(s.stores).filter((x) => !remoteHas('stores', x.id)).map((x) => x.name),
   };
   return { state: s, only };
+}
+
+// ---------- Oude data omzetten (schema 1 → 2) ----------
+// Maakt van elke opgeslagen of gedeelde state een geldige state van schema 2.
+// Wordt aangeroepen bij het laden en vóór elke merge (sync), op elk apparaat.
+// - Geen bruikbare state → een lege state.
+// - product.dept (vrije tekst) verdwijnt. Een product zonder geldige cat krijgt
+//   catOf(naam): de opzoekfunctie wordt meegegeven (meestal uit catalog.js),
+//   omdat model.js catalog.js niet zelf mag importeren (catalog.js importeert
+//   model.js al; een kringverwijzing breekt het laden). Zonder catOf: 'anders'.
+// - store.deptSpots verdwijnt; elke winkel krijgt catSpot (leeg als die er niet is).
+//   Bestaande spots en placement blijven staan.
+// - updatedAt verandert NIET: dit is geen wijziging door de gebruiker. Omdat elk
+//   apparaat dezelfde omzetting doet, komen de records na merge() toch gelijk uit.
+// Idempotent: twee keer toepassen geeft hetzelfde als één keer.
+export function normalizeState(s, catOf = () => OTHER) {
+  if (!s || typeof s !== 'object' || !s.products) return newState();
+  const out = structuredClone(s);
+  for (const coll of ['products', 'stores', 'list', 'placement']) out[coll] = out[coll] || {};
+  for (const p of Object.values(out.products)) {
+    const known = p.cat && category(p.cat).id === p.cat;
+    if (!known) p.cat = category(catOf(p.name)).id;
+    delete p.dept;
+  }
+  for (const st of Object.values(out.stores)) {
+    st.catSpot = st.catSpot || {};
+    delete st.deptSpots;
+  }
+  out.schema = SCHEMA_VERSION;
+  return out;
 }
 
 export function merge(a, b) {

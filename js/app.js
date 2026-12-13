@@ -1,7 +1,8 @@
 // Padvinker - schermen. Stap 2: Samenstellen (lokaal opgeslagen).
 import { VERSION } from './version.js';
 import * as m from './model.js';
-import { CATALOG, catalogItem, searchCatalog, defaultQty } from './catalog.js';
+import { catalogItem, catalogCat, searchCatalog, defaultQty } from './catalog.js';
+import { CATEGORIES, OTHER, category } from './categories.js';
 import { initStores } from './ui-stores.js';
 import { initSettings } from './ui-settings.js';
 import { createSync, supabaseAdapter } from './sync.js';
@@ -12,7 +13,8 @@ import { parsePages } from './import.js';
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
 
 const $ = (sel) => document.querySelector(sel);
-let state = (await loadState()) || m.newState();
+// Opgeslagen data kan van een oudere versie zijn (schema 1): bij het laden omzetten.
+let state = m.normalizeState(await loadState(), catalogCat);
 
 // ---------- Opslaan (kort vertraagd) ----------
 // scheduleSave: alleen bewaren (de focus blijft waar hij is);
@@ -68,7 +70,7 @@ function thumb(imageId) {
   });
   return img;
 }
-// Potlood: het product wijzigen (naam, afdeling, gangpad, foto). Overal dezelfde knop;
+// Potlood: het product wijzigen (naam, categorie, gangpad, foto). Overal dezelfde knop;
 // tikken op de rij zelf blijft kiezen of afvinken.
 function editBtn(productId, name) {
   return h('button', {
@@ -112,13 +114,11 @@ for (const tab of document.querySelectorAll('.tab')) {
   });
 }
 
-// Alle afdelingen: van je eigen artikelen en van de gangbare artikelen.
-function allDepartments() {
-  return [...new Set([...m.departments(state), ...CATALOG.map((c) => c.dept)])]
-    .sort((a, b) => a.localeCompare(b, 'nl'));
-}
+// Naam van een categorie voor de grijze tekst onder een productnaam; leeg bij
+// 'anders' (nog niet ingedeeld). Tijdelijk: release 2 maakt hier een label-chip van.
+const catText = (cat) => (cat && cat !== OTHER ? category(cat).name : '');
 
-const stores = initStores({ getState: () => state, h, changed, allDepartments, getStoreId: () => shopStoreId(), setStoreId: (id) => setStoreId(id) });
+const stores = initStores({ getState: () => state, h, changed, getStoreId: () => shopStoreId(), setStoreId: (id) => setStoreId(id) });
 
 // ---------- Instellingen (⚙) ----------
 let viewBeforeSettings = 'compose';
@@ -313,14 +313,15 @@ function renderShop() {
 const q = $('#q');
 const query = () => q.value.trim();
 
-// Een nieuw product krijgt de afdeling van het gangbare artikel met dezelfde naam.
+// Een nieuw product krijgt de categorie van het gangbare artikel met dezelfde naam
+// (anders 'anders' = nog niet ingedeeld).
 // Focus terug naar het zoekveld alleen na typen (Enter), niet na een tik in een lijst.
 function addByName(name, { focus = true } = {}) {
   name = name.trim();
   if (!name) return;
   const c = catalogItem(name);
   const p = m.findProductByName(state, name) ||
-    m.addProduct(state, { name: c ? c.name : name, dept: c ? c.dept : '' });
+    m.addProduct(state, { name: c ? c.name : name, cat: c?.cat });
   m.addToList(state, p.id);
   q.value = '';
   changed();
@@ -445,7 +446,7 @@ function renderHistory() {
   $('#history-wrap').hidden = prev.length === 0;
   $('#history-count').textContent = !prev.length ? '' : query() ? `(${prev.length} van ${all.length})` : `(${prev.length})`;
   const row = (p) => pickRow({
-    productId: p.id, name: p.name, sub: p.dept, imageId: p.imageId,
+    productId: p.id, name: p.name, sub: catText(p.cat), imageId: p.imageId,
     extra: p.useCount ? h('span', { class: 'qty-text', title: 'Zo vaak afgevinkt in de winkel' }, `${p.useCount}× gekocht`) : null,
     onPick: () => { m.addToList(state, p.id); q.value = ''; changed(); },
   });
@@ -461,7 +462,7 @@ function renderCommon() {
   const common = text ? searchCatalog(text, ownNames).slice(0, 12) : [];
   $('#common-wrap').hidden = common.length === 0;
   $('#common').replaceChildren(...common.map((c) => pickRow({
-    name: c.name, sub: c.dept, onPick: () => addByName(c.name, { focus: false }),
+    name: c.name, sub: catText(c.cat), onPick: () => addByName(c.name, { focus: false }),
   })));
 }
 
@@ -516,12 +517,12 @@ $('#import-next').addEventListener('click', () => {
         const c = !own && catalogItem(r.name);
         total += 1;
         if (!own && !dup) fresh += 1;
-        // Labels: limoen "nieuw" = wordt aangemaakt; "afdeling: …" alleen als de app die zelf invult.
+        // Labels: limoen "nieuw" = wordt aangemaakt; "categorie: …" alleen als de app die zelf invult.
         const where = firstAisle.get(k);
         const labels = dup ? [h('span', { class: 'imp-label dup' }, where ? `dubbel: staat al bij ${where}` : 'dubbel')]
           : own ? [h('span', { class: 'imp-label' }, 'heb je al')]
           : [h('span', { class: 'imp-label new' }, 'nieuw'),
-            c ? h('span', { class: 'imp-label' }, `afdeling: ${c.dept}`) : null];
+            c ? h('span', { class: 'imp-label' }, `categorie: ${category(c.cat).name}`) : null];
         return h('li', { class: dup ? 'import-row off' : 'import-row', 'data-aisle': title },
           h('input', { type: 'checkbox', class: 'imp-on', checked: !dup, 'aria-label': `${r.name} importeren` }),
           h('input', { class: 'imp-name', value: r.name, autocapitalize: 'sentences', 'aria-label': 'Naam' }),
@@ -544,7 +545,7 @@ $('#import-go').addEventListener('click', () => {
     const name = row.querySelector('.imp-name').value.trim();
     if (!name) continue;
     const c = catalogItem(name);
-    const p = m.findProductByName(state, name) || m.addProduct(state, { name, dept: c ? c.dept : '' });
+    const p = m.findProductByName(state, name) || m.addProduct(state, { name, cat: c?.cat });
     m.recordQty(state, p.id, row.querySelector('.imp-qty').value, { first: true });
     const aisle = row.dataset.aisle;
     if (store && aisle) m.setProductSpot(state, store.id, p.id, m.findOrAddSpot(state, store.id, aisle).id);
@@ -621,7 +622,7 @@ function renderCompose() {
 function composeRow(item) {
   const [qty, chips] = qtyField(item);
   // Op de lijst = aangevinkt rondje; vinkje weghalen = terug naar Eerder gekocht.
-  const sub = [item.product.dept, item.checked ? 'in je mandje' : ''].filter(Boolean).join(' · ');
+  const sub = [catText(item.product.cat), item.checked ? 'in je mandje' : ''].filter(Boolean).join(' · ');
   return h('li', { class: item.checked ? 'row on-list in-basket' : 'row on-list' },
     h('div', { class: 'row-main' },
       h('button', {
@@ -637,9 +638,13 @@ function composeRow(item) {
     chips);
 }
 
-// ---------- Product bewerken (naam, afdeling, foto) ----------
+// ---------- Product bewerken (naam, categorie, plek, foto) ----------
 const dlg = $('#product-dialog');
 const form = dlg.querySelector('form');
+// Categorie: tijdelijk een gewone keuzelijst in routevolgorde, 'Nog niet ingedeeld'
+// onderaan. Release 4 vervangt dit door het categorie-sheet (lijst én typen).
+form.elements.cat.replaceChildren(...[...CATEGORIES].sort((a, b) => a.route - b.route)
+  .map((c) => h('option', { value: c.id }, c.name)));
 let editing = null; // { id, imageId, newBlob, removed }
 
 function showDialogPhoto(url) {
@@ -655,9 +660,8 @@ async function editProduct(id) {
   showBought(p.useCount || 0);
   form.elements.name.value = p.name;
   form.elements.name.setCustomValidity('');
-  form.elements.dept.value = p.dept || '';
-  $('#dept-list').replaceChildren(...allDepartments().map((d) => h('option', { value: d })));
-  // Per winkel: zelf een plek kiezen, of automatisch (afdeling en leren).
+  form.elements.cat.value = category(p.cat).id;
+  // Per winkel: zelf een plek kiezen, of automatisch (categorie en leren).
   $('#spot-pickers').replaceChildren(...m.listStores(state).filter((s) => s.spots.length).map((s) => {
     const sel = h('select', { 'data-store': s.id },
       h('option', { value: '' }, 'Automatisch'),
@@ -688,7 +692,7 @@ $('#bought-reset').addEventListener('click', () => {
 
 // Wat er in het venster staat, om wijzigingen te herkennen.
 function dialogValues() {
-  return JSON.stringify([form.elements.name.value, form.elements.dept.value,
+  return JSON.stringify([form.elements.name.value, form.elements.cat.value,
     [...$('#spot-pickers').querySelectorAll('select')].map((s) => s.value)]);
 }
 function dialogChanged() {
@@ -743,7 +747,7 @@ form.addEventListener('submit', async (e) => {
     imageId = m.uid();
     await photos.add(imageId, ed.newBlob);
   }
-  m.updateProduct(state, ed.id, { name, dept: form.elements.dept.value.trim(), imageId, ...(ed.resetCount ? { useCount: 0 } : {}) });
+  m.updateProduct(state, ed.id, { name, cat: form.elements.cat.value, imageId, ...(ed.resetCount ? { useCount: 0 } : {}) });
   for (const sel of $('#spot-pickers').querySelectorAll('select')) {
     const cur = m.getPlacement(state, sel.dataset.store, ed.id)?.spotId || '';
     if (sel.value !== cur) m.setProductSpot(state, sel.dataset.store, ed.id, sel.value || null);

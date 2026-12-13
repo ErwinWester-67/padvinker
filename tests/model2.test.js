@@ -1,0 +1,220 @@
+// Tests voor het datamodel (schema 2). Draaien met Node, zonder package.json:
+//   node --test tests/
+// Alleen pure modules (model.js, categories.js, catalog.js): geen DOM, geen opslag.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as m from '../js/model.js';
+import { CATALOG } from '../js/catalog.js';
+import { CATEGORIES, OTHER } from '../js/categories.js';
+
+const catOf = (name) => (CATALOG.find((c) => m.fold(c.name) === m.fold(name)) || {}).cat;
+
+test('fold: accenten, apostrofs, streepjes en spaties (schrijfwijzes 1-3)', () => {
+  assert.equal(m.fold('  Crème Fraîche '), 'creme fraiche');
+  assert.equal(m.fold('pinda’s'), 'pindas');
+  assert.equal(m.fold("pinda's"), 'pindas');
+  assert.equal(m.fold('wc-papier'), 'wc papier');
+  assert.equal(m.fold('wc  papier'), 'wc papier');
+  assert.equal(m.compact('wc-papier'), 'wcpapier');
+  assert.equal(m.fold(null), '');
+});
+
+test('findProductByName: schrijfwijzes zijn hetzelfde product, meervoud niet', () => {
+  const s = m.newState();
+  const p = m.addProduct(s, { name: 'crème fraîche', cat: 'zuivel' });
+  assert.equal(m.findProductByName(s, 'Creme fraiche'), p);
+  const wc = m.addProduct(s, { name: 'wc-papier' });
+  assert.equal(m.findProductByName(s, 'wcpapier'), wc);
+  assert.equal(m.addProduct(s, { name: 'WC papier' }), wc, 'geen dubbel product');
+  const t1 = m.addProduct(s, { name: 'tomaat' });
+  const t2 = m.addProduct(s, { name: 'tomaten' });
+  assert.notEqual(t1.id, t2.id);
+});
+
+test('addProduct/updateProduct: cat wordt gecontroleerd', () => {
+  const s = m.newState();
+  assert.equal(m.addProduct(s, { name: 'Kaas', cat: 'kaas' }).cat, 'kaas');
+  assert.equal(m.addProduct(s, { name: 'Iets' }).cat, OTHER);
+  const x = m.addProduct(s, { name: 'Ding', cat: 'bestaat-niet' });
+  assert.equal(x.cat, OTHER);
+  m.updateProduct(s, x.id, { cat: 'huishouden' });
+  assert.equal(s.products[x.id].cat, 'huishouden');
+  m.updateProduct(s, x.id, { cat: 'onzin' });
+  assert.equal(s.products[x.id].cat, OTHER);
+  assert.equal(s.products[x.id].dept, undefined);
+});
+
+test('rankMatches: begin, compact begin en woordbegin', () => {
+  const items = [{ name: 'Rode uien' }, { name: 'Uien' }, { name: 'Wc-papier' }, { name: 'Bloemkool' }];
+  const names = (q) => m.rankMatches(items, q).map((i) => i.name);
+  assert.deepEqual(names('ui'), ['Uien', 'Rode uien']);
+  assert.deepEqual(names('wcpap'), ['Wc-papier']);
+  assert.deepEqual(names('kool'), [], 'midden in een woord komt pas in release 3');
+});
+
+test('categorieën en catalogus kloppen met elkaar', () => {
+  const ids = new Set(CATEGORIES.map((c) => c.id));
+  assert.equal(ids.size, CATEGORIES.length, 'geen dubbele id');
+  assert.ok(ids.has(OTHER));
+  assert.ok(CATALOG.length >= 386);
+  for (const c of CATALOG) assert.ok(ids.has(c.cat), `${c.name}: ${c.cat}`);
+  const names = CATALOG.map((c) => m.compact(c.name));
+  assert.equal(new Set(names).size, names.length, 'geen dubbele namen in de catalogus');
+});
+
+// Oude state van schema 1, zoals die in IndexedDB of Supabase kan staan.
+const oldState = () => ({
+  schema: 1,
+  products: {
+    a: { id: 'a', name: 'Kaas', dept: 'Zuivel', updatedAt: 5 },
+    b: { id: 'b', name: 'Raar ding', dept: 'X', updatedAt: 6 },
+    c: { id: 'c', name: 'Bier', cat: 'alcohol', updatedAt: 7 },
+  },
+  stores: { s1: { id: 's1', name: 'Jumbo', spots: [{ id: 'g1', name: 'Gangpad 1' }], deptSpots: { Zuivel: 'g1' }, updatedAt: 1 } },
+  list: { l1: { id: 'l1', productId: 'a', qty: '', checked: false, updatedAt: 3 } },
+  placement: { 's1|a': { spotId: 'g1', pos: 0.3, updatedAt: 2 } },
+});
+
+test('normalizeState: schema 1 → 2 zonder dataverlies', () => {
+  const old = oldState();
+  const s = m.normalizeState(old, catOf);
+  assert.equal(s.schema, 2);
+  assert.equal(s.products.a.cat, 'kaas');
+  assert.equal(s.products.b.cat, OTHER);
+  assert.equal(s.products.c.cat, 'alcohol');
+  for (const p of Object.values(s.products)) assert.equal('dept' in p, false);
+  assert.equal(s.products.a.updatedAt, 5, 'updatedAt blijft');
+  assert.deepEqual(s.stores.s1.catSpot, {});
+  assert.equal('deptSpots' in s.stores.s1, false);
+  assert.deepEqual(s.stores.s1.spots, [{ id: 'g1', name: 'Gangpad 1' }]);
+  assert.deepEqual(s.placement, old.placement);
+  assert.deepEqual(s.list, old.list);
+  assert.ok(old.products.a.dept, 'origineel blijft ongewijzigd');
+});
+
+test('normalizeState: idempotent, zonder catOf en bij rommel', () => {
+  const s = m.normalizeState(oldState(), catOf);
+  assert.deepEqual(m.normalizeState(s, catOf), s);
+  assert.equal(m.normalizeState(oldState()).products.a.cat, OTHER);
+  for (const bad of [null, undefined, 42, 'x', {}]) assert.deepEqual(m.normalizeState(bad), m.newState());
+});
+
+test('merge van twee omgezette kopieën geeft geen dubbele records', () => {
+  const a = m.normalizeState(oldState(), catOf);
+  const b = m.normalizeState(oldState(), catOf);
+  const s = m.merge(a, b);
+  assert.equal(Object.keys(s.products).length, 3);
+  assert.equal(s.products.a.cat, 'kaas');
+});
+
+// ---------- Deel 2: catSpot, routeInfo, moveSpotTo ----------
+
+// Winkel met drie spots en een paar producten.
+function shop() {
+  const s = m.newState();
+  const st = m.addStore(s, 'Jumbo');
+  const [g1, g2, g3] = ['Gangpad 1', 'Gangpad 2', 'Bij het bier'].map((n) => m.addSpot(s, st.id, n));
+  const p = (name, cat) => m.addProduct(s, { name, cat });
+  return { s, st, g1, g2, g3, p };
+}
+
+test('catSpot: koppelen, verhuizen, loskoppelen, spotCats', () => {
+  const { s, st, g1, g3 } = shop();
+  m.toggleCatSpot(s, st.id, 'alcohol', g3.id);
+  m.toggleCatSpot(s, st.id, 'kaas', g1.id);
+  m.toggleCatSpot(s, st.id, 'zuivel', g1.id);
+  assert.deepEqual(m.spotCats(s.stores[st.id], g1.id), ['kaas', 'zuivel'], 'routevolgorde');
+  m.toggleCatSpot(s, st.id, 'kaas', g3.id); // verhuist
+  assert.equal(s.stores[st.id].catSpot.kaas, g3.id);
+  m.toggleCatSpot(s, st.id, 'kaas', g3.id); // uit
+  assert.equal('kaas' in s.stores[st.id].catSpot, false);
+  m.removeSpot(s, st.id, g3.id);
+  assert.equal('alcohol' in s.stores[st.id].catSpot, false);
+});
+
+test('routeInfo: alle zes bronnen in de juiste volgorde', () => {
+  const { s, st, g2, g3, p } = shop();
+  const bier = p('Bier', 'alcohol');
+  const info = () => m.routeInfo(s, st.id, bier.id);
+
+  assert.equal(info().source, 'default');
+  assert.ok(info().pos > 0 && info().pos < 1);
+
+  const wijn = p('Wijn', 'alcohol');
+  m.learnCheck(s, m.startVisit(st.id, 1), wijn.id); // rang 0,5
+  assert.deepEqual(info(), { pos: 0.5, source: 'catLearned', spotId: null });
+
+  m.setCatSpot(s, st.id, 'alcohol', g3.id);
+  assert.deepEqual(info(), { pos: 2.5 / 3, source: 'cat', spotId: g3.id });
+
+  m.setProductSpot(s, st.id, bier.id, g2.id);
+  assert.deepEqual(info(), { pos: 1.5 / 3, source: 'own', spotId: g2.id });
+
+  m.learnCheck(s, m.startVisit(st.id, 1), bier.id);
+  assert.equal(info().source, 'learned');
+  assert.equal(info().spotId, g2.id, 'gekozen spot blijft het label');
+
+  const raar = p('Raar ding');
+  assert.deepEqual(m.routeInfo(s, st.id, raar.id), { pos: m.UNKNOWN_POS, source: 'other', spotId: null });
+});
+
+test('routeInfo: mediaan negeert een uitschieter', () => {
+  const { s, st, p } = shop();
+  const kazen = ['Gouda', 'Brie', 'Feta', 'Parmezaan'].map((n) => p(n, 'kaas'));
+  const set = (prod, pos) => { s.placement[`${st.id}|${prod.id}`] = { storeId: st.id, productId: prod.id, spotId: null, pos, updatedAt: 1 }; };
+  set(kazen[0], 0.40); set(kazen[1], 0.42); set(kazen[2], 0.95);
+  const r = m.routeInfo(s, st.id, kazen[3].id);
+  assert.equal(r.source, 'catLearned');
+  assert.equal(r.pos, 0.42);
+});
+
+test('routeInfo: eigen spot die niet meer bestaat telt niet', () => {
+  const { s, st, g1, p } = shop();
+  const melk = p('Melk', 'zuivel');
+  m.setProductSpot(s, st.id, melk.id, g1.id);
+  m.removeSpot(s, st.id, g1.id);
+  assert.equal(m.getPlacement(s, st.id, melk.id).spotId, null);
+  assert.equal(m.routeInfo(s, st.id, melk.id).source, 'default');
+});
+
+test('moveSpotTo wist pos van producten in verschoven spots', () => {
+  const { s, st, g1, g2, g3, p } = shop();
+  const a = p('Kaas', 'kaas'), b = p('Bier', 'alcohol'), c = p('Melk', 'zuivel');
+  m.setCatSpot(s, st.id, 'kaas', g1.id);
+  m.setProductSpot(s, st.id, b.id, g3.id);
+  for (const x of [a, b, c]) m.learnCheck(s, m.startVisit(st.id, 1), x.id);
+  m.moveSpotTo(s, st.id, g3.id, 1); // g1, g3, g2: g3 en g2 verschuiven
+  assert.deepEqual(s.stores[st.id].spots.map((x) => x.id), [g1.id, g3.id, g2.id]);
+  assert.notEqual(m.getPlacement(s, st.id, a.id).pos, null, 'g1 bleef staan');
+  assert.equal(m.getPlacement(s, st.id, b.id).pos, null, 'eigen spot g3 verschoof');
+  assert.notEqual(m.getPlacement(s, st.id, c.id).pos, null, 'geen spot: blijft');
+  assert.equal(m.routeInfo(s, st.id, b.id).pos, 1.5 / 3);
+  m.moveSpotTo(s, st.id, g1.id, 99); // begrensd: naar achteren
+  assert.equal(s.stores[st.id].spots.at(-1).id, g1.id);
+  m.moveSpot(s, st.id, g1.id, +1); // buiten de lijst: niets
+  assert.equal(s.stores[st.id].spots.at(-1).id, g1.id);
+});
+
+test('learnCheck: standaardroute is een gok, spot telt mee', () => {
+  const { s, st, g1, p } = shop();
+  const a = p('Appels', 'groente-fruit');
+  const v = m.startVisit(st.id, 3); v.count = 2; // als laatste afgevinkt: rang 1
+  m.learnCheck(s, v, a.id);
+  assert.equal(m.getPlacement(s, st.id, a.id).pos, 1, 'gok telt niet mee');
+  const b = p('Peren', 'groente-fruit');
+  m.setProductSpot(s, st.id, b.id, g1.id); // spotPos 1/6
+  const v2 = m.startVisit(st.id, 3); v2.count = 2;
+  m.learnCheck(s, v2, b.id);
+  assert.ok(Math.abs(m.getPlacement(s, st.id, b.id).pos - (0.7 / 6 + 0.3)) < 1e-9);
+});
+
+test('sortForStore: volgorde volgt routeInfo, anders onderaan', () => {
+  const { s, st, g1, g3, p } = shop();
+  const items = [p('Raar ding'), p('Bier', 'alcohol'), p('Appels', 'groente-fruit'), p('Kaas', 'kaas')]
+    .map((prod) => m.addToList(s, prod.id));
+  m.setCatSpot(s, st.id, 'kaas', g1.id);
+  m.setCatSpot(s, st.id, 'alcohol', g3.id);
+  const names = m.sortForStore(s, st.id, m.listItems(s)).map((i) => i.product.name);
+  assert.deepEqual(names, ['Appels', 'Kaas', 'Bier', 'Raar ding']);
+  assert.equal(items.length, 4);
+});

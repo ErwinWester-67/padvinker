@@ -8,6 +8,7 @@
 //   push(state, ver)   -> { ok: true, version } of { conflict: true }
 //   subscribe(cb)      -> stopfunctie; cb(version) bij een wijziging van een ander
 import * as m from './model.js';
+import { catalogCat } from './catalog.js';
 import { getClient, dutch } from './account.js';
 import { getBackend } from './settings.js';
 
@@ -36,9 +37,10 @@ function sortKeys(v) {
   }
   return v;
 }
+// Gedeelde state kan van een apparaat met een oudere versie komen (schema 1):
+// eerst omzetten naar het huidige schema, dan pas vergelijken of samenvoegen.
 function normalize(s) {
-  if (!s || typeof s !== 'object' || !s.products) return m.newState();
-  return sortKeys(m.merge(s, m.newState()));
+  return sortKeys(m.merge(m.normalizeState(s, catalogCat), m.newState()));
 }
 const mergeAll = (a, b) => sortKeys(m.merge(sortKeys(a), sortKeys(b)));
 

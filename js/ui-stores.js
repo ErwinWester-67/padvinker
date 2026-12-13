@@ -1,8 +1,12 @@
-// Padvinker - beheer van winkels, gangpaden (in routevolgorde) en afdelingen per gangpad.
-// In het model heten gangpaden "spots".
+// Padvinker - beheer van winkels, gangpaden (in routevolgorde) en categorieën per gangpad.
+// In het model heten gangpaden "spots" (zie de woordenlijst in model.js).
 import * as m from './model.js';
+import { CATEGORIES, OTHER, category } from './categories.js';
 
-// ctx = { getState, h, changed, allDepartments, getStoreId, setStoreId }  (staat in
+// Categorieën die je aan een spot kunt koppelen: alle behalve 'anders', in routevolgorde.
+const PICKABLE = CATEGORIES.filter((c) => c.id !== OTHER).sort((a, b) => a.route - b.route);
+
+// ctx = { getState, h, changed, getStoreId, setStoreId }  (staat in
 // Instellingen). De gekozen winkel is dezelfde als in de winkellijst (app.js).
 export function initStores(ctx) {
   const { h } = ctx;
@@ -38,11 +42,11 @@ export function initStores(ctx) {
     if (name && store()) { m.updateStore(st(), storeId, { name }); ctx.changed(); }
   });
 
-  // Geleerde volgorde wissen: daarna weer op gangpad en afdeling.
+  // Geleerde volgorde wissen: daarna weer op gangpad en categorie.
   $('#learned-clear').addEventListener('click', () => {
     const s = store();
     if (!s) return;
-    if (!confirm(`De volgorde die Padvinker in ${s.name} heeft geleerd van je afvinken, wordt gewist. ${s.name} sorteert dan weer op gangpad en afdeling, en het leren begint opnieuw.\n\nZelf gekozen gangpaden blijven staan. Doorgaan?`)) return;
+    if (!confirm(`De volgorde die Padvinker in ${s.name} heeft geleerd van je afvinken, wordt gewist. ${s.name} sorteert dan weer op gangpad en categorie, en het leren begint opnieuw.\n\nZelf gekozen gangpaden blijven staan. Doorgaan?`)) return;
     m.clearLearned(st(), storeId);
     ctx.changed();
   });
@@ -115,7 +119,8 @@ export function initStores(ctx) {
   }
 
   function spotRow(spot, i) {
-    const depts = m.spotDepts(store(), spot.id);
+    const cats = m.spotCats(store(), spot.id);
+    const spotName = (id) => store().spots.find((x) => x.id === id)?.name;
     const open = openDepts === spot.id;
     const li = h('li', { class: 'row spot', 'data-spot': spot.id });
     li.append(
@@ -135,15 +140,21 @@ export function initStores(ctx) {
           type: 'button', class: 'icon-btn', title: 'Gangpad weghalen', 'aria-label': `Gangpad weghalen: ${spot.name}`,
           onclick: () => { if (confirm(`Gangpad "${spot.name}" weghalen?`)) { m.removeSpot(st(), storeId, spot.id); ctx.changed(); } },
         }, '✕')),
-      // Welke afdelingen hier liggen: artikelen daarvan komen vanzelf in dit gangpad.
+      // Welke categorieën hier liggen: artikelen daarvan komen vanzelf in dit gangpad.
+      // Een categorie hoort bij hooguit één gangpad; ligt hij al ergens anders, dan
+      // staat die naam erbij en verhuist hij met een tik.
       h('button', {
         type: 'button', class: 'link-btn dept-toggle', 'aria-expanded': String(open),
         onclick: () => { openDepts = open ? null : spot.id; render(); },
-      }, depts.length ? `Hier liggen: ${depts.join(', ')}` : 'Kies wat hier ligt', open ? ' ▴' : ' ▾'),
-      open ? h('div', { class: 'chips dept-chips' }, ctx.allDepartments().map((d) => h('button', {
-        type: 'button', class: depts.includes(d) ? 'chip on' : 'chip',
-        onclick: () => { m.toggleDeptSpot(st(), storeId, d, spot.id); ctx.changed(); },
-      }, d))) : '');
+      }, cats.length ? `Hier liggen: ${cats.map((c) => category(c).name).join(', ')}` : 'Kies wat hier ligt', open ? ' ▴' : ' ▾'),
+      open ? h('div', { class: 'chips dept-chips' }, PICKABLE.map((c) => {
+        const at = store().catSpot[c.id];
+        const elsewhere = at && at !== spot.id ? spotName(at) : '';
+        return h('button', {
+          type: 'button', class: at === spot.id ? 'chip on' : 'chip', 'aria-pressed': String(at === spot.id),
+          onclick: () => { m.toggleCatSpot(st(), storeId, c.id, spot.id); ctx.changed(); },
+        }, elsewhere ? `${c.name} (${elsewhere})` : c.name);
+      })) : '');
     return li;
   }
 
