@@ -114,25 +114,90 @@ export function findProductByName(state, name) {
   return live(state.products).find((p) => compact(p.name) === n) || null;
 }
 
-// Zoeken op het begin van een woord: "ui" vindt "Uien" en "Rode uien",
-// maar niet "Bami kruiden". Eerst namen die met de zoekterm beginnen
-// (ook zonder spaties: "wcpap" vindt "WC-papier"), daarna namen waarin een
-// later woord ermee begint; binnen elke groep op naam.
-// Alles na fold(), dus accenten en apostrofs maken niet uit.
+// ---------- Zoeken ----------
+// rankMatches: treffers in deze volgorde (binnen een groep op naam):
+//   0 exact          "melk" → "Melk"
+//   1 begint met     "mel" → "Melkchocolade"; ook zonder spaties: "wcpap" → "Wc-papier"
+//   2 woordbegin     "ui" → "Rode uien" (een later woord begint ermee)
+//   3 meervoud       "tomaten" → "Tomaat", "appel" → "Appels" (zie stem())
+//   4 midden in een woord, vanaf 3 letters: "kool" → "Bloemkool"
+// Alles na fold(), dus accenten en apostrofs maken niet uit. Meervoud geldt
+// alleen voor vinden, niet voor "is dit hetzelfde product" (findProductByName).
+// Aliassen (schrijfwijzes 6 en 7) komen later tussen 2 en 3.
 export function rankMatches(items, query, nameOf = (x) => x.name) {
   const q = fold(query);
+  if (!q) return [...items];
   const qc = q.replace(/ /g, '');
+  const qs = q.split(' ').map(stem);
   const score = (name) => {
     const n = fold(name);
-    if (!q) return 0;
-    if (n.startsWith(q) || n.replace(/ /g, '').startsWith(qc)) return 0;
-    return n.split(/[\s()/,.]+/).some((w) => w.startsWith(q)) ? 1 : -1;
+    if (n === q || n.replace(/ /g, '') === qc) return 0;
+    if (n.startsWith(q) || n.replace(/ /g, '').startsWith(qc)) return 1;
+    const words = n.split(/[\s()/,.]+/);
+    if (words.some((w) => w.startsWith(q))) return 2;
+    if (sameStems(words.map(stem), qs)) return 3;
+    if (q.length >= 3 && n.includes(q)) return 4;
+    return -1;
   };
   return items
     .map((x) => [score(nameOf(x)), x])
     .filter(([s]) => s >= 0)
     .sort((a, b) => a[0] - b[0] || nameOf(a[1]).localeCompare(nameOf(b[1]), 'nl'))
     .map(([, x]) => x);
+}
+
+// Lichte Nederlandse "stam" van één woord (al gefold), alleen om enkelvoud en
+// meervoud bij elkaar te vinden. Geen echte taalkunde:
+// - uitgang weg: -'s/-s (na 3+ letters), -en (na 2+ letters: uien → ui);
+// - dubbele klinkers enkel maken (tomaat → tomat, tomaten → tomat;
+//   boon → bon, bonen → bon) en een dubbele medeklinker aan het eind
+//   (kippen → kipp → kip).
+// Uitzonderingen (ei → eieren) vindt dit niet; dat mag.
+export function stem(w) {
+  if (w.length > 3 && w.endsWith('en')) w = w.slice(0, -2);
+  else if (w.length > 3 && w.endsWith('s')) w = w.slice(0, -1);
+  return w.replace(/([aeou])\1/g, '$1').replace(/([^aeiou])\1$/, '$1');
+}
+// Komen de stammen van de zoekwoorden (qs) achter elkaar voor in de naam (ns)?
+// Gelijk, geen begin: een korte stam ("kaas" → "ka") zou anders "Karnemelk" vinden.
+function sameStems(ns, qs) {
+  for (let i = 0; i + qs.length <= ns.length; i++) {
+    if (qs.every((w, j) => ns[i + j] === w)) return true;
+  }
+  return false;
+}
+
+// Tikfouten: alleen gebruiken als rankMatches niets vindt. Een naam (of een
+// woord in de naam) die op één letter na gelijk is aan de zoekterm: één letter
+// anders, erbij, eraf of twee buren omgewisseld. Alleen bij zoektermen van 5
+// letters of meer, anders zijn er te veel toevallige treffers.
+// Voor "Bedoelde je …?".
+export function spellingMatches(items, query, nameOf = (x) => x.name) {
+  const q = fold(query);
+  if (q.replace(/ /g, '').length < 5) return [];
+  return items.filter((x) => {
+    const n = fold(nameOf(x));
+    return oneEditApart(n, q) || n.split(' ').some((w) => w.length >= 5 && oneEditApart(w, q));
+  }).sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'nl'));
+}
+
+function oneEditApart(a, b) {
+  if (a === b) return false;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) {
+    if (a.slice(i + 1) === b.slice(i + 1)) return true;                    // één letter anders
+    return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2); // omgewisseld
+  }
+  const [long, short] = a.length > b.length ? [a, b] : [b, a];
+  return long.slice(i + 1) === short.slice(i);                            // letter erbij/eraf
+}
+
+// "melk, brood,kaas" → ['melk', 'brood', 'kaas']: om meerdere artikelen in één
+// keer toe te voegen. Ook een puntkomma telt als scheiding; lege delen vallen weg.
+export function splitNames(text) {
+  return (text || '').split(/[,;]/).map((x) => x.trim()).filter(Boolean);
 }
 
 export function searchProducts(state, query) {

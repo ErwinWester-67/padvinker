@@ -99,16 +99,6 @@ main { max-width: 720px; margin: 0 auto; padding: 12px 12px calc(88px + env(safe
   width: 100%; padding: 12px 14px; font: inherit; border-radius: 12px;
   border: 1px solid var(--line); background: var(--card); color: var(--text);
 }
-.suggestions {
-  position: absolute; left: 0; right: 0; top: 100%; z-index: 5; margin: 4px 0 0; padding: 0;
-  max-height: 60vh; overflow-y: auto;
-  list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-  box-shadow: 0 6px 20px rgb(0 0 0 / .15);
-}
-.suggestions li { padding: 12px 14px; border-top: 1px solid var(--line); cursor: pointer; }
-.suggestions li:first-child { border-top: 0; border-radius: 12px 12px 0 0; }
-.suggestions li.new { color: var(--brand); font-weight: 600; }
-.suggestions li .on-list { color: var(--muted); font-size: var(--fs-small); margin-left: 6px; }
 
 .empty { color: var(--muted); text-align: center; margin: 32px 0; }
 
@@ -130,14 +120,10 @@ main { max-width: 720px; margin: 0 auto; padding: 12px 12px calc(88px + env(safe
   border: 0; background: none; padding: 4px 2px 10px; color: var(--brand-text);
   font: inherit; font-weight: 600; cursor: pointer;
 }
-.suggestions li.group {
-  padding: 6px 14px; font-size: var(--fs-small); font-weight: 600; color: var(--muted);
-  background: var(--bg); cursor: default;
-}
 .row .name { flex: 1; min-width: 0; cursor: pointer; }
 .row .name .dept { display: block; font-size: var(--fs-small); color: var(--muted); }
 /* Labels onder de productnaam (ui-labels.js): categorie-chip en plek met pin. */
-.row .name .labels {
+.name .labels {
   display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 3px;
   font-size: var(--fs-small); color: var(--muted);
 }
@@ -315,7 +301,6 @@ textarea {
 .shop-row.checked .check { background: var(--accent); border-color: var(--accent); color: var(--brand); }
 
 /* ---------- Zoeken als filter ---------- */
-.search-hint { margin: 6px 4px 0; font-size: var(--fs-small); color: var(--brand-text); font-weight: 600; }
 
 /* ---------- Inklapbare panelen ---------- */
 .panel-toggle {
@@ -612,3 +597,37 @@ body.welcome-open { overflow: hidden; }
 .check-item.is-niet { color: var(--muted); }
 .check-help { color: var(--brand-text); font-weight: 600; white-space: nowrap; }
 .check-summary { margin: 8px 0 0; font-size: var(--fs-small); font-weight: 600; }
+
+/* ---------- Zoek- en toevoegbalk onderaan (release 3) ----------
+   Vast boven de tabbalk (--tabbar-h, gemeten in app.js). Tijdens typen
+   (body.typing) is de tabbalk weg en staat de balk op het toetsenbord (--kb:
+   hoeveel het toetsenbord bedekt; op Android 0, daar krimpt de pagina zelf). */
+body[data-view="compose"] main { padding-bottom: calc(var(--tabbar-h, 70px) + 96px); }
+.addbar {
+  position: fixed; left: 0; right: 0; bottom: var(--tabbar-h, 70px); z-index: 9;
+  max-width: 720px; margin: 0 auto; padding: 14px 12px 8px;
+  background: linear-gradient(to bottom, transparent, var(--tint) 14px);
+}
+body.typing .tabbar { display: none; }
+body.typing .addbar { bottom: var(--kb, 0px); }
+.addbar .search { margin: 0; }
+.suggest {
+  list-style: none; margin: 0 0 8px; padding: 0; overflow-y: auto;
+  max-height: min(60vh, calc(var(--vvh, 100vh) - 170px));
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 -4px 20px rgb(0 0 0 / .15);
+}
+.suggest-row { padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.suggest-row:first-child { border-top: 0; }
+.suggest-row:active { background: var(--bg); }
+.suggest-row .name { display: block; }
+.suggest-row.on-list .name { color: var(--muted); }
+.suggest-row.spelling .name { font-style: italic; }
+.suggest-row.enter { color: var(--brand-text); font-weight: 600; background: var(--bg); }
+.added {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 8px; padding: 8px 12px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 -2px 12px rgb(0 0 0 / .12); font-size: var(--fs-small);
+}
+.added-name { font-weight: 600; }
+.added .added-edit { padding: 0; margin-left: auto; font-size: var(--fs-small); }

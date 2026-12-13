@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Padvinker">
@@ -23,17 +23,12 @@
 
   <main>
     <section id="view-compose" class="view">
-      <div class="search">
-        <input id="q" autocapitalize="sentences" type="search" placeholder="Zoeken of nieuw artikel typen" autocomplete="off" enterkeyhint="done">
-        <button id="q-clear" type="button" class="search-clear" aria-label="Zoekveld leegmaken" hidden>✕&#xFE0E;</button>
-        <p id="search-hint" class="search-hint" hidden></p>
-      </div>
       <!-- Winkel voor de gangpadvolgorde (alleen zichtbaar bij sorteren op Plek) -->
       <div id="compose-stores" class="store-bar" hidden></div>
       <section id="list-panel" class="panel collapsible" data-key="list">
         <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Op de lijst <span id="list-count" class="count"></span></button><span class="seg" id="list-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle" title="Op volgorde van de plekken in de winkel">Plek</button></span></h2>
         <div class="panel-body">
-          <p id="empty" class="empty" hidden>Nog niets op je boodschappenlijst. Typ hierboven wat je nodig hebt, of tik hieronder op iets dat je eerder kocht.</p>
+          <p id="empty" class="empty" hidden>Nog niets op je boodschappenlijst. Typ onderaan wat je nodig hebt, of tik op iets dat je eerder kocht.</p>
           <ul id="list" class="list"></ul>
         </div>
       </section>
@@ -43,11 +38,17 @@
           <ul id="history" class="list"></ul>
         </div>
       </section>
-      <section id="common-wrap" class="panel" data-key="common" hidden>
-        <h2 class="panel-title">Gangbare artikelen <span class="panel-hint">tik om op de lijst te zetten</span></h2>
-        <ul id="common" class="list"></ul>
-      </section>
       <button id="import-open" type="button" class="link-btn">Lijst importeren (plakken)</button>
+      <!-- Zoek- en toevoegbalk: vast onderaan, boven de tabbalk; tijdens typen boven
+           het toetsenbord. Treffers en de melding "toegevoegd" staan er direct boven. -->
+      <div id="addbar" class="addbar">
+        <ul id="suggest" class="suggest" hidden aria-label="Treffers"></ul>
+        <div id="added" class="added" role="status" hidden></div>
+        <div class="search">
+          <input id="q" autocapitalize="sentences" type="search" placeholder="Typ wat je nodig hebt" autocomplete="off" enterkeyhint="done" aria-label="Zoeken of toevoegen">
+          <button id="q-clear" type="button" class="search-clear" aria-label="Zoekveld leegmaken" hidden>✕&#xFE0E;</button>
+        </div>
+      </div>
     </section>
 
     <section id="view-shop" class="view" hidden>

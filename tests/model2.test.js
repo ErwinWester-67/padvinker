@@ -49,7 +49,7 @@ test('rankMatches: begin, compact begin en woordbegin', () => {
   const names = (q) => m.rankMatches(items, q).map((i) => i.name);
   assert.deepEqual(names('ui'), ['Uien', 'Rode uien']);
   assert.deepEqual(names('wcpap'), ['Wc-papier']);
-  assert.deepEqual(names('kool'), [], 'midden in een woord komt pas in release 3');
+  assert.deepEqual(names('kool'), ['Bloemkool'], 'midden in een woord (release 3)');
 });
 
 test('categorieën en catalogus kloppen met elkaar', () => {
@@ -236,4 +236,46 @@ test('placeText: tekst per bron uit routeInfo', () => {
   m.setProductSpot(s, st.id, bier.id, g1.id);
   assert.deepEqual(txt(), { text: 'Gangpad 1', known: true });
   assert.deepEqual(m.placeText(s, st.id, p('Raar ding').id), { text: 'nog onbekend', known: false });
+});
+
+// ---------- Release 3: schrijfwijzes 4, 5 en 8 ----------
+
+test('rankMatches: volgorde exact, begin, woordbegin, meervoud, midden', () => {
+  const items = ['Melkchocolade', 'Halfvolle melk', 'Melk', 'Karnemelk', 'Tomaat', 'Cherrytomaten', 'Appels', 'Bloemkool', 'Kool']
+    .map((name) => ({ name }));
+  const names = (q) => m.rankMatches(items, q).map((i) => i.name);
+  assert.deepEqual(names('melk'), ['Melk', 'Melkchocolade', 'Halfvolle melk', 'Karnemelk']);
+  assert.deepEqual(names('tomaten'), ['Tomaat', 'Cherrytomaten'], 'meervoud vindt enkelvoud; daarna midden in een woord');
+  assert.deepEqual(names('kaas'), [], 'korte stam vindt niet Karnemelk');
+  assert.deepEqual(names('appels'), ['Appels']);
+  assert.deepEqual(names('bloemkolen'), ['Bloemkool']);
+  assert.deepEqual(names('appel'), ['Appels'], 'begin');
+  assert.deepEqual(names('kool'), ['Kool', 'Bloemkool']);
+  assert.deepEqual(names('ko'), ['Kool'], 'midden pas vanaf 3 letters');
+  assert.deepEqual(names(''), items.map((i) => i.name), 'leeg: alles');
+});
+
+test('stem: enkelvoud en meervoud komen samen', () => {
+  for (const [a, b] of [['tomaat', 'tomaten'], ['ui', 'uien'], ['appel', 'appels'], ['kip', 'kippen'], ['boon', 'bonen'],
+    ['aardappel', 'aardappelen'], ['banaan', 'bananen'], ['paprika', 'paprikas']]) {
+    assert.equal(m.stem(a), m.stem(b), `${a} / ${b}`);
+  }
+});
+
+test('spellingMatches: één letter verschil, alleen vanaf 5 letters', () => {
+  const items = ['Courgette', 'Komkommer', 'Wortels', 'Prei', 'Rode ui'].map((name) => ({ name }));
+  const sp = (q) => m.spellingMatches(items, q).map((i) => i.name);
+  assert.deepEqual(sp('courgete'), ['Courgette'], 'letter eraf');
+  assert.deepEqual(sp('komkomer'), ['Komkommer']);
+  assert.deepEqual(sp('wrotels'), ['Wortels'], 'omgewisseld');
+  assert.deepEqual(sp('wortels'), [], 'exact is geen tikfout');
+  assert.deepEqual(sp('prie'), [], 'te kort');
+  assert.deepEqual(sp('courgxtte'), ['Courgette'], 'letter anders');
+  assert.deepEqual(sp('corgxtte'), [], 'twee fouten');
+});
+
+test('splitNames: komma en puntkomma', () => {
+  assert.deepEqual(m.splitNames('melk, brood,kaas ;  eieren,, '), ['melk', 'brood', 'kaas', 'eieren']);
+  assert.deepEqual(m.splitNames('melk'), ['melk']);
+  assert.deepEqual(m.splitNames(''), []);
 });

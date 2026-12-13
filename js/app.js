@@ -1,7 +1,7 @@
 // Padvinker - schermen. Stap 2: Samenstellen (lokaal opgeslagen).
 import { VERSION } from './version.js';
 import * as m from './model.js';
-import { catalogItem, catalogCat, searchCatalog, defaultQty } from './catalog.js';
+import { CATALOG, catalogItem, catalogCat, searchCatalog, defaultQty } from './catalog.js';
 import { CATEGORIES, category } from './categories.js';
 import { catChip, spotText, labelLine } from './ui-labels.js';
 import { initStores } from './ui-stores.js';
@@ -10,7 +10,7 @@ import { createSync, supabaseAdapter } from './sync.js';
 import { getBackend } from './settings.js';
 import { initOnboarding, onInstallAvailable, promptInstall } from './onboarding.js';
 import { createPhotos, supabasePhotos } from './photos.js';
-import { parsePages } from './import.js';
+import { parsePages, parseLine } from './import.js';
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -307,47 +307,180 @@ function renderShop() {
   $('#basket-wrap').hidden = done.length === 0;
 }
 
-// ---------- Zoeken: filtert de lijsten; Enter voegt toe ----------
+// ---------- Zoek- en toevoegbalk (onderaan) ----------
+// Typen toont treffers direct boven de balk: eerst je eigen producten, dan de
+// gangbare artikelen (catalogus). Niets gevonden? Dan "Bedoelde je …?" bij een
+// tikfout. Onderaan de treffers staat wat Enter doet; die regel is ook aan te tikken.
+// Met komma's ("melk, brood 2, kaas") voegt Enter alles in één keer toe; een
+// hoeveelheid achter een naam wordt herkend (parseLine uit import.js).
 const q = $('#q');
 const query = () => q.value.trim();
+const MAX_SUGGEST = 6;
 
-// Een nieuw product krijgt de categorie van het gangbare artikel met dezelfde naam
-// (anders 'anders' = nog niet ingedeeld).
-// Focus terug naar het zoekveld alleen na typen (Enter), niet na een tik in een lijst.
-function addByName(name, { focus = true } = {}) {
-  name = name.trim();
-  if (!name) return;
-  const c = catalogItem(name);
-  const p = m.findProductByName(state, name) ||
-    m.addProduct(state, { name: c ? c.name : name, cat: c?.cat });
-  m.addToList(state, p.id);
+const onListIds = () => new Set(m.listItems(state).filter((i) => !i.checked).map((i) => i.productId));
+
+// Eén artikel op de lijst: eigen product, anders het gangbare artikel met
+// dezelfde naam (met zijn categorie), anders nieuw ('anders' = nog niet ingedeeld).
+function addOne(text) {
+  const r = parseLine(text);
+  if (!r) return null;
+  const c = catalogItem(r.name);
+  const p = m.findProductByName(state, r.name) || m.addProduct(state, { name: c ? c.name : r.name, cat: c?.cat });
+  const wasOn = onListIds().has(p.id);
+  const item = m.addToList(state, p.id, { qty: r.qty });
+  if (r.qty && item.qty !== r.qty) m.setQty(state, item.id, r.qty);
+  else if (r.qty) m.recordQty(state, p.id, r.qty);
+  return { product: p, wasOn };
+}
+
+// Enter (of de onderste regel): één naam of een kommalijst.
+function addFromField() {
+  const names = m.splitNames(q.value);
+  if (!names.length) return;
+  const added = names.map(addOne).filter(Boolean);
   q.value = '';
   changed();
-  if (focus) q.focus();
+  showAdded(added);
 }
 
-// Wat Enter gaat doen, onder het zoekveld.
-function renderSearchHint() {
+// Een treffer aantikken: dat product (of gangbare artikel) op de lijst.
+function addPicked(name) {
+  const r = addOne(name);
+  q.value = '';
+  changed();
+  if (r) showAdded([r]);
+}
+
+// Korte melding boven de balk: "Boerenkool → [Nog niet ingedeeld] · wijzigen".
+let addedTimer = null;
+function showAdded(added) {
+  const box = $('#added');
+  clearTimeout(addedTimer);
+  if (!added.length) { box.hidden = true; return; }
+  if (added.length === 1) {
+    const { product: p, wasOn } = added[0];
+    box.replaceChildren(...[
+      h('span', { class: 'added-name' }, wasOn ? `${p.name} stond al op de lijst` : `${p.name} →`),
+      wasOn ? null : catChip(p.cat),
+      h('button', {
+        type: 'button', class: 'link-btn added-edit',
+        onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open tot het venster opent
+        onclick: () => { box.hidden = true; editProduct(p.id); },
+      }, 'wijzigen')].filter(Boolean));
+  } else {
+    box.replaceChildren(h('span', { class: 'added-name' },
+      `${added.length} op de lijst: ${added.map((a) => a.product.name).join(', ')}`));
+  }
+  box.hidden = false;
+  addedTimer = setTimeout(() => { box.hidden = true; }, 5000);
+}
+
+// Een regel in de treffers. Tikken voegt toe; pointerdown houdt de focus in het
+// zoekveld, zodat het toetsenbord open blijft voor het volgende artikel.
+function suggestRow(label, sub, onPick, cls = '') {
+  return h('li', {
+    class: `suggest-row ${cls}`.trim(), role: 'button', tabindex: '-1',
+    onpointerdown: (e) => e.preventDefault(),
+    onclick: onPick,
+  }, h('span', { class: 'name' }, label, sub || null));
+}
+
+function renderSuggest() {
   const text = query();
+  const list = $('#suggest');
   $('#q-clear').hidden = !q.value;
-  const hint = $('#search-hint');
-  hint.hidden = !text;
-  if (!text) return;
-  const own = m.findProductByName(state, text);
-  const onList = own && m.listItems(state).some((i) => i.productId === own.id && !i.checked);
-  const c = !own && catalogItem(text);
-  hint.textContent = onList ? `"${own.name}" staat al op de lijst.`
-    : own ? `Enter: "${own.name}" op de lijst zetten`
-    : c ? `Enter: "${c.name}" op de lijst zetten`
-    : `Enter: "${m.capFirst(text)}" als nieuw artikel toevoegen`;
+  if (!text) { list.hidden = true; list.replaceChildren(); return; }
+  $('#added').hidden = true;
+  const names = m.splitNames(text);
+  const rows = [];
+  if (names.length > 1) {
+    // Kommalijst: alleen wat Enter doet, met de herkende namen.
+    const parsed = names.map(parseLine).filter(Boolean);
+    rows.push(suggestRow(`+ ${parsed.length} op de lijst zetten`,
+      labelLine(parsed.map((r) => (r.qty ? `${r.name} (${r.qty})` : r.name)).join(', ')),
+      addFromField, 'enter'));
+  } else {
+    const r = parseLine(text) || { name: m.capFirst(text), qty: '' };
+    const on = onListIds();
+    const own = m.searchProducts(state, r.name);
+    const ownNames = new Set(m.searchProducts(state, '').map((p) => m.norm(p.name)));
+    const common = searchCatalog(r.name, ownNames);
+    const hits = [
+      ...own.map((p) => ({ name: p.name, cat: p.cat, on: on.has(p.id) })),
+      ...common.map((c) => ({ name: c.name, cat: c.cat, on: false })),
+    ].slice(0, MAX_SUGGEST);
+    for (const x of hits) {
+      rows.push(suggestRow(x.name, labelLine(catChip(x.cat), x.on ? 'staat op de lijst' : ''),
+        () => addPicked(r.qty ? `${x.name} ${r.qty}` : x.name), x.on ? 'on-list' : ''));
+    }
+    // Niets gevonden: misschien een tikfout.
+    if (!hits.length) {
+      const all = [...m.searchProducts(state, ''), ...CATALOG.filter((c) => !ownNames.has(m.norm(c.name)))];
+      for (const x of m.spellingMatches(all, r.name).slice(0, 3)) {
+        rows.push(suggestRow(`Bedoelde je ${x.name}?`, labelLine(catChip(x.cat)), () => addPicked(x.name), 'spelling'));
+      }
+    }
+    // Wat Enter doet.
+    const exact = m.findProductByName(state, r.name);
+    const c = !exact && catalogItem(r.name);
+    const name = exact?.name || c?.name || m.capFirst(r.name);
+    const qty = r.qty ? ` (${r.qty})` : '';
+    rows.push(suggestRow(
+      exact && on.has(exact.id) ? (r.qty ? `↵ ${name}: hoeveel wordt ${r.qty}` : `↵ ${name} staat al op de lijst`) : exact || c ? `↵ ${name}${qty} op de lijst` : `+ "${name}"${qty} toevoegen als nieuw artikel`,
+      null, addFromField, 'enter'));
+  }
+  list.replaceChildren(...rows);
+  list.hidden = false;
 }
 
-q.addEventListener('input', () => render());
-$('#q-clear').addEventListener('click', () => { q.value = ''; render(); q.focus(); });
+q.addEventListener('input', renderSuggest);
+$('#q-clear').addEventListener('click', () => { q.value = ''; renderSuggest(); q.focus(); });
 q.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); addByName(q.value); }
-  if (e.key === 'Escape') { q.value = ''; render(); }
+  if (e.key === 'Enter') { e.preventDefault(); addFromField(); }
+  if (e.key === 'Escape') { q.value = ''; renderSuggest(); }
 });
+
+// Plakken van meerdere regels: importeren (met nakijken) of als kommalijst in het veld.
+q.addEventListener('paste', (e) => {
+  const text = e.clipboardData?.getData('text') || '';
+  const lines = text.split(/\r?\n/).map(parseLine).filter(Boolean);
+  if (lines.length < 2) return;
+  e.preventDefault();
+  if (confirm(`${lines.length} regels geplakt.\n\nOK = als lijst importeren: je kijkt ze eerst na, daarna staan ze bij Eerder gekocht.\nAnnuleren = in het zoekveld zetten, met komma's ertussen. Enter zet ze dan op de lijst.`)) {
+    q.value = '';
+    renderSuggest();
+    openImport(text);
+    return;
+  }
+  // Hoeveelheid tussen haakjes: zo herkent parseLine hem bij Enter weer ("groot pak").
+  const joined = lines.map((r) => (r.qty ? `${r.name} (${r.qty})` : r.name)).join(', ');
+  q.value = q.value.trim() ? `${q.value.trim()}, ${joined}` : joined;
+  renderSuggest();
+});
+
+// ---------- Balk boven het toetsenbord ----------
+// Tijdens typen (focus in het zoekveld) verdwijnt de tabbalk en zit de balk op
+// de onderkant van het zichtbare deel van het scherm. Android schuift de pagina
+// zelf op (interactive-widget=resizes-content in de viewport-meta); iOS niet:
+// daar meten we met visualViewport hoeveel het toetsenbord bedekt (--kb).
+function placeBar() {
+  const vv = window.visualViewport;
+  const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+  document.documentElement.style.setProperty('--kb', `${Math.round(kb)}px`);
+  document.documentElement.style.setProperty('--vvh', `${Math.round(vv ? vv.height : window.innerHeight)}px`);
+  const tabbar = document.querySelector('.tabbar');
+  if (tabbar.offsetHeight) document.documentElement.style.setProperty('--tabbar-h', `${tabbar.offsetHeight}px`);
+}
+window.visualViewport?.addEventListener('resize', placeBar);
+window.visualViewport?.addEventListener('scroll', placeBar);
+window.addEventListener('resize', placeBar);
+q.addEventListener('focus', () => { document.body.classList.add('typing'); placeBar(); renderSuggest(); });
+q.addEventListener('blur', () => {
+  document.body.classList.remove('typing');
+  placeBar();
+  $('#suggest').hidden = true;
+});
+placeBar();
 
 // ---------- Inklapbare panelen (per apparaat onthouden; open tijdens zoeken) ----------
 // Elk paneel en elke groep in Instellingen met een kop is inklapbaar, behalve
@@ -393,11 +526,9 @@ function setCollapsed(box, collapsed) {
 function openBox(sel) { const box = document.querySelector(sel); if (box) setCollapsed(box, false); }
 for (const box of document.querySelectorAll('.panel:not(.fixed), .settings-group:not(.fixed)')) makeCollapsible(box);
 
-// Tijdens zoeken blijven de panelen van de boodschappenlijst open.
 function applyCollapsed() {
-  const searching = !!query();
   for (const box of document.querySelectorAll('.collapsible')) {
-    const collapsed = !(searching && box.closest('#view-compose')) && isCollapsed(box);
+    const collapsed = isCollapsed(box);
     box.classList.toggle('collapsed', collapsed);
     box.querySelector('.panel-toggle').setAttribute('aria-expanded', String(!collapsed));
   }
@@ -441,28 +572,17 @@ function renderHistory() {
   }
   let all = m.previouslyUsed(state);
   if (sort === 'az') all = [...all].sort((a, b) => a.name.localeCompare(b.name, 'nl'));
-  const prev = query() ? m.rankMatches(all, query()) : all;
+  const prev = all;
   $('#history-wrap').hidden = prev.length === 0;
-  $('#history-count').textContent = !prev.length ? '' : query() ? `(${prev.length} van ${all.length})` : `(${prev.length})`;
+  $('#history-count').textContent = prev.length ? `(${prev.length})` : '';
   const row = (p) => pickRow({
     productId: p.id, name: p.name, sub: labelLine(catChip(p.cat)), imageId: p.imageId,
     extra: p.useCount ? h('span', { class: 'qty-text', title: 'Zo vaak afgevinkt in de winkel' }, `${p.useCount}× gekocht`) : null,
-    onPick: () => { m.addToList(state, p.id); q.value = ''; changed(); },
+    onPick: () => { m.addToList(state, p.id); changed(); },
   });
-  $('#history').replaceChildren(...(sort === 'aisle' && !query()
+  $('#history').replaceChildren(...(sort === 'aisle'
     ? withAisleSeps(m.sortForStore(state, storeId, prev.map((p) => ({ productId: p.id, product: p }))), storeId, (i) => row(i.product))
     : prev.map(row)));
-}
-
-// Gangbare artikelen: alleen tijdens zoeken, zonder namen die je al hebt.
-function renderCommon() {
-  const text = query();
-  const ownNames = new Set(m.searchProducts(state, '').map((p) => m.norm(p.name)));
-  const common = text ? searchCatalog(text, ownNames).slice(0, 12) : [];
-  $('#common-wrap').hidden = common.length === 0;
-  $('#common').replaceChildren(...common.map((c) => pickRow({
-    name: c.name, sub: labelLine(catChip(c.cat)), onPick: () => addByName(c.name, { focus: false }),
-  })));
 }
 
 // ---------- Importeren (plakken) ----------
@@ -485,15 +605,17 @@ function fillAisleList() {
 
 closeOnBackdrop(impDlg); // ernaast tikken = Annuleren
 
-$('#import-open').addEventListener('click', () => {
-  $('#import-text').value = '';
+// Importvenster openen, eventueel met al geplakte tekst (plakken in het zoekveld).
+function openImport(text = '') {
+  $('#import-text').value = text;
   $('#import-store').value = m.listStores(state).find((s) => s.id === shopStoreId())?.name || '';
   $('#import-aisle').value = '';
   $('#import-store-list').replaceChildren(...m.listStores(state).map((s) => h('option', { value: s.name })));
   fillAisleList();
   impStep(1);
   impDlg.showModal();
-});
+}
+$('#import-open').addEventListener('click', () => openImport());
 $('#import-store').addEventListener('input', fillAisleList);
 $('#import-back').addEventListener('click', () => impStep(1));
 
@@ -591,9 +713,8 @@ for (const b of document.querySelectorAll('#list-sort button')) {
 }
 
 function renderCompose() {
-  renderSearchHint();
+  renderSuggest();
   renderHistory();
-  renderCommon();
   const storeId = shopStoreId();
   const byAisle = !!storeId && localStorage.getItem(SORT_KEY) === 'aisle';
   for (const b of document.querySelectorAll('#list-sort button')) {
@@ -606,14 +727,13 @@ function renderCompose() {
   }
   // Winkelknopjes bovenaan als een lijst op Gangpad staat.
   const histAisle = !!storeId && localStorage.getItem(HISTORY_SORT_KEY) === 'aisle';
-  $('#compose-stores').hidden = !(byAisle || histAisle) || !!query();
+  $('#compose-stores').hidden = !(byAisle || histAisle);
   if (!$('#compose-stores').hidden) renderStoreBar($('#compose-stores'));
   const all = m.sortByName(m.listItems(state));
-  const items = query() ? m.rankMatches(all, query(), (i) => i.product.name) : all;
+  const items = all;
   $('#empty').hidden = all.length > 0;
-  $('#list-panel').hidden = !!query() && items.length === 0;
-  $('#list-count').textContent = !all.length ? '' : query() ? `(${items.length} van ${all.length})` : `(${all.length})`;
-  $('#list').replaceChildren(...(byAisle && !query()
+  $('#list-count').textContent = all.length ? `(${all.length})` : '';
+  $('#list').replaceChildren(...(byAisle
     ? withAisleSeps(m.sortForStore(state, storeId, items), storeId, composeRow)
     : items.map(composeRow)));
 }
