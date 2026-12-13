@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as m from '../js/model.js';
-import { CATALOG, guessCats, autoCat, searchCategories } from '../js/catalog.js';
+import { CATALOG, guessCats, autoCat, searchCategories, searchCatalog, catalogItem, catalogMatch, matchedAlias } from '../js/catalog.js';
 import { CATEGORIES, OTHER } from '../js/categories.js';
 
 const catOf = (name) => (CATALOG.find((c) => m.fold(c.name) === m.fold(name)) || {}).cat;
@@ -56,7 +56,7 @@ test('categorieën en catalogus kloppen met elkaar', () => {
   const ids = new Set(CATEGORIES.map((c) => c.id));
   assert.equal(ids.size, CATEGORIES.length, 'geen dubbele id');
   assert.ok(ids.has(OTHER));
-  assert.ok(CATALOG.length >= 386);
+  assert.ok(CATALOG.length >= 1200);
   for (const c of CATALOG) assert.ok(ids.has(c.cat), `${c.name}: ${c.cat}`);
   const names = CATALOG.map((c) => m.compact(c.name));
   assert.equal(new Set(names).size, names.length, 'geen dubbele namen in de catalogus');
@@ -341,4 +341,35 @@ test('undoAssigns: alles terug zoals het was', () => {
   assert.deepEqual([y.spotId, y.pos], [before.yog.spotId, before.yog.pos]);
   const ml = m.getPlacement(s, st.id, melk.id);
   assert.deepEqual([ml.spotId, ml.pos], [null, null], 'geleerde pos van dit bezoek ook terug');
+});
+
+// ---------- Release 10: catalogus met aliassen ----------
+test('aliassen: geen botsing met een naam of een andere alias', () => {
+  const names = new Set(CATALOG.map((c) => m.compact(c.name)));
+  const seen = new Map();
+  for (const c of CATALOG) {
+    for (const a of c.aliases) {
+      const k = m.compact(a);
+      assert.ok(!names.has(k), `alias "${a}" van ${c.name} is ook een naam`);
+      assert.ok(!seen.has(k), `alias "${a}" bij ${c.name} en ${seen.get(k)}`);
+      seen.set(k, c.name);
+    }
+  }
+  assert.ok(seen.size >= 100);
+});
+
+test('aliassen: zoeken, categorie, en de naam van de gebruiker blijft', () => {
+  const first = (q) => searchCatalog(q)[0]?.name;
+  assert.equal(first('spa'), 'Water', 'exacte alias vóór "begint met" (Spaghetti)');
+  assert.equal(first('toiletpapier'), 'Wc-papier', 'exacte alias vóór woordbegin');
+  assert.equal(first('kecap'), 'Ketjap');
+  assert.ok(searchCatalog('spa r').some((c) => c.name === 'Bruisend water'), 'alias begint ermee');
+  assert.equal(matchedAlias(catalogItem('Ketjap'), 'kecap'), 'kecap');
+  assert.equal(matchedAlias(catalogItem('Ketjap'), 'ketj'), null, 'naam past zelf: geen hint');
+  assert.equal(catalogItem('kecap'), null, 'catalogItem: alleen de echte naam');
+  assert.equal(catalogMatch('kecap')?.name, 'Ketjap');
+  assert.equal(autoCat('nutella'), 'beleg', 'categorie via alias');
+  assert.equal(autoCat('toiletpapier'), 'huishouden');
+  // Zonder aliasesOf (eigen producten): geen aliassen.
+  assert.equal(m.rankMatches([{ name: 'Water', aliases: ['spa'] }], 'spa').length, 0);
 });

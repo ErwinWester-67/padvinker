@@ -117,30 +117,38 @@ export function findProductByName(state, name) {
 // ---------- Zoeken ----------
 // rankMatches: treffers in deze volgorde (binnen een groep op naam):
 //   0 exact          "melk" → "Melk"
+//   0.5 alias exact  "toiletpapier" → "Wc-papier" (vóór "Vochtig toiletpapier")
 //   1 begint met     "mel" → "Melkchocolade"; ook zonder spaties: "wcpap" → "Wc-papier"
 //   2 woordbegin     "ui" → "Rode uien" (een later woord begint ermee)
+//   2.5 alias        "spa r" → "Bruisend water" (alias begint ermee, of een woord ervan)
+// Aliassen alleen met aliasesOf (de catalogus).
 //   3 meervoud       "tomaten" → "Tomaat", "appel" → "Appels" (zie stem())
 //   4 midden in een woord, vanaf 3 letters: "kool" → "Bloemkool"
 // Alles na fold(), dus accenten en apostrofs maken niet uit. Meervoud geldt
 // alleen voor vinden, niet voor "is dit hetzelfde product" (findProductByName).
-// Aliassen (schrijfwijzes 6 en 7) komen later tussen 2 en 3.
-export function rankMatches(items, query, nameOf = (x) => x.name) {
+export function rankMatches(items, query, nameOf = (x) => x.name, aliasesOf = null) {
   const q = fold(query);
   if (!q) return [...items];
   const qc = q.replace(/ /g, '');
   const qs = q.split(' ').map(stem);
-  const score = (name) => {
-    const n = fold(name);
+  const words = (s) => s.split(/[\s()/,.]+/);
+  const aliases = (x) => (aliasesOf ? aliasesOf(x) || [] : []).map(fold);
+  const aliasExact = (x) => aliases(x).some((f) => f.replace(/ /g, '') === qc);
+  const aliasHit = (x) => aliases(x).some((f) => f.startsWith(q) || words(f).some((w) => w.startsWith(q)));
+  const score = (x) => {
+    const n = fold(nameOf(x));
     if (n === q || n.replace(/ /g, '') === qc) return 0;
+    if (aliasExact(x)) return 0.5;
     if (n.startsWith(q) || n.replace(/ /g, '').startsWith(qc)) return 1;
-    const words = n.split(/[\s()/,.]+/);
-    if (words.some((w) => w.startsWith(q))) return 2;
-    if (sameStems(words.map(stem), qs)) return 3;
+    const ws = words(n);
+    if (ws.some((w) => w.startsWith(q))) return 2;
+    if (aliasHit(x)) return 2.5;
+    if (sameStems(ws.map(stem), qs)) return 3;
     if (q.length >= 3 && n.includes(q)) return 4;
     return -1;
   };
   return items
-    .map((x) => [score(nameOf(x)), x])
+    .map((x) => [score(x), x])
     .filter(([s]) => s >= 0)
     .sort((a, b) => a[0] - b[0] || nameOf(a[1]).localeCompare(nameOf(b[1]), 'nl'))
     .map(([, x]) => x);

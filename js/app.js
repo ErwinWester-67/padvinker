@@ -1,7 +1,7 @@
 // Padvinker - schermen. Stap 2: Samenstellen (lokaal opgeslagen).
 import { VERSION } from './version.js';
 import * as m from './model.js';
-import { CATALOG, catalogItem, catalogCat, searchCatalog, defaultQty, autoCat, guessCats } from './catalog.js';
+import { CATALOG, catalogItem, matchedAlias, catalogCat, searchCatalog, defaultQty, autoCat, guessCats } from './catalog.js';
 import { OTHER, category } from './categories.js';
 import { pickCategory } from './ui-category.js';
 import { catChip, spotText, labelLine } from './ui-labels.js';
@@ -548,10 +548,11 @@ function renderSuggest() {
     const common = searchCatalog(r.name, ownNames);
     const hits = [
       ...own.map((p) => ({ name: p.name, cat: p.cat, on: on.has(p.id) })),
-      ...common.map((c) => ({ name: c.name, cat: c.cat, on: false })),
+      ...common.map((c) => ({ name: c.name, cat: c.cat, on: false, via: matchedAlias(c, r.name) })),
     ].slice(0, MAX_SUGGEST);
     for (const x of hits) {
-      rows.push(suggestRow(x.name, labelLine(catChip(x.cat), x.on ? 'staat op de lijst' : ''),
+      // Gevonden via een alias ("kecap" → Ketjap): laat zien waarom.
+      rows.push(suggestRow(x.name, labelLine(catChip(x.cat), x.on ? 'staat op de lijst' : x.via ? `ook: ${x.via}` : ''),
         () => addPicked(r.qty ? `${x.name} ${r.qty}` : x.name), x.on ? 'on-list' : ''));
     }
     // Niets gevonden: misschien een tikfout.
