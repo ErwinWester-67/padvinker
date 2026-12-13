@@ -212,9 +212,106 @@ function shopStoreId() {
 
 // Een bezoek telt de volgorde waarin je afvinkt; het begint bij het openen
 // van de winkelweergave of bij het kiezen van een andere winkel.
+// Bij een bezoek horen ook: spotIndex (plek waar je nu bent, als je plekken
+// onderweg vastlegt), assigned (toewijzingen van dit bezoek, om ongedaan te maken)
+// en moving (geselecteerde items bij Verplaatsen, anders null).
 function startShopVisit() {
   const id = shopStoreId();
-  visit = id ? m.startVisit(id, m.listItems(state).filter((i) => !i.checked).length) : null;
+  const open = m.listItems(state).filter((i) => !i.checked).length;
+  visit = id ? { ...m.startVisit(id, open), spotIndex: 0, assigned: [], moving: null } : null;
+  // Eerste bezoek aan een winkel zonder plekken: vragen of je ze onderweg wilt vastleggen.
+  const store = id && state.stores[id];
+  if (store && !store.spots.length && open && !localStorage.getItem(ASKED_KEY + id)) {
+    localStorage.setItem(ASKED_KEY + id, '1');
+    if (confirm(`Plekken onderweg vastleggen in ${store.name}?\n\nTik in de winkel op "Volgende plek" als je bij een volgende plek komt (een gangpad, de kassa, de slagerij). Wat je afvinkt, onthoudt Padvinker op die plek.\n\nOK = ja\nAnnuleren = nee, alleen de volgorde leren`)) {
+      setSpotMode(true);
+    }
+  }
+}
+
+// ---------- Plekken onderweg vastleggen (manier B) ----------
+// Aan of uit per winkel (per apparaat onthouden). De balk "‹ Vorige · plek ·
+// Volgende plek ›" bepaalt waar je bent; toggleInShop geeft wat je afvinkt die
+// plek (m.assignSpot). Bij "Klaar met boodschappen" volgt een samenvatting met
+// de keuze om alles van dit bezoek ongedaan te maken (m.undoAssigns).
+const SPOTMODE_KEY = 'padvinker.spotMode.';
+const ASKED_KEY = 'padvinker.askedSpots.';
+const spotMode = () => !!visit && localStorage.getItem(SPOTMODE_KEY + visit.storeId) === '1';
+const curSpot = () => (spotMode() ? state.stores[visit.storeId]?.spots[visit.spotIndex] || null : null);
+
+function setSpotMode(on) {
+  if (!visit) return;
+  localStorage.setItem(SPOTMODE_KEY + visit.storeId, on ? '1' : '0');
+  const store = state.stores[visit.storeId];
+  if (on && !store.spots.length) m.addSpot(state, store.id, 'Plek 1'); // naam pas je zo aan
+  visit.spotIndex = 0;
+}
+
+function renderSpotBar(storeId) {
+  const on = !!storeId && spotMode();
+  $('#spot-mode').hidden = !storeId;
+  $('#spot-mode').textContent = on ? 'Stoppen met plekken vastleggen' : 'Plekken onderweg vastleggen';
+  $('#spot-bar').hidden = !on;
+  if (!on) return;
+  const spots = state.stores[storeId].spots;
+  visit.spotIndex = Math.max(0, Math.min(visit.spotIndex, spots.length - 1));
+  const last = visit.spotIndex >= spots.length - 1;
+  $('#spot-pos').textContent = `Je bent bij plek ${visit.spotIndex + 1} van ${spots.length}`;
+  if (document.activeElement !== $('#spot-name')) $('#spot-name').value = curSpot()?.name || '';
+  $('#spot-prev').disabled = visit.spotIndex === 0;
+  $('#spot-next').textContent = last ? '+ Volgende plek ›' : 'Volgende plek ›';
+  $('#spot-next').title = last ? 'Nieuwe plek toevoegen (naam pas je aan in het veld)' : 'Naar de volgende plek in de route';
+}
+$('#spot-mode').addEventListener('click', () => { setSpotMode(!spotMode()); changed(); });
+$('#spot-prev').addEventListener('click', () => { if (visit) { visit.spotIndex -= 1; render(); } });
+$('#spot-next').addEventListener('click', () => {
+  if (!visit) return;
+  const spots = state.stores[visit.storeId].spots;
+  if (visit.spotIndex >= spots.length - 1) m.addSpot(state, visit.storeId, `Plek ${spots.length + 1}`);
+  visit.spotIndex += 1;
+  changed();
+});
+$('#spot-name').addEventListener('change', (e) => {
+  const sp = curSpot();
+  if (sp && e.target.value.trim()) { m.renameSpot(state, visit.storeId, sp.id, e.target.value); changed(); }
+});
+$('#spot-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+
+// Verplaatsen: geselecteerde items uit het mandje naar een andere plek.
+// Een categorie gaat mee als ze in dit bezoek is vastgelegd en álle producten
+// waarmee dat gebeurde in de selectie zitten (dan lag de hele categorie elders).
+function moveSelected(targetId) {
+  const ids = [...visit.moving].map((itemId) => state.list[itemId]?.productId).filter(Boolean);
+  const store = state.stores[visit.storeId];
+  for (const cat of new Set(ids.map((id) => state.products[id]?.cat))) {
+    const recs = visit.assigned.filter((r) => r.cat === cat && r.productId);
+    if (!recs.some((r) => r.catSet) || !recs.every((r) => ids.includes(r.productId))) continue;
+    visit.assigned.push({ storeId: store.id, productId: null, cat, catSet: true, oldCatSpot: store.catSpot[cat] ?? null });
+    m.setCatSpot(state, store.id, cat, targetId);
+  }
+  for (const id of ids) {
+    const rec = m.assignSpot(state, store.id, id, targetId);
+    if (rec) visit.assigned.push(rec);
+  }
+  visit.moving = null;
+  changed();
+}
+$('#move-start').addEventListener('click', () => { if (visit) { visit.moving = new Set(); render(); } });
+$('#move-cancel').addEventListener('click', () => { if (visit) { visit.moving = null; render(); } });
+$('#move-go').addEventListener('click', () => {
+  if (visit?.moving?.size && $('#move-to').value) moveSelected($('#move-to').value);
+});
+function renderMoveBar(storeId, basketCount) {
+  const store = storeId && state.stores[storeId];
+  const moving = !!visit?.moving;
+  $('#move-start').hidden = moving || !store || !store.spots.length || !basketCount;
+  $('#move-bar').hidden = !moving;
+  if (!moving) return;
+  const keep = $('#move-to').value;
+  $('#move-to').replaceChildren(...store.spots.map((sp) => h('option', { value: sp.id }, sp.name)));
+  if (store.spots.some((sp) => sp.id === keep)) $('#move-to').value = keep;
+  $('#move-go').textContent = `Verplaatsen (${visit.moving.size})`;
+  $('#move-go').disabled = !visit.moving.size;
 }
 
 // Eén gekozen winkel voor de hele app (per apparaat onthouden): de winkellijst,
@@ -254,29 +351,53 @@ $('#shop-done').addEventListener('click', () => {
     const what = left.length === 1 ? 'Er staat nog 1 artikel op je lijst dat' : `Er staan nog ${left.length} artikelen op je lijst die`;
     if (!confirm(`${what} je niet in je mandje hebt gedaan: ${names}.\n\nToch klaar? Wat je niet hebt, blijft op je boodschappenlijst staan.`)) return;
   }
+  // Plekken vastgelegd in dit bezoek? Samenvatting, met de keuze om alles terug te draaien.
+  // Per product telt de laatste toewijzing (na Verplaatsen staat hij elders).
+  const recs = [...new Map((visit?.assigned || []).filter((r) => r.productId).map((r) => [r.productId, r])).values()];
+  if (recs.length) {
+    const spots = state.stores[visit.storeId]?.spots || [];
+    const per = spots.map((sp) => [sp.name, recs.filter((r) => r.spotId === sp.id).length]).filter(([, n]) => n);
+    if (!confirm(`Vastgelegd: ${per.map(([n, k]) => `${n} (${k})`).join(', ')}.\n\nKlopt dat?\nOK = ja, bewaren\nAnnuleren = ongedaan maken (de plekken zelf blijven bestaan)`)) {
+      m.undoAssigns(state, visit.assigned);
+    }
+  }
   m.clearChecked(state);
   startShopVisit();
   changed();
 });
 
 function toggleInShop(item) {
+  // Verplaatsen: een tik selecteert (alleen in het mandje).
+  if (visit?.moving) {
+    if (item.checked) { visit.moving.has(item.id) ? visit.moving.delete(item.id) : visit.moving.add(item.id); render(); }
+    return;
+  }
   const nowChecked = !item.checked;
   m.setChecked(state, item.id, nowChecked);
   if (nowChecked && visit) {
     if (visit.storeId !== shopStoreId()) startShopVisit();
+    const sp = curSpot();
+    if (sp) { const rec = m.assignSpot(state, visit.storeId, item.productId, sp.id); if (rec) visit.assigned.push(rec); }
     m.learnCheck(state, visit, item.productId);
+  } else if (!nowChecked && visit) {
+    // Terug uit het mandje: de plek van dit bezoek voor dit product terugdraaien.
+    const i = visit.assigned.findLastIndex((r) => r.productId === item.productId);
+    if (i >= 0) m.undoAssign(state, visit.assigned.splice(i, 1)[0]);
   }
   changed();
 }
 
 function shopRow(item, storeId) {
+  const selecting = !!visit?.moving && item.checked;
+  const picked = selecting && visit.moving.has(item.id);
   return h('li', {
-    class: item.checked ? 'row shop-row checked' : 'row shop-row',
+    class: (item.checked ? 'row shop-row checked' : 'row shop-row') + (selecting ? ' selecting' : '') + (picked ? ' picked' : ''),
+    'aria-pressed': selecting ? String(picked) : null,
     role: 'button', tabindex: '0',
     onclick: (e) => { if (!notForRow(e)) toggleInShop(item); },
     onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleInShop(item); } },
   }, h('div', { class: 'row-main' },
-    h('span', { class: 'check', 'aria-hidden': 'true' }, item.checked ? '✓' : ''),
+    h('span', { class: 'check', 'aria-hidden': 'true' }, (selecting ? picked : item.checked) ? '✓' : ''),
     thumb(item.product.imageId),
     // Onder de naam: categorie-chip en waar Padvinker het product verwacht (routeInfo).
     h('span', { class: 'name' }, item.product.name,
@@ -314,6 +435,8 @@ function renderShop() {
   $('#shop-count').textContent = open.length ? `(${open.length})` : '';
   $('#shop-list').replaceChildren(...withAisleSeps(open, storeId, (i) => shopRow(i, storeId)));
   $('#basket').replaceChildren(...done.map((i) => shopRow(i, storeId)));
+  renderSpotBar(storeId);
+  renderMoveBar(storeId, done.length);
   $('#basket-wrap').hidden = done.length === 0;
 }
 

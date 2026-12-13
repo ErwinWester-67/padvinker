@@ -303,3 +303,42 @@ test('searchCategories: naam, zoekwoord en via de catalogus', () => {
   assert.ok(names('kool').includes('groente-fruit'), 'via catalogus');
   assert.ok(!names('kaas').includes(OTHER));
 });
+
+// ---------- Release 6: plekken leren in de winkel ----------
+
+test('assignSpot: categorie vrij, al hier, elders, anders', () => {
+  const { s, st, g1, g2, p } = shop();
+  const melk = p('Melk', 'zuivel'), yog = p('Yoghurt', 'zuivel'), raar = p('Raar ding'), kaas = p('Kaas', 'kaas');
+  const r1 = m.assignSpot(s, st.id, melk.id, g1.id);
+  assert.equal(r1.catSet, true);
+  assert.equal(s.stores[st.id].catSpot.zuivel, g1.id, 'categorie vrij: komt hier');
+  assert.equal(m.routeInfo(s, st.id, melk.id).source, 'cat');
+  const r2 = m.assignSpot(s, st.id, yog.id, g1.id);
+  assert.equal(r2.catSet, false);
+  assert.equal(m.getPlacement(s, st.id, yog.id), null, 'al hier: niets nieuws');
+  m.assignSpot(s, st.id, yog.id, g2.id);
+  assert.equal(m.getPlacement(s, st.id, yog.id).spotId, g2.id, 'elders: eigen plek');
+  assert.equal(s.stores[st.id].catSpot.zuivel, g1.id);
+  m.assignSpot(s, st.id, raar.id, g2.id);
+  assert.equal(m.getPlacement(s, st.id, raar.id).spotId, g2.id, 'anders: eigen plek');
+  assert.equal(s.stores[st.id].catSpot.anders, undefined);
+  assert.equal(m.assignSpot(s, st.id, kaas.id, 'bestaat-niet'), null);
+});
+
+test('undoAssigns: alles terug zoals het was', () => {
+  const { s, st, g1, g2, p } = shop();
+  const melk = p('Melk', 'zuivel'), yog = p('Yoghurt', 'zuivel');
+  m.setProductSpot(s, st.id, yog.id, g2.id);
+  m.learnCheck(s, m.startVisit(st.id, 1), yog.id);
+  const before = structuredClone({ catSpot: s.stores[st.id].catSpot, yog: m.getPlacement(s, st.id, yog.id) });
+  const recs = [m.assignSpot(s, st.id, melk.id, g1.id), m.assignSpot(s, st.id, yog.id, g1.id)];
+  m.learnCheck(s, m.startVisit(st.id, 1), melk.id);
+  assert.equal(s.stores[st.id].catSpot.zuivel, g1.id);
+  assert.equal(m.getPlacement(s, st.id, yog.id).spotId, null, 'volgt nu de categorie');
+  m.undoAssigns(s, recs);
+  assert.deepEqual(s.stores[st.id].catSpot, before.catSpot);
+  const y = m.getPlacement(s, st.id, yog.id);
+  assert.deepEqual([y.spotId, y.pos], [before.yog.spotId, before.yog.pos]);
+  const ml = m.getPlacement(s, st.id, melk.id);
+  assert.deepEqual([ml.spotId, ml.pos], [null, null], 'geleerde pos van dit bezoek ook terug');
+});

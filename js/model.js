@@ -545,6 +545,48 @@ export function sortForStore(state, storeId, items) {
     a.product.name.localeCompare(b.product.name, 'nl'));
 }
 
+// ---------- Plekken leren in de winkel (manier B) ----------
+// Je loopt door de winkel en geeft aan bij welke plek je bent; wat je afvinkt,
+// krijgt die plek. Regels (zelfde als bij importeren met plek-koppen):
+// - de categorie heeft in deze winkel nog geen plek → de categorie komt hier
+//   (het product volgt dan zijn categorie; een eigen plek vervalt);
+// - de categorie ligt al hier → niets nieuws (een afwijkende eigen plek vervalt);
+// - de categorie ligt elders, of het product is nog niet ingedeeld → alleen dit
+//   product krijgt deze plek (uitzondering).
+// Geeft een record terug om het ongedaan te maken (undoAssign); null als er
+// niets te doen viel.
+export function assignSpot(state, storeId, productId, spotId, t = Date.now()) {
+  const store = state.stores[storeId];
+  const product = state.products[productId];
+  if (!store || !product || !hasSpot(store, spotId)) return null;
+  const pl = getPlacement(state, storeId, productId);
+  const rec = { storeId, productId, spotId, cat: product.cat, catSet: false,
+    oldCatSpot: store.catSpot[product.cat] ?? null, oldOwn: pl?.spotId ?? null, oldPos: pl?.pos ?? null };
+  const catAt = hasSpot(store, store.catSpot[product.cat]) ? store.catSpot[product.cat] : null;
+  if (product.cat !== OTHER && !catAt) {
+    setCatSpot(state, storeId, product.cat, spotId, t);
+    rec.catSet = true;
+    if (rec.oldOwn) setProductSpot(state, storeId, productId, null, t);
+  } else if (catAt === spotId) {
+    if (rec.oldOwn && rec.oldOwn !== spotId) setProductSpot(state, storeId, productId, null, t);
+  } else if (rec.oldOwn !== spotId) {
+    setProductSpot(state, storeId, productId, spotId, t);
+  }
+  return rec;
+}
+
+// Eén toewijzing terugdraaien: eigen plek en geleerde pos zoals ze waren, en de
+// categorie terug naar haar oude plek als assignSpot die had gezet.
+// Meerdere records: in omgekeerde volgorde terugdraaien (undoAssigns).
+export function undoAssign(state, rec, t = Date.now()) {
+  if (!rec) return;
+  if (rec.catSet) setCatSpot(state, rec.storeId, rec.cat, rec.oldCatSpot, t);
+  upsertPlacement(state, rec.storeId, rec.productId, { spotId: rec.oldOwn, pos: rec.oldPos }, t);
+}
+export function undoAssigns(state, recs, t = Date.now()) {
+  for (const rec of [...recs].reverse()) undoAssign(state, rec, t);
+}
+
 // ---------- Leren uit de afvinkvolgorde ----------
 // Een bezoek begint bij het openen van de winkelweergave. `total` = aantal
 // open items op dat moment. Elk afvinken telt als rang 0..1 in dat bezoek.

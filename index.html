@@ -61,6 +61,14 @@
       <div id="shop-stores" class="store-bar"></div>
       <p id="shop-nostore" class="empty" hidden>Nog geen winkel. Maak er een aan bij Instellingen, met de plekken in de volgorde waarin je loopt.</p>
       <button id="manage-stores" type="button" class="link-btn">Winkels en plekken instellen</button>
+      <!-- Plekken onderweg vastleggen (manier B): wat je afvinkt, krijgt de plek waar je bent -->
+      <button id="spot-mode" type="button" class="link-btn" hidden>Plekken onderweg vastleggen</button>
+      <div id="spot-bar" class="spot-bar" hidden>
+        <button id="spot-prev" type="button">‹ Vorige</button>
+        <div class="spot-cur"><span id="spot-pos" class="spot-pos"></span>
+          <input id="spot-name" autocapitalize="sentences" autocomplete="off" aria-label="Naam van de plek waar je nu bent"></div>
+        <button id="spot-next" type="button">Volgende plek ›</button>
+      </div>
       <section id="shop-panel" class="panel fixed">
         <h2 class="panel-title">Nog te halen <span id="shop-count" class="count"></span></h2>
         <p id="shop-empty" class="empty" hidden>Niets meer te halen: je boodschappenlijst is af.</p>
@@ -68,6 +76,13 @@
       </section>
       <section id="basket-wrap" class="panel" data-key="basket" hidden>
         <h2 class="panel-title">In je mandje</h2>
+        <button id="move-start" type="button" class="link-btn" hidden>Verplaatsen naar een andere plek…</button>
+        <div id="move-bar" class="move-bar" hidden>
+          <span class="move-hint">Tik aan wat ergens anders ligt, kies de plek en tik op Verplaatsen.</span>
+          <select id="move-to" aria-label="Naar welke plek"></select>
+          <button id="move-go" type="button" class="primary">Verplaatsen</button>
+          <button id="move-cancel" type="button">Annuleren</button>
+        </div>
         <ul id="basket" class="list"></ul>
         <button id="shop-done" type="button" class="primary wide keep-open">Klaar met boodschappen</button>
       </section>
