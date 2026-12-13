@@ -973,11 +973,37 @@ function renderCompose() {
   if (!$('#compose-stores').hidden) renderStoreBar($('#compose-stores'));
   const all = m.sortByName(m.listItems(state));
   const items = all;
-  $('#empty').hidden = all.length > 0;
+  const fresh = !all.length && liveProductCount() < START_MAX;
+  $('#empty').hidden = all.length > 0 || fresh;
+  $('#start-help').hidden = !fresh;
+  if (fresh) renderStartChips();
   $('#list-count').textContent = all.length ? `(${all.length})` : '';
   $('#list').replaceChildren(...(byAisle
     ? withAisleSeps(m.sortForStore(state, storeId, items), storeId, composeRow)
     : items.map(composeRow)));
+}
+
+// ---------- Beginnen (release 8) ----------
+// Lege lijst bij een nieuwe gebruiker: dezelfde drie keuzes als de wizardstap
+// (onboarding.js) en startchips. "Nieuw" = minder dan START_MAX artikelen; wie
+// al artikelen heeft, ziet gewoon Eerder gekocht.
+const START_MAX = 5;
+const START_PRODUCTS = ['Melk', 'Brood', 'Eieren', 'Kaas', 'Boter', 'Bananen', 'Appels', 'Tomaten',
+  'Komkommer', 'Uien', 'Aardappelen', 'Pasta', 'Rijst', 'Koffie', 'Thee', 'Yoghurt', 'Pindakaas',
+  'Wc-papier', 'Afwasmiddel', 'Water'];
+const liveProductCount = () => Object.values(state.products).filter((p) => !p.deleted).length;
+function renderStartChips() {
+  const have = (n) => m.findProductByName(state, n);
+  $('#start-chips').replaceChildren(...START_PRODUCTS.filter((n) => !have(n)).map((n) =>
+    h('button', { type: 'button', class: 'chip', onclick: () => addPicked(n) }, n)));
+}
+function startWith(kind) {
+  if (kind === 'paste') openImport();
+  else if (kind === 'template') { openImport(); $('#template-copy').focus(); }
+  else { showView('compose'); q.focus(); }
+}
+for (const b of document.querySelectorAll('#start-help [data-start]')) {
+  b.addEventListener('click', () => startWith(b.dataset.start));
 }
 
 function composeRow(item) {
@@ -1217,6 +1243,7 @@ sync.syncNow();
 // ---------- Welkom, uitnodiging en installeren (onboarding.js) ----------
 const onboarding = initOnboarding({
   hasData: () => Object.values(state.products).some((p) => !p.deleted),
+  onStart: startWith,
   onLinked: () => { adapter.reset(); sync.restart(); if (currentView === 'settings') settings.render(); },
   // Eigenaar: naar Instellingen, bij Waar bewaren we onze lijst → Geavanceerd.
   onOwner: () => {

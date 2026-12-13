@@ -712,3 +712,9 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 .import-preview.selecting .import-row:not(.off) { cursor: pointer; }
 .import-row.sel { outline: 2px solid var(--brand); outline-offset: -2px; background: color-mix(in srgb, var(--brand) 8%, var(--card)); }
 .imp-cat { display: inline-flex; }
+
+/* ---------- Beginnen: lege lijst met keuzes en startchips (release 8) ---------- */
+.start-help { padding: 4px 0 8px; }
+.start-help .empty { margin-bottom: 8px; }
+.start-choices { display: grid; gap: 8px; margin-bottom: 12px; }
+.start-chips { display: flex; flex-wrap: wrap; gap: 6px; }

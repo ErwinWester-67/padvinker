@@ -29,6 +29,17 @@
         <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Op de lijst <span id="list-count" class="count"></span></button><span class="seg" id="list-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle" title="Op volgorde van de plekken in de winkel">Plek</button></span></h2>
         <div class="panel-body">
           <p id="empty" class="empty" hidden>Nog niets op je boodschappenlijst. Typ onderaan wat je nodig hebt, of tik op iets dat je eerder kocht.</p>
+          <!-- Nieuwe gebruiker (bijna geen artikelen): dezelfde keuzes als de wizardstap, plus startchips -->
+          <div id="start-help" class="start-help" hidden>
+            <p class="empty">Je lijst is nog leeg. Hoe wil je beginnen?</p>
+            <div class="start-choices">
+              <button type="button" class="choice" data-start="paste">Ik plak mijn lijst<span>uit een notitie, to-do-app of OneNote</span></button>
+              <button type="button" class="choice" data-start="template">Ik ken mijn winkel<span>vul het plek-sjabloon in</span></button>
+              <button type="button" class="choice" data-start="type">Ik begin met typen<span>Padvinker helpt met voorstellen</span></button>
+            </div>
+            <p class="hint">Of tik op wat je vaak koopt:</p>
+            <div id="start-chips" class="start-chips"></div>
+          </div>
           <ul id="list" class="list"></ul>
         </div>
       </section>
@@ -351,6 +362,13 @@
         <button id="wiz-invited" type="button" class="choice primary">Ik ben uitgenodigd<span>door iemand uit mijn gezin</span></button>
         <button id="wiz-own" type="button" class="choice">Ik begin een eigen lijst<span>alleen op dit apparaat; delen kan later</span></button>
         <button id="wiz-owner" type="button" class="choice">Ik stel het zelf in<span>als eigenaar, met een eigen Supabase-project</span></button>
+      </section>
+      <section data-step="list" class="wiz-step" hidden>
+        <h2>Heb je al een boodschappenlijst?</h2>
+        <p>Dan hoef je niet alles opnieuw te typen.</p>
+        <button type="button" class="choice primary" data-start="paste">Ja, ik plak mijn lijst<span>uit een notitie, to-do-app of OneNote</span></button>
+        <button type="button" class="choice" data-start="template">Ja, ik ken mijn winkel<span>vul het plek-sjabloon in, met je plekken op volgorde</span></button>
+        <button type="button" class="choice" data-start="type">Nee, ik begin met typen<span>Padvinker helpt met voorstellen</span></button>
       </section>
       <section data-step="paste" class="wiz-step" hidden>
         <h2>Plak je uitnodiging</h2>

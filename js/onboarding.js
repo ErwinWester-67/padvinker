@@ -4,6 +4,10 @@
 //    Nodig omdat de app op het beginscherm een eigen opslag heeft.
 // 2. Welkomstwizard bij de eerste start: uitgenodigd (plakken → wachtwoord),
 //    een eigen lijst, of zelf instellen (eigenaar).
+// 3. Bij een eigen lijst daarna: "Heb je al een boodschappenlijst?" met
+//    plakken (import), plek-sjabloon of zelf typen. Gezinsleden slaan dit over:
+//    hun lijst komt van de eigenaar. De eigenaar gaat eerst naar Instellingen en
+//    ziet dezelfde keuzes daarna in de lege lijst (app.js, #start-help).
 import { getBackend, setBackend, parseLink } from './settings.js';
 import { resetClient, signUp, signIn, signInWithSecret } from './account.js';
 
@@ -55,7 +59,8 @@ export async function promptInstall() {
 }
 
 // ---------- Welkom en wizard ----------
-// ctx = { hasData: () => bool, onLinked: () => void, onOwner: () => void }
+// ctx = { hasData: () => bool, onLinked: () => void, onOwner: () => void,
+//         onStart: (kind: 'paste' | 'template' | 'type') => void }
 export function initOnboarding(ctx) {
   const wiz = $('#wizard');
   let inviteText = '';      // de koppellink uit de adresbalk (of geplakt)
@@ -125,7 +130,10 @@ export function initOnboarding(ctx) {
   });
 
   $('#wiz-invited').addEventListener('click', () => step('paste'));
-  $('#wiz-own').addEventListener('click', () => closeWizard());
+  $('#wiz-own').addEventListener('click', () => step('list'));
+  for (const b of wiz.querySelectorAll('[data-step="list"] [data-start]')) {
+    b.addEventListener('click', () => { closeWizard(); ctx.onStart(b.dataset.start); });
+  }
   $('#wiz-owner').addEventListener('click', () => { closeWizard(); ctx.onOwner(); });
   $('#wiz-back').addEventListener('click', () => step('start'));
 
