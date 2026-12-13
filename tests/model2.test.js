@@ -218,3 +218,22 @@ test('sortForStore: volgorde volgt routeInfo, anders onderaan', () => {
   assert.deepEqual(names, ['Appels', 'Kaas', 'Bier', 'Raar ding']);
   assert.equal(items.length, 4);
 });
+
+// ---------- Release 2: tekst voor de plek ----------
+
+test('placeText: tekst per bron uit routeInfo', () => {
+  const { s, st, g1, g3, p } = shop();
+  const bier = p('Bier', 'alcohol');
+  const txt = () => m.placeText(s, st.id, bier.id);
+  assert.deepEqual(txt(), { text: 'nog onbekend', known: false });
+  const wijn = p('Wijn', 'alcohol');
+  m.learnCheck(s, m.startVisit(st.id, 1), wijn.id);
+  assert.deepEqual(txt(), { text: 'geleerd via categorie', known: true });
+  assert.deepEqual(m.placeText(s, st.id, wijn.id), { text: 'geleerd', known: true });
+  m.setCatSpot(s, st.id, 'alcohol', g3.id);
+  assert.deepEqual(txt(), { text: 'Bij het bier (via categorie)', known: true });
+  assert.deepEqual(m.placeText(s, st.id, wijn.id), { text: 'Bij het bier', known: true }, 'geleerd, met spot van de categorie');
+  m.setProductSpot(s, st.id, bier.id, g1.id);
+  assert.deepEqual(txt(), { text: 'Gangpad 1', known: true });
+  assert.deepEqual(m.placeText(s, st.id, p('Raar ding').id), { text: 'nog onbekend', known: false });
+});

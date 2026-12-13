@@ -2,7 +2,8 @@
 import { VERSION } from './version.js';
 import * as m from './model.js';
 import { catalogItem, catalogCat, searchCatalog, defaultQty } from './catalog.js';
-import { CATEGORIES, OTHER, category } from './categories.js';
+import { CATEGORIES, category } from './categories.js';
+import { catChip, spotText, labelLine } from './ui-labels.js';
 import { initStores } from './ui-stores.js';
 import { initSettings } from './ui-settings.js';
 import { createSync, supabaseAdapter } from './sync.js';
@@ -113,10 +114,6 @@ for (const tab of document.querySelectorAll('.tab')) {
     showView(tab.dataset.view);
   });
 }
-
-// Naam van een categorie voor de grijze tekst onder een productnaam; leeg bij
-// 'anders' (nog niet ingedeeld). Tijdelijk: release 2 maakt hier een label-chip van.
-const catText = (cat) => (cat && cat !== OTHER ? category(cat).name : '');
 
 const stores = initStores({ getState: () => state, h, changed, getStoreId: () => shopStoreId(), setStoreId: (id) => setStoreId(id) });
 
@@ -263,7 +260,6 @@ function toggleInShop(item) {
 }
 
 function shopRow(item, storeId) {
-  const where = m.spotLabel(state, storeId, item.productId);
   return h('li', {
     class: item.checked ? 'row shop-row checked' : 'row shop-row',
     role: 'button', tabindex: '0',
@@ -272,19 +268,21 @@ function shopRow(item, storeId) {
   }, h('div', { class: 'row-main' },
     h('span', { class: 'check', 'aria-hidden': 'true' }, item.checked ? '✓' : ''),
     thumb(item.product.imageId),
-    h('span', { class: 'name' }, item.product.name, where ? h('span', { class: 'dept' }, where) : null),
+    // Onder de naam: categorie-chip en waar Padvinker het product verwacht (routeInfo).
+    h('span', { class: 'name' }, item.product.name,
+      labelLine(catChip(item.product.cat), spotText(state, storeId, item.productId))),
     item.qty ? h('span', { class: 'qty-text' }, item.qty) : null,
     editBtn(item.productId, item.product.name)));
 }
 
-// Op routevolgorde, met een scheidingslijn zodra een ander gangpad begint.
-// Opeenvolgend gegroepeerd: de geleerde volgorde kan gangpaden mengen, dan komt
-// een gangpad nog eens terug.
+// Op routevolgorde, met een scheidingslijn zodra een andere plek (spot) begint.
+// Opeenvolgend gegroepeerd: de geleerde volgorde kan plekken mengen, dan komt
+// een plek nog eens terug.
 function withAisleSeps(items, storeId, row) {
   const out = [];
   let prev = null;
   for (const item of items) {
-    const label = m.spotLabel(state, storeId, item.productId) || 'Gangpad nog onbekend';
+    const label = m.spotLabel(state, storeId, item.productId) || 'Zonder plek';
     if (label !== prev) out.push(h('li', { class: 'aisle-sep' }, h('span', {}, label)));
     prev = label;
     out.push(row(item));
@@ -406,6 +404,7 @@ function applyCollapsed() {
 }
 
 // Een rij om aan te tikken (Eerder gekocht, Gangbare artikelen): leeg rondje.
+// sub = element onder de naam (labelLine), of niets.
 function pickRow({ productId, name, sub, imageId, extra, onPick }) {
   return h('li', {
     class: 'row pick-row', role: 'button', tabindex: '0', 'aria-label': `${name} op de lijst zetten`,
@@ -414,7 +413,7 @@ function pickRow({ productId, name, sub, imageId, extra, onPick }) {
   }, h('div', { class: 'row-main' },
     h('span', { class: 'check', 'aria-hidden': 'true' }),
     imageId ? thumb(imageId) : null,
-    h('span', { class: 'name' }, name, sub ? h('span', { class: 'dept' }, sub) : null),
+    h('span', { class: 'name' }, name, sub || null),
     extra || null,
     productId ? editBtn(productId, name) : null));
 }
@@ -437,7 +436,7 @@ function renderHistory() {
     b.setAttribute('aria-pressed', String(b.dataset.sort === sort));
     if (b.dataset.sort === 'aisle') {
       b.disabled = !storeId;
-      b.title = storeId ? `Op volgorde van de gangpaden van ${state.stores[storeId].name}` : 'Maak eerst een winkel aan (Instellingen)';
+      b.title = storeId ? `Op volgorde van de plekken in ${state.stores[storeId].name}` : 'Maak eerst een winkel aan (Instellingen)';
     }
   }
   let all = m.previouslyUsed(state);
@@ -446,7 +445,7 @@ function renderHistory() {
   $('#history-wrap').hidden = prev.length === 0;
   $('#history-count').textContent = !prev.length ? '' : query() ? `(${prev.length} van ${all.length})` : `(${prev.length})`;
   const row = (p) => pickRow({
-    productId: p.id, name: p.name, sub: catText(p.cat), imageId: p.imageId,
+    productId: p.id, name: p.name, sub: labelLine(catChip(p.cat)), imageId: p.imageId,
     extra: p.useCount ? h('span', { class: 'qty-text', title: 'Zo vaak afgevinkt in de winkel' }, `${p.useCount}× gekocht`) : null,
     onPick: () => { m.addToList(state, p.id); q.value = ''; changed(); },
   });
@@ -462,7 +461,7 @@ function renderCommon() {
   const common = text ? searchCatalog(text, ownNames).slice(0, 12) : [];
   $('#common-wrap').hidden = common.length === 0;
   $('#common').replaceChildren(...common.map((c) => pickRow({
-    name: c.name, sub: catText(c.cat), onPick: () => addByName(c.name, { focus: false }),
+    name: c.name, sub: labelLine(catChip(c.cat)), onPick: () => addByName(c.name, { focus: false }),
   })));
 }
 
@@ -508,7 +507,7 @@ $('#import-next').addEventListener('click', () => {
   const groups = impPages.map((page) => {
     const title = page.title || (storeName && aisle ? m.capFirst(aisle) : '');
     return h('section', { class: 'import-group' },
-      h('h3', {}, title ? (storeName ? `Gangpad: ${title}` : title) : 'Zonder gangpad'),
+      h('h3', {}, title ? (storeName ? `Plek: ${title}` : title) : 'Zonder plek'),
       h('ul', {}, page.rows.map((r) => {
         const k = m.norm(r.name);
         const dup = firstAisle.has(k);
@@ -517,12 +516,12 @@ $('#import-next').addEventListener('click', () => {
         const c = !own && catalogItem(r.name);
         total += 1;
         if (!own && !dup) fresh += 1;
-        // Labels: limoen "nieuw" = wordt aangemaakt; "categorie: …" alleen als de app die zelf invult.
+        // Labels: limoen "nieuw" = wordt aangemaakt; categorie-chip alleen als de app die zelf invult.
         const where = firstAisle.get(k);
         const labels = dup ? [h('span', { class: 'imp-label dup' }, where ? `dubbel: staat al bij ${where}` : 'dubbel')]
           : own ? [h('span', { class: 'imp-label' }, 'heb je al')]
           : [h('span', { class: 'imp-label new' }, 'nieuw'),
-            c ? h('span', { class: 'imp-label' }, `categorie: ${category(c.cat).name}`) : null];
+            c ? catChip(c.cat) : null];
         return h('li', { class: dup ? 'import-row off' : 'import-row', 'data-aisle': title },
           h('input', { type: 'checkbox', class: 'imp-on', checked: !dup, 'aria-label': `${r.name} importeren` }),
           h('input', { class: 'imp-name', value: r.name, autocapitalize: 'sentences', 'aria-label': 'Naam' }),
@@ -602,7 +601,7 @@ function renderCompose() {
     b.setAttribute('aria-pressed', String((b.dataset.sort === 'aisle') === byAisle));
     if (b.dataset.sort === 'aisle') {
       b.disabled = !storeId;
-      b.title = storeId ? 'Op volgorde van de gangpaden' : 'Maak eerst een winkel aan (Instellingen)';
+      b.title = storeId ? 'Op volgorde van de plekken' : 'Maak eerst een winkel aan (Instellingen)';
     }
   }
   // Winkelknopjes bovenaan als een lijst op Gangpad staat.
@@ -622,7 +621,6 @@ function renderCompose() {
 function composeRow(item) {
   const [qty, chips] = qtyField(item);
   // Op de lijst = aangevinkt rondje; vinkje weghalen = terug naar Eerder gekocht.
-  const sub = [catText(item.product.cat), item.checked ? 'in je mandje' : ''].filter(Boolean).join(' · ');
   return h('li', { class: item.checked ? 'row on-list in-basket' : 'row on-list' },
     h('div', { class: 'row-main' },
       h('button', {
@@ -632,7 +630,7 @@ function composeRow(item) {
       }, '✓'),
       thumb(item.product.imageId),
       h('span', { class: 'name' },
-        item.product.name, sub ? h('span', { class: 'dept' }, sub) : null),
+        item.product.name, labelLine(catChip(item.product.cat), item.checked ? 'in je mandje' : '')),
       qty,
       editBtn(item.productId, item.product.name)),
     chips);
@@ -667,7 +665,7 @@ async function editProduct(id) {
       h('option', { value: '' }, 'Automatisch'),
       s.spots.map((sp) => h('option', { value: sp.id }, sp.name)));
     sel.value = m.getPlacement(state, s.id, id)?.spotId || '';
-    return h('label', {}, `Gangpad in ${s.name}`, sel);
+    return h('label', {}, `Plek in ${s.name}`, sel);
   }));
   showDialogPhoto(await imageUrl(p.imageId));
   $('#photo-input').value = '';

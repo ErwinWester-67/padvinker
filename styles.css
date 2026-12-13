@@ -136,6 +136,32 @@ main { max-width: 720px; margin: 0 auto; padding: 12px 12px calc(88px + env(safe
 }
 .row .name { flex: 1; min-width: 0; cursor: pointer; }
 .row .name .dept { display: block; font-size: var(--fs-small); color: var(--muted); }
+/* Labels onder de productnaam (ui-labels.js): categorie-chip en plek met pin. */
+.row .name .labels {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 3px;
+  font-size: var(--fs-small); color: var(--muted);
+}
+.cat-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; border-radius: 999px;
+  font-size: var(--fs-small); line-height: 1.5; white-space: nowrap; color: var(--text);
+  background: color-mix(in srgb, var(--accent) 35%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, var(--card));
+}
+.cat-chip { max-width: 100%; }
+.cat-chip .cat-name { overflow: hidden; text-overflow: ellipsis; }
+.cat-chip.other { background: none; border-style: dashed; border-color: var(--muted); color: var(--muted); }
+.cat-chip::before, .spot-text::before {
+  content: ''; width: 12px; height: 12px; flex: none; background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+}
+.cat-chip::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M2 3.5V11l10.5 10.5 9-9L11 2H3.5A1.5 1.5 0 0 0 2 3.5ZM7 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z'/%3E%3C/svg%3E");
+}
+.spot-text { display: inline-flex; align-items: center; gap: 3px; }
+.spot-text::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5Z'/%3E%3C/svg%3E");
+}
+.spot-text.unknown { font-style: italic; }
 .thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; cursor: zoom-in; flex: none; }
 .qty {
   width: 96px; padding: 8px; font: inherit; text-align: center; border-radius: 8px;

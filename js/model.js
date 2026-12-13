@@ -449,6 +449,26 @@ export function routeInfo(state, storeId, productId) {
   return { pos: defaultPos(product.cat) ?? UNKNOWN_POS, source: 'default', spotId: null };
 }
 
+// Tekst voor de plek van een product (UI: tekst met een pin), uit routeInfo.
+// Alleen wat routeInfo echt weet; geen gok. known = false bij "nog onbekend",
+// zodat de UI dat minder nadrukkelijk kan tonen.
+//   learned     naam van de gekozen spot, anders "geleerd"
+//   own         naam van de eigen spot
+//   cat         naam van de spot + " (via categorie)"
+//   catLearned  "geleerd via categorie"
+//   default / other  "nog onbekend"
+export function placeText(state, storeId, productId) {
+  const { source, spotId } = routeInfo(state, storeId, productId);
+  const name = state.stores[storeId]?.spots.find((x) => x.id === spotId)?.name;
+  switch (source) {
+    case 'learned': return { text: name || 'geleerd', known: true };
+    case 'own': return { text: name, known: true };
+    case 'cat': return { text: `${name} (via categorie)`, known: true };
+    case 'catLearned': return { text: 'geleerd via categorie', known: true };
+    default: return { text: 'nog onbekend', known: false };
+  }
+}
+
 export function routePos(state, storeId, productId) {
   return routeInfo(state, storeId, productId).pos;
 }

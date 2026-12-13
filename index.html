@@ -28,17 +28,17 @@
         <button id="q-clear" type="button" class="search-clear" aria-label="Zoekveld leegmaken" hidden>✕&#xFE0E;</button>
         <p id="search-hint" class="search-hint" hidden></p>
       </div>
-      <!-- Winkel voor de gangpadvolgorde (alleen zichtbaar bij sorteren op Gangpad) -->
+      <!-- Winkel voor de gangpadvolgorde (alleen zichtbaar bij sorteren op Plek) -->
       <div id="compose-stores" class="store-bar" hidden></div>
       <section id="list-panel" class="panel collapsible" data-key="list">
-        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Op de lijst <span id="list-count" class="count"></span></button><span class="seg" id="list-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle">Gangpad</button></span></h2>
+        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Op de lijst <span id="list-count" class="count"></span></button><span class="seg" id="list-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle" title="Op volgorde van de plekken in de winkel">Plek</button></span></h2>
         <div class="panel-body">
           <p id="empty" class="empty" hidden>Nog niets op je boodschappenlijst. Typ hierboven wat je nodig hebt, of tik hieronder op iets dat je eerder kocht.</p>
           <ul id="list" class="list"></ul>
         </div>
       </section>
       <section id="history-wrap" class="panel collapsible" data-key="history" hidden>
-        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Eerder gekocht <span id="history-count" class="count"></span></button><span class="seg" id="history-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="freq" title="Vaakst gekocht eerst">Vaak</button><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle">Gangpad</button></span><span class="panel-hint">tik om op de lijst te zetten</span></h2>
+        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Eerder gekocht <span id="history-count" class="count"></span></button><span class="seg" id="history-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="freq" title="Vaakst gekocht eerst">Vaak</button><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle" title="Op volgorde van de plekken in de winkel">Plek</button></span><span class="panel-hint">tik om op de lijst te zetten</span></h2>
         <div class="panel-body">
           <ul id="history" class="list"></ul>
         </div>
@@ -52,8 +52,8 @@
 
     <section id="view-shop" class="view" hidden>
       <div id="shop-stores" class="store-bar"></div>
-      <p id="shop-nostore" class="empty" hidden>Nog geen winkel. Maak er een aan bij Instellingen, met de gangpaden in de volgorde waarin je loopt.</p>
-      <button id="manage-stores" type="button" class="link-btn">Winkels en gangpaden instellen</button>
+      <p id="shop-nostore" class="empty" hidden>Nog geen winkel. Maak er een aan bij Instellingen, met de plekken in de volgorde waarin je loopt.</p>
+      <button id="manage-stores" type="button" class="link-btn">Winkels en plekken instellen</button>
       <section id="shop-panel" class="panel fixed">
         <h2 class="panel-title">Nog te halen <span id="shop-count" class="count"></span></h2>
         <p id="shop-empty" class="empty" hidden>Niets meer te halen: je boodschappenlijst is af.</p>
@@ -71,8 +71,8 @@
       <button id="install-app" type="button" class="primary wide install-app" hidden>Padvinker installeren</button>
 
       <div id="group-stores" class="settings-group stores" data-key="group-stores">
-        <h2 class="group-title"><span aria-hidden="true">🏪</span> Winkels en gangpaden</h2>
-      <!-- Eén paneel: winkel kiezen, daaronder naam en gangpaden van die winkel -->
+        <h2 class="group-title"><span aria-hidden="true">🏪</span> Winkels en plekken</h2>
+      <!-- Eén paneel: winkel kiezen, daaronder naam en plekken van die winkel -->
       <section class="panel fixed stores-panel" data-key="stores">
         <p id="stores-empty" class="hint" hidden>Nog geen winkels. Voeg er hieronder een toe.</p>
         <div id="store-chips" class="chips store-chips" role="group" aria-label="Winkel kiezen om te bewerken"></div>
@@ -84,12 +84,12 @@
           <hr class="divider">
           <label class="field">Naam <input id="store-name" autocapitalize="sentences" autocomplete="off"></label>
           <hr class="divider">
-          <h3 class="sub-title">Gangpaden</h3>
+          <h3 class="sub-title">Plekken</h3>
           <p class="hint" id="spots-store"></p>
-          <p id="spots-empty" class="hint" hidden>Nog geen gangpaden. Voeg ze toe in de volgorde waarin je door de winkel loopt. Een gangpad mag ook een plek zijn, bijv. "Groente", "Bij de spaghetti" of "Kopse kant gang 4".</p>
+          <p id="spots-empty" class="hint" hidden>Nog geen plekken. Voeg ze toe in de volgorde waarin je door de winkel loopt. Een plek kan een gangpad zijn, maar ook de kassa of de slagerij. Geef ze een naam die jij herkent, bijv. "Groente", "Gangpad 4" of "Bij het bier".</p>
           <ul id="spots" class="list"></ul>
           <form id="spot-add-form" class="inline-form">
-            <input id="spot-new" autocapitalize="sentences" list="spot-suggest" placeholder="Nieuw gangpad, bijv. Groente" autocomplete="off" aria-label="Nieuw gangpad">
+            <input id="spot-new" autocapitalize="sentences" list="spot-suggest" placeholder="Nieuwe plek, bijv. Gangpad 4" autocomplete="off" aria-label="Nieuwe plek">
             <datalist id="spot-suggest"></datalist>
             <button class="primary">Toevoegen</button>
           </form>
@@ -238,14 +238,14 @@
     <form method="dialog" class="dialog-form">
       <h2>Lijst importeren</h2>
       <div id="import-step1" class="dialog-form-body">
-        <label>Plak hier je lijst, bijvoorbeeld een of meer OneNote-pagina's. Elke regel wordt een artikel; een paginatitel wordt een gangpad.
+        <label>Plak hier je lijst, bijvoorbeeld een of meer OneNote-pagina's. Elke regel wordt een artikel; een paginatitel wordt een plek.
           <textarea id="import-text" rows="9" placeholder="Melk 2 liter&#10;- pindakaas&#10;☐ 2x brood&#10;kattenvoer (groot pak)"></textarea>
         </label>
         <label>Winkel (optioneel)
           <input id="import-store" list="import-store-list" autocapitalize="sentences" autocomplete="off" placeholder="Kies of typ een nieuwe winkel">
           <datalist id="import-store-list"></datalist>
         </label>
-        <label>Gangpad (optioneel, voor tekst zonder paginatitel)
+        <label>Plek (optioneel, voor tekst zonder paginatitel)
           <input id="import-aisle" list="import-aisle-list" autocapitalize="sentences" autocomplete="off" placeholder="bijv. Bij de spaghetti">
           <datalist id="import-aisle-list"></datalist>
         </label>
