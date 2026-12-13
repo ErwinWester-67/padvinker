@@ -247,9 +247,16 @@ function setSpotMode(on) {
   visit.spotIndex = 0;
 }
 
+// Uitleg (ⓘ): één sheet in index.html (#help-sheet), te openen in Wijzigen en
+// In de winkel. Ook bovenop een open dialog: showModal stapelt.
+const helpSheet = $('#help-sheet');
+for (const b of document.querySelectorAll('[data-help]')) b.addEventListener('click', () => helpSheet.showModal());
+helpSheet.querySelector('.help-close').addEventListener('click', () => helpSheet.close());
+helpSheet.addEventListener('click', (e) => { if (e.target === helpSheet) helpSheet.close(); });
+
 function renderSpotBar(storeId) {
   const on = !!storeId && spotMode();
-  $('#spot-mode').hidden = !storeId;
+  $('#shop-tools').hidden = !storeId;
   $('#spot-mode').textContent = on ? 'Stoppen met plekken vastleggen' : 'Plekken onderweg vastleggen';
   $('#spot-bar').hidden = !on;
   if (!on) return;

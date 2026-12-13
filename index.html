@@ -73,7 +73,10 @@
       <p id="shop-nostore" class="empty" hidden>Nog geen winkel. Maak er een aan bij Instellingen, met de plekken in de volgorde waarin je loopt.</p>
       <button id="manage-stores" type="button" class="link-btn">Winkels en plekken instellen</button>
       <!-- Plekken onderweg vastleggen (manier B): wat je afvinkt, krijgt de plek waar je bent -->
-      <button id="spot-mode" type="button" class="link-btn" hidden>Plekken onderweg vastleggen</button>
+      <div id="shop-tools" class="shop-tools" hidden>
+        <button id="spot-mode" type="button" class="link-btn">Plekken onderweg vastleggen</button>
+        <button type="button" class="link-btn help-btn" data-help aria-label="Hoe werkt de volgorde?" title="Hoe werkt de volgorde?">ⓘ</button>
+      </div>
       <div id="spot-bar" class="spot-bar" hidden>
         <button id="spot-prev" type="button">‹ Vorige</button>
         <div class="spot-cur"><span id="spot-pos" class="spot-pos"></span>
@@ -254,6 +257,7 @@
         <div id="dlg-cat"></div>
       </div>
       <div id="spot-pickers" class="spot-pickers"></div>
+      <button type="button" class="link-btn help-btn" data-help>ⓘ Hoe werkt de volgorde?</button>
       <p id="bought-row" class="bought-row" hidden><span id="bought-text"></span>
         <button type="button" id="bought-reset" class="link-btn">Op 0 zetten</button></p>
       <div class="photo-edit">
@@ -403,6 +407,36 @@
         <p>Je boodschappenlijst wordt nu gedeeld met je gezin. Wat de een toevoegt, ziet de ander meteen.</p>
         <button id="wiz-finish" type="button" class="primary">Aan de slag</button>
       </section>
+    </div>
+  </dialog>
+
+<!-- Uitleg (ⓘ): de keten product → categorie → plek → volgorde. Zelfde tekst als
+       handleiding.html#volgorde; pas ze samen aan. De labels zijn dezelfde HTML als
+       catChip() en spotText() in ui-labels.js maken. -->
+  <dialog id="help-sheet" class="sheet help-sheet" aria-label="Hoe werkt de volgorde?">
+    <div class="sheet-body">
+      <h2 class="sheet-title">Hoe Padvinker de volgorde bepaalt</h2>
+      <div class="help-text">
+        <ol class="help-chain">
+          <li><b>Product</b>: wat je koopt, bijv. Boerenkool.</li>
+          <li><b>Categorie</b> <span class="cat-chip"><span class="cat-name">Groente en fruit</span></span>: de soort. Padvinker kiest die zelf; tik op het label om hem te wijzigen.</li>
+          <li><b>Plek</b> <span class="spot-text">Gangpad 4</span>: waar het ligt in een winkel. Een gangpad, maar ook de kassa of "Bij het bier"; de naam kies je zelf. Een categorie ligt per winkel op één plek; een product kan een eigen plek hebben.</li>
+          <li><b>Volgorde</b>: van je afvinken leert Padvinker de precieze volgorde, ook zonder plekken.</li>
+        </ol>
+        <h3>Twee manieren, vrij te combineren</h3>
+        <p><b>Zelf aangeven</b>: bij Wijzigen kies je per winkel een plek. Ligt de categorie nog nergens, dan vraagt Padvinker of de hele categorie daar ligt.</p>
+        <p><b>Leren in de winkel</b>: tik op <i>Plekken onderweg vastleggen</i>. Wat je afvinkt, krijgt de plek waar je bent; tik op <i>Volgende plek</i> als je verder loopt. Vergeten door te tikken? Bij <i>Klaar met boodschappen</i> kun je alles ongedaan maken, of zet je met <i>Verplaatsen naar een andere plek…</i> een paar producten op de goede plek.</p>
+        <h3>Wat de labels betekenen</h3>
+        <ul class="help-labels">
+          <li><span class="spot-text">Gangpad 4</span> eigen plek, of geleerd van je afvinken</li>
+          <li><span class="spot-text">Bij het bier (via categorie)</span> de plek van de categorie</li>
+          <li><span class="spot-text">geleerd via categorie</span> uit andere producten van dezelfde categorie</li>
+          <li><span class="spot-text unknown">nog onbekend</span> standaardvolgorde; Padvinker leert het vanzelf</li>
+          <li><span class="cat-chip other"><span class="cat-name">Nog niet ingedeeld</span></span> nog geen categorie; komt onderaan</li>
+        </ul>
+        <p class="hint">Meer in de <a href="handleiding.html#volgorde" target="_blank" rel="noopener">handleiding</a>.</p>
+      </div>
+      <button type="button" class="primary wide help-close" autofocus>Begrepen</button>
     </div>
   </dialog>
 

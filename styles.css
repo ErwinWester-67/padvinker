@@ -718,3 +718,16 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 .start-help .empty { margin-bottom: 8px; }
 .start-choices { display: grid; gap: 8px; margin-bottom: 12px; }
 .start-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- Uitleg-sheet (release 9) ---------- */
+.help-text { overflow-y: auto; min-height: 0; flex: 1; font-size: var(--fs-small); line-height: 1.5; }
+.help-text h3 { font-size: var(--fs-body); margin: 14px 0 4px; }
+.help-text p { margin: 0 0 8px; }
+.help-chain { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.help-labels { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.help-labels li .spot-text, .help-labels li .cat-chip { margin-right: 4px; vertical-align: middle; }
+.help-labels .spot-text, .help-labels .cat-chip { font-weight: 600; }
+.help-btn { align-self: flex-start; font-size: var(--fs-small); }
+.shop-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.shop-tools[hidden] { display: none; }
+.shop-tools .help-btn { font-size: 20px; padding: 4px 8px; }
