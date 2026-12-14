@@ -231,7 +231,10 @@
 
       <!-- Opnieuw beginnen: alleen de eigenaar (of zonder koppeling). Zie ui-settings.js en app.js. -->
       <div id="reset-box" class="reset-box" hidden>
-        <button id="reset-open" type="button" class="danger-link">Opnieuw beginnen…</button>
+        <h2 class="reset-title"><span aria-hidden="true">↺</span> Opnieuw beginnen</h2>
+        <p class="hint">Wis alles en begin met een lege lijst. Je account blijft.</p>
+        <button id="reset-open" type="button" class="danger-btn">Opnieuw beginnen…</button>
+        <button id="restore-open" type="button">Kopie terugzetten…</button>
       </div>
 
       <div class="app-version">
@@ -294,9 +297,12 @@
     <form method="dialog" class="dialog-form">
       <h2>Opnieuw beginnen</h2>
       <div class="dialog-form-body">
-        <p id="reset-what"></p>
-        <p id="reset-family" class="hint" hidden>Zijn alle telefoons van je gezin bijgewerkt naar versie 1.0 of nieuwer? Een oudere versie kan de oude lijst terugzetten. Twijfel je: open Padvinker eerst op elke telefoon (de versie staat onderaan Instellingen).</p>
-        <p><button type="button" id="reset-backup">Back-up downloaden</button></p>
+        <div id="reset-what"></div>
+        <div class="reset-copy">
+          <p><b>Eerst een kopie bewaren?</b> (aanbevolen)</p>
+          <p class="hint">Je krijgt een bestand met je producten, lijst, winkels en plekken (zonder foto's). Bewaar het op je telefoon of computer. Met <i>Kopie terugzetten…</i> in Instellingen zet je het later terug.</p>
+          <button type="button" id="reset-backup">↓ Kopie downloaden</button>
+        </div>
         <label>Typ WISSEN om te bevestigen
           <input id="reset-confirm" autocomplete="off" autocapitalize="characters" spellcheck="false">
         </label>
@@ -304,6 +310,30 @@
       <div class="dialog-actions">
         <button value="cancel" formnovalidate>Annuleren</button>
         <button type="button" id="reset-go" class="danger-btn" disabled>Wissen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Kopie terugzetten (app.js, model.restoreState): bestand kiezen of inhoud
+       plakken, controleren, en met TERUGZETTEN alles vervangen. -->
+  <dialog id="restore-dialog">
+    <form method="dialog" class="dialog-form">
+      <h2>Kopie terugzetten</h2>
+      <div class="dialog-form-body">
+        <p class="hint">Kies het bestand dat je bij <i>Kopie downloaden</i> kreeg, of open het, kopieer de hele inhoud en plak die hieronder.</p>
+        <p><button type="button" id="restore-file-btn">Bestand kiezen…</button>
+          <input type="file" id="restore-file" accept=".json,application/json,text/plain" hidden></p>
+        <label>Of plak de inhoud hier
+          <textarea id="restore-text" rows="4" spellcheck="false" autocapitalize="off" placeholder='{ "products": …'></textarea>
+        </label>
+        <p id="restore-info" class="form-msg" hidden></p>
+        <label id="restore-confirm-label" hidden>Typ TERUGZETTEN om te bevestigen
+          <input id="restore-confirm" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        </label>
+      </div>
+      <div class="dialog-actions">
+        <button value="cancel" formnovalidate>Annuleren</button>
+        <button type="button" id="restore-go" class="danger-btn" disabled>Terugzetten</button>
       </div>
     </form>
   </dialog>

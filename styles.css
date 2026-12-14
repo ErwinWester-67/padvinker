@@ -570,8 +570,17 @@ body.welcome-open { overflow: hidden; }
 .invite-start .hint { margin: 0; }
 
 /* Versie onderaan Instellingen */
-/* Opnieuw beginnen: los onderaan Instellingen, rustig maar vindbaar */
-.reset-box { margin: 24px 4px 0; text-align: center; }
+/* Blok "Opnieuw beginnen" onderaan Instellingen: wit kaartje, rode omlijnde knop. */
+.reset-box {
+  margin: 0 0 20px; padding: 14px 16px; border-radius: 20px; border: 1px solid var(--line);
+  background: var(--card); display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+}
+.reset-box[hidden] { display: none; }
+.reset-box .hint { margin: 0; }
+.reset-title { margin: 0; font-size: var(--fs-title); font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.reset-list { margin: 0 0 8px; padding-left: 20px; }
+.reset-copy { margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.reset-copy p { margin: 0 0 6px; }
 .danger-btn:disabled { opacity: .45; }
 .app-version { margin: 24px 4px 8px; font-size: var(--fs-small); color: var(--muted); text-align: center; }
 .app-version .link-btn { font-size: var(--fs-small); padding: 4px; }

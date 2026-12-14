@@ -1383,10 +1383,16 @@ const liveOf = (coll) => Object.values(state[coll]).filter((r) => !r.deleted);
 settings.onReset(() => {
   const n = (coll) => liveOf(coll).length;
   const pics = liveOf('products').filter((p) => p.imageId).length;
-  $('#reset-what').textContent = `Dit wist ${count(n('products'), 'product', 'producten')}, je lijst, ` +
-    `${count(n('stores'), 'winkel', 'winkels')} met hun plekken en geleerde volgorde` + (pics ? `, en ${count(pics, 'foto', "foto's")}. ` : '. ') +
-    (getBackend() ? 'Ook op de telefoons van je gezin. ' : '') + 'Je account blijft. Dit kun je niet ongedaan maken.';
-  $('#reset-family').hidden = !getBackend();
+  // Opsomming van wat weg gaat; regels met 0 vallen weg.
+  const items = [
+    n('products') || n('list') ? `je ${count(n('products'), 'product', 'producten')} en je boodschappenlijst` : null,
+    n('stores') ? `je ${count(n('stores'), 'winkel', 'winkels')}, met hun plekken en de geleerde volgorde` : null,
+    pics ? count(pics, 'foto', "foto's") : null,
+  ].filter(Boolean);
+  $('#reset-what').replaceChildren(
+    items.length ? h('p', {}, h('b', {}, 'Dit wordt gewist:')) : h('p', {}, 'Er staat nog niets in Padvinker.'),
+    items.length ? h('ul', { class: 'reset-list' }, items.map((t) => h('li', {}, t))) : null,
+    h('p', {}, (getBackend() ? 'Ook op de telefoons van je gezin. ' : '') + 'Je account blijft bestaan. Wissen kun je niet ongedaan maken.'));
   $('#reset-confirm').value = '';
   $('#reset-go').disabled = true;
   resetDlg.showModal();
@@ -1396,7 +1402,8 @@ $('#reset-confirm').addEventListener('input', (e) => {
 });
 // Back-up: de hele state als JSON-bestand (zonder foto's).
 $('#reset-backup').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  // backupAt = moment van downloaden; Kopie terugzetten toont die datum.
+  const blob = new Blob([JSON.stringify({ ...state, backupAt: Date.now() }, null, 2)], { type: 'application/json' });
   const a = h('a', { href: URL.createObjectURL(blob), download: `padvinker-backup-${new Date().toISOString().slice(0, 10)}.json` });
   document.body.append(a);
   a.click();
@@ -1414,6 +1421,63 @@ $('#reset-go').addEventListener('click', async () => {
   changed();
   onboarding.openWizard('list');
 });
+// ---------- Kopie terugzetten (Instellingen, blok Opnieuw beginnen) ----------
+// Bestand kiezen of inhoud plakken → controleren (model.parseBackup) → tonen wat
+// erin zit → met TERUGZETTEN alles vervangen (model.restoreState: nieuw wismoment,
+// ook op de telefoons van je gezin). Foto's zitten niet in een kopie; bestaande
+// foto's blijven bewaard en horen weer bij hun product als dat in de kopie staat.
+const restoreDlg = $('#restore-dialog');
+closeOnBackdrop(restoreDlg);
+let restoreSrc = null; // de geldige kopie (object), of null
+function restoreCheck() {
+  const text = $('#restore-text').value.trim();
+  const info = $('#restore-info');
+  restoreSrc = null;
+  if (text) {
+    try {
+      restoreSrc = m.parseBackup(text);
+      const k = (coll) => Object.values(restoreSrc[coll] || {}).filter((r) => r && !r.deleted).length;
+      // Datum: backupAt (bij downloaden gezet), anders de nieuwste wijziging; alleen als die geloofwaardig is (na 2020).
+      const newest = restoreSrc.backupAt || Math.max(0, ...['products', 'stores', 'list'].flatMap((c) => Object.values(restoreSrc[c] || {}).map((r) => r?.updatedAt || 0)));
+      const when = newest > Date.UTC(2020, 0, 1) ? ` (kopie van ${new Date(newest).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })})` : '';
+      info.textContent = `Gevonden: ${count(k('products'), 'product', 'producten')}, ${count(k('stores'), 'winkel', 'winkels')}${when}. ` +
+        'Dit vervangt alles wat er nu staat' + (getBackend() ? ', ook op de telefoons van je gezin.' : '.');
+      info.className = 'form-msg ok';
+    } catch (e) {
+      info.textContent = e.message;
+      info.className = 'form-msg error';
+    }
+  }
+  info.hidden = !text;
+  $('#restore-confirm-label').hidden = !restoreSrc;
+  $('#restore-go').disabled = !restoreSrc || $('#restore-confirm').value.trim().toUpperCase() !== 'TERUGZETTEN';
+}
+$('#restore-open').addEventListener('click', () => {
+  $('#restore-text').value = '';
+  $('#restore-confirm').value = '';
+  $('#restore-file').value = '';
+  restoreCheck();
+  restoreDlg.showModal();
+});
+$('#restore-file-btn').addEventListener('click', () => $('#restore-file').click());
+$('#restore-file').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  $('#restore-text').value = await file.text();
+  restoreCheck();
+});
+$('#restore-text').addEventListener('input', restoreCheck);
+$('#restore-confirm').addEventListener('input', restoreCheck);
+$('#restore-go').addEventListener('click', () => {
+  if (!restoreSrc || $('#restore-confirm').value.trim().toUpperCase() !== 'TERUGZETTEN') return;
+  state = m.restoreState(restoreSrc, Date.now(), autoCat);
+  localStorage.removeItem(STORE_KEY);
+  visit = null;
+  restoreDlg.close();
+  showView('compose');
+  changed();
+});
+
 onInstallAvailable((can) => { $('#install-app').hidden = !can; });
 $('#install-app').addEventListener('click', () => promptInstall());
 

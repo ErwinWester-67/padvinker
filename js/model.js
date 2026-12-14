@@ -56,6 +56,34 @@ export function resetState(t = Date.now()) {
   return { ...newState(), resetAt: t };
 }
 
+// Kopie terugzetten (Instellingen): de tekst van een gedownloade kopie (JSON van
+// de state) wordt de nieuwe state. Werkt als Opnieuw beginnen met inhoud:
+// - nieuw wismoment resetAt = t, zodat oude records overal wegvallen bij merge();
+// - elk teruggezet record krijgt updatedAt = t + 1, zodat het dat wismoment
+//   overleeft (ook als een ander toestel een nieuwere oude kopie heeft);
+// - verwijderd-markeringen uit de kopie vallen weg.
+// catOf: categorie-gok voor producten zonder geldige categorie (normalizeState).
+// Geen geldige kopie → Error met een melding voor de gebruiker.
+export function parseBackup(text) {
+  let s;
+  try { s = typeof text === 'string' ? JSON.parse(text) : text; } catch { s = null; }
+  if (!s || typeof s !== 'object' || !s.products || typeof s.products !== 'object') {
+    throw new Error('Dit is geen kopie van Padvinker. Kies het bestand dat je bij Kopie downloaden kreeg, of plak de hele inhoud.');
+  }
+  return s;
+}
+export function restoreState(text, t = Date.now(), catOf = () => OTHER) {
+  const src = normalizeState(parseBackup(text), catOf);
+  const out = resetState(t);
+  for (const coll of ['products', 'stores', 'list', 'placement']) {
+    for (const [k, r] of Object.entries(src[coll] || {})) {
+      if (!r || r.deleted) continue;
+      out[coll][k] = { ...r, updatedAt: t + 1 };
+    }
+  }
+  return out;
+}
+
 const live = (coll) => Object.values(coll).filter((r) => !r.deleted);
 
 // ---------- Schrijfwijzes gelijktrekken ----------
