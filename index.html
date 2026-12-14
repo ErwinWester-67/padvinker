@@ -261,13 +261,19 @@
         </label>
         <button type="button" id="photo-remove" hidden>Foto weghalen</button>
       </div>
-      <!-- Soort (categorie): Padvinker kiest die zelf. Alleen voor de gok bij een
-           nieuw product en de volgorde in een winkel die nog niets weet. -->
-      <div class="cat-field soort-field"><span class="field-label">Soort</span>
+      <!-- Lijkt op + categorie (app.js, ui-like.js). Hoofdweg: zeggen op welk product
+           uit de ken-ik-al-lijst dit lijkt; de categorie komt daarvan. Zelf een
+           categorie kiezen kan ook. Staat de naam zelf op de ken-ik-al-lijst, dan
+           alleen de categorie. -->
+      <div class="cat-field like-field" id="like-field"><span class="field-label">Lijkt op</span>
+        <input type="hidden" name="like">
+        <div id="dlg-like"></div>
+      </div>
+      <div class="cat-field soort-field"><span class="field-label">Categorie</span>
         <input type="hidden" name="cat">
         <div id="dlg-cat"></div>
-        <span class="hint">kiest Padvinker zelf; helpt bij het gokken van de plek</span>
       </div>
+      <p class="hint cat-why" id="cat-why"></p>
       <div class="dialog-actions">
         <button value="cancel" formnovalidate>Annuleren</button>
         <button value="save" class="primary">Bewaren</button>
@@ -444,7 +450,7 @@
         <ul class="help-labels">
           <li><span class="spot-text">Gangpad 4</span> eigen plek, of geleerd van je afvinken</li>
           <li><span class="spot-text">Gangpad 4 (zoals Olijfolie)</span> bij een product dat erop lijkt</li>
-          <li><span class="spot-text">Gangpad 4 (gok)</span> waar producten van dezelfde soort liggen</li>
+          <li><span class="spot-text">Gangpad 4 (gok)</span> waar producten van dezelfde categorie liggen</li>
           <li><span class="spot-text unknown">nog onbekend</span> standaardvolgorde; Padvinker leert het vanzelf</li>
         </ul>
         <p class="hint">Meer in de <a href="handleiding.html#volgorde" target="_blank" rel="noopener">handleiding</a>.</p>

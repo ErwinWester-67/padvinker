@@ -1,9 +1,10 @@
 // Padvinker - schermen. Stap 2: Samenstellen (lokaal opgeslagen).
 import { VERSION } from './version.js';
 import * as m from './model.js';
-import { CATALOG, catalogItem, matchedAlias, catalogCat, searchCatalog, defaultQty, autoCat } from './catalog.js';
+import { CATALOG, catalogItem, catalogMatch, matchedAlias, catalogCat, searchCatalog, defaultQty, autoCat } from './catalog.js';
 import { category } from './categories.js';
 import { pickCategory } from './ui-category.js';
+import { pickLike } from './ui-like.js';
 import { catChip, spotText, labelLine } from './ui-labels.js';
 import { initStores } from './ui-stores.js';
 import { initSettings } from './ui-settings.js';
@@ -484,16 +485,33 @@ const onListIds = () => new Set(m.listItems(state).filter((i) => !i.checked).map
 // Eén artikel op de lijst: eigen product, anders het gangbare artikel met
 // dezelfde naam (met zijn soort), anders nieuw met de beste gok (autoCat;
 // geen gok = 'anders'). De plek volgt uit producten die erop lijken (routeInfo).
+// unknown = nieuw product dat niet op de ken-ik-al-lijst staat: daarna vragen we
+// waar het op lijkt (askLike), zodat de categorie goed is.
 function addOne(text) {
   const r = parseLine(text);
   if (!r) return null;
   const c = catalogItem(r.name);
-  const p = m.findProductByName(state, r.name) || m.addProduct(state, { name: c ? c.name : r.name, cat: autoCat(r.name) });
+  const had = m.findProductByName(state, r.name);
+  const p = had || m.addProduct(state, { name: c ? c.name : r.name, cat: autoCat(r.name) });
+  const unknown = !had && !catalogMatch(r.name);
   const wasOn = onListIds().has(p.id);
   const item = m.addToList(state, p.id, { qty: r.qty });
   if (r.qty && item.qty !== r.qty) m.setQty(state, item.id, r.qty);
   else if (r.qty) m.recordQty(state, p.id, r.qty);
-  return { product: p, wasOn };
+  return { product: p, wasOn, unknown };
+}
+
+// Na toevoegen: voor elk nieuw product dat niet op de ken-ik-al-lijst staat het
+// venster "Waar lijkt het op?" (ui-like.js). Een gekozen product geeft like + cat;
+// een zelf gekozen categorie alleen cat; overslaan laat de gok (autoCat) staan.
+async function askLike(added) {
+  for (const a of added) {
+    if (!a.unknown) continue;
+    const r = await pickLike({ name: a.product.name, currentCat: a.product.cat });
+    if (r?.item) m.updateProduct(state, a.product.id, { like: r.item.name, cat: r.item.cat });
+    else if (r?.cat) m.updateProduct(state, a.product.id, { cat: r.cat });
+    if (r) changed();
+  }
 }
 
 // Enter (of de onderste regel): één naam of een kommalijst.
@@ -504,6 +522,7 @@ function addFromField() {
   q.value = '';
   changed();
   showAdded(added);
+  askLike(added);
 }
 
 // Een treffer aantikken: dat product (of gangbare artikel) op de lijst.
@@ -511,7 +530,7 @@ function addPicked(name) {
   const r = addOne(name);
   q.value = '';
   changed();
-  if (r) showAdded([r]);
+  if (r) { showAdded([r]); askLike([r]); }
 }
 
 // Korte melding boven de balk: "Boerenkool → 📍 Groente (zoals Spitskool) · wijzigen".
@@ -573,6 +592,10 @@ function renderSuggest() {
       ...own.map((p) => ({ name: p.name, id: p.id, on: on.has(p.id) })),
       ...common.map((c) => ({ name: c.name, on: false, via: matchedAlias(c, r.name) })),
     ].slice(0, MAX_SUGGEST);
+    // Nieuwe gebruiker: uitleggen waarom kiezen uit de ken-ik-al-lijst handig is.
+    if (liveProductCount() < 30 && hits.some((x) => !x.id)) {
+      rows.push(h('li', { class: 'suggest-hint' }, 'Kies uit mijn ken-ik-al-lijst: dat helpt mij bij bepalen waar het ligt.'));
+    }
     for (const x of hits) {
       // Eigen product: waar het ligt in de gekozen winkel. Gevonden via een alias
       // ("kecap" → Ketjap): laat zien waarom.
@@ -592,8 +615,9 @@ function renderSuggest() {
     const name = exact?.name || c?.name || m.capFirst(r.name);
     const qty = r.qty ? ` (${r.qty})` : '';
     rows.push(suggestRow(
-      exact && on.has(exact.id) ? (r.qty ? `↵ ${name}: hoeveel wordt ${r.qty}` : `↵ ${name} staat al op de lijst`) : exact || c ? `↵ ${name}${qty} op de lijst` : `+ "${name}"${qty} toevoegen als nieuw artikel`,
-      null, addFromField, 'enter'));
+      exact && on.has(exact.id) ? (r.qty ? `↵ ${name}: hoeveel wordt ${r.qty}` : `↵ ${name} staat al op de lijst`) : exact || c ? `↵ ${name}${qty} op de lijst` : `+ "${name}"${qty} toevoegen als nieuw product`,
+      exact || c || catalogMatch(r.name) ? null : labelLine('daarna vraag ik waar het op lijkt'),
+      addFromField, 'enter'));
   }
   list.replaceChildren(...rows);
   list.hidden = false;
@@ -1003,7 +1027,7 @@ function composeRow(item) {
     chips);
 }
 
-// ---------- Product bewerken (naam, plek, soort, foto) ----------
+// ---------- Product bewerken (naam, plek, lijkt op, categorie, foto) ----------
 const dlg = $('#product-dialog');
 const form = dlg.querySelector('form');
 // Soort: een chip die het categorie-sheet opent (waarde in een verborgen veld).
@@ -1017,16 +1041,35 @@ let editing = null; // { id, imageId, newBlob, removed, resetCount, newSpots: { 
 // Onder elke winkel staat waar Padvinker het product zoekt. Dat is geen aparte
 // logica: we passen de keuzes toe op een kopie van de state en vragen
 // routeInfo/placeText (zelfde code als sorteren en labels in de winkel).
-// Onderaan staat de soort (categorie): klein, want Padvinker kiest die zelf.
+// Onderaan: Lijkt op (product uit de ken-ik-al-lijst) en de categorie.
 const NEW_SPOT = '__new';
 
 function dialogCat() { return form.elements.cat.value; }
 
+// Lijkt op + categorie. Staat de naam zelf op de ken-ik-al-lijst, dan geen
+// "Lijkt op" (de categorie komt dan van dat product).
 function renderDialogCat() {
+  const name = form.elements.name.value.trim();
+  const known = !!catalogMatch(name);
+  const like = form.elements.like.value;
+  $('#like-field').hidden = known;
+  $('#dlg-like').replaceChildren(h('button', {
+    type: 'button', class: like ? 'chip on' : 'chip ghost',
+    onclick: async () => {
+      const r = await pickLike({ name, current: like, currentCat: dialogCat() });
+      if (r?.item) { form.elements.like.value = r.item.name; form.elements.cat.value = r.item.cat; }
+      else if (r?.cat) { form.elements.like.value = ''; form.elements.cat.value = r.cat; }
+      if (r) { renderDialogCat(); renderSpotPickers(); }
+    },
+  }, like ? `${like} · wijzigen` : 'Kiezen…'));
   $('#dlg-cat').replaceChildren(catChip(dialogCat(), async () => {
-    const cat = await pickCategory({ name: form.elements.name.value.trim(), current: dialogCat() });
-    if (cat) { form.elements.cat.value = cat; renderDialogCat(); renderSpotPickers(); }
+    const cat = await pickCategory({ name, current: dialogCat() });
+    // Zelf een categorie gekozen: die telt, niet meer die van "lijkt op".
+    if (cat) { form.elements.cat.value = cat; if (cat !== catalogMatch(like)?.cat) form.elements.like.value = ''; renderDialogCat(); renderSpotPickers(); }
   }));
+  $('#cat-why').textContent = known
+    ? 'Staat op mijn ken-ik-al-lijst, dus de categorie weet ik al. Die helpt mij bij bepalen waar het ligt.'
+    : 'Zeg op welk product uit mijn ken-ik-al-lijst dit lijkt: dan neem ik de categorie over. Dat helpt mij bij bepalen waar het ligt.';
 }
 
 // Keuzes uit de dialog: [{ storeId, value }]; value = spotId, 'new:Naam' of '' (automatisch).
@@ -1084,7 +1127,7 @@ function renderSpotPickers() {
 // choice = de keuze zoals hij nu getekend wordt (niet uit het oude scherm lezen).
 function spotPreview(choice) {
   const copy = structuredClone(state);
-  m.updateProduct(copy, editing.id, { cat: dialogCat() });
+  m.updateProduct(copy, editing.id, { cat: dialogCat(), like: form.elements.like.value });
   applySpotChoices(copy, editing.id, [choice]);
   return spotText(copy, choice.storeId, editing.id);
 }
@@ -1103,6 +1146,7 @@ async function editProduct(id) {
   form.elements.name.value = p.name;
   form.elements.name.setCustomValidity('');
   form.elements.cat.value = category(p.cat).id;
+  form.elements.like.value = p.like || '';
   renderDialogCat();
   // Per winkel: zelf een plek kiezen, of automatisch (lijkt op, en leren).
   $('#spot-pickers').replaceChildren();
@@ -1130,7 +1174,7 @@ $('#bought-reset').addEventListener('click', () => {
 
 // Wat er in het venster staat, om wijzigingen te herkennen.
 function dialogValues() {
-  return JSON.stringify([form.elements.name.value, form.elements.cat.value, spotChoices()]);
+  return JSON.stringify([form.elements.name.value, form.elements.cat.value, form.elements.like.value, spotChoices()]);
 }
 function dialogChanged() {
   return !!editing && (editing.newBlob || editing.removed || editing.resetCount || dialogValues() !== editing.snapshot);
@@ -1162,6 +1206,8 @@ $('#photo-remove').addEventListener('click', () => {
 });
 
 form.elements.name.addEventListener('input', () => form.elements.name.setCustomValidity(''));
+// Naam gewijzigd: misschien staat hij nu (niet meer) op de ken-ik-al-lijst.
+form.elements.name.addEventListener('change', () => { if (editing) renderDialogCat(); });
 
 form.addEventListener('submit', async (e) => {
   const ed = editing;
@@ -1185,8 +1231,10 @@ form.addEventListener('submit', async (e) => {
     await photos.add(imageId, ed.newBlob);
   }
   const cat = form.elements.cat.value;
+  // like alleen bij een eigen naam (niet op de ken-ik-al-lijst).
+  const like = catalogMatch(name) ? '' : form.elements.like.value;
   const choices = spotChoices();
-  m.updateProduct(state, ed.id, { name, cat, imageId, ...(ed.resetCount ? { useCount: 0 } : {}) });
+  m.updateProduct(state, ed.id, { name, cat, like, imageId, ...(ed.resetCount ? { useCount: 0 } : {}) });
   applySpotChoices(state, ed.id, choices);
   changed();
 });
