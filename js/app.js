@@ -13,7 +13,7 @@ import { getBackend } from './settings.js';
 import { initOnboarding, onInstallAvailable, promptInstall } from './onboarding.js';
 import { createPhotos, supabasePhotos } from './photos.js';
 import { parsePages, parseLine } from './import.js';
-import { matchRow, searchKnown } from './match.js';
+import { matchRow, searchKnown, candidates } from './match.js';
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -789,25 +789,75 @@ function renderHistory() {
 // impRows: [{ name, qty, match, pick (catalogusartikel of null), cat (zelf gekozen
 // categorie-id of null, alleen zonder pick), own (eigen naam
 // houden), off (niet toevoegen) }]. De rijen worden na elke keuze opnieuw getekend.
+// Hetzelfde venster dient ook voor "Producten indelen" (Instellingen): impMode
+// 'review'. Dan zijn de rijen je bestaande producten (r.product, r.start = de
+// beginstand), is er geen stap 1 en geen ✕, en slaat Opslaan alleen wijzigingen op.
 const impDlg = $('#import-dialog');
 let impRows = [];
+let impMode = 'import';
 const impStep = (n) => {
   for (const s of [1, 2, 3]) $(`#import-step${s}`).hidden = n !== s;
   for (const li of impDlg.querySelectorAll('.imp-steps li')) li.classList.toggle('on', Number(li.dataset.s) === n);
   $('#import-next').hidden = n !== 1;
-  $('#import-back').hidden = n !== 2;
+  $('#import-back').hidden = n !== 2 || impMode === 'review';
   $('#import-go').hidden = n !== 2;
   $('#import-cancel').hidden = n === 3;
   $('#import-finish').hidden = n !== 3;
 };
 closeOnBackdrop(impDlg); // ernaast tikken = Annuleren
 
+// Titel, stappen en knoptekst voor de modus: plakken (import) of indelen (review).
+function setImpMode(mode) {
+  impMode = mode;
+  const review = mode === 'review';
+  $('#import-title').textContent = review ? 'Producten indelen' : 'Plak je boodschappenlijst';
+  impDlg.querySelector('.imp-steps li[data-s="1"]').hidden = review;
+  impDlg.querySelector('.imp-steps li[data-s="2"]').textContent = review ? 'Indelen' : 'Nakijken';
+  $('#import-go').textContent = review ? 'Opslaan' : 'Toevoegen';
+}
+
 // Importvenster openen, eventueel met al geplakte tekst (plakken in het zoekveld).
 function openImport(text = '') {
+  setImpMode('import');
   $('#import-text').value = text;
   impStep(1);
   impDlg.showModal();
 }
+
+// Producten indelen (Instellingen): al je producten in het Nakijken-venster, met
+// hun huidige stand aan. Er verandert alleen wat de gebruiker zelf aantikt.
+function openReview() {
+  setImpMode('review');
+  impRows = Object.values(state.products).filter((p) => !p.deleted)
+    .sort((a, b) => a.name.localeCompare(b.name, 'nl')).map(reviewRow);
+  renderImport();
+  impStep(2);
+  impDlg.showModal();
+}
+$('#review-open').addEventListener('click', openReview);
+
+// Eén bestaand product als rij. Beginstand:
+// - naam staat precies op de ken-ik-al-lijst, zonder like: Gevonden, dat artikel aan
+//   (of "Categorie: …" als de gebruiker de categorie eerder zelf veranderde);
+// - met like: Klopt dit?, het like-artikel aan, eigen naam;
+// - anders: de huidige categorie aan ("Categorie: …"), met voorstellen ernaast
+//   (Klopt dit?) of zonder (Niet gevonden).
+function reviewRow(p) {
+  const r = { name: p.name, product: p, pick: null, cat: null, own: true, off: false, searching: false };
+  const item = !p.like && catalogMatch(p.name);
+  const likeItem = p.like ? catalogItem(p.like) : null;
+  if (item) {
+    r.match = { kind: 'found', had: true, product: p, options: [item] };
+    if (item.cat === p.cat) Object.assign(r, { pick: item, own: !sameName(p.name, item) }); else r.cat = p.cat;
+  } else {
+    const options = candidates(p.name).map((c) => c.item);
+    if (likeItem) r.pick = likeItem; else r.cat = p.cat;
+    r.match = options.length || likeItem ? { kind: 'choose', options } : { kind: 'none', options: [] };
+  }
+  r.start = rowState(r);
+  return r;
+}
+const rowState = (r) => `${r.pick?.name || ''}|${r.cat || ''}|${r.own}`;
 $('#import-open').addEventListener('click', () => openImport());
 $('#import-back').addEventListener('click', () => impStep(1));
 
@@ -837,7 +887,11 @@ function renderImport() {
   const choose = impRows.filter((r) => r.match.kind === 'choose');
   const none = impRows.filter((r) => r.match.kind === 'none');
   const had = found.filter((r) => r.match.had).length;
-  $('#import-summary').textContent = `${impRows.length} producten gelezen. ${found.length} staan op mijn ken-ik-al-lijst` +
+  const review = impMode === 'review';
+  if (review) {
+    $('#import-summary').textContent = `${impRows.length} producten. ${found.length} staan op mijn ken-ik-al-lijst. ` +
+      'Kijk de rest na: tik aan waar het op lijkt, of laat het zo. Wat aan staat, is hoe het nu is.';
+  } else $('#import-summary').textContent = `${impRows.length} producten gelezen. ${found.length} staan op mijn ken-ik-al-lijst` +
     (had ? ` (${had} had je al)` : '') + '. ' +
     (choose.length + none.length ? 'Kijk de rest hieronder na. Weet ik het zeker, dan staat mijn beste keuze al aan. Klopt die niet, tik dan een andere aan of zoek.' : 'Je hoeft niets na te kijken.');
   const group = (title, hint, rows, open, rowFn) => rows.length ? h('details', { class: 'imp-group', open },
@@ -847,13 +901,14 @@ function renderImport() {
   $('#import-review').replaceChildren(...[
     group('Klopt dit?', 'Tik op het product uit mijn ken-ik-al-lijst waar het op lijkt.', choose, true, impRow),
     group('Niet gevonden', 'Zoek in mijn ken-ik-al-lijst waar het op lijkt. Vind je niets, laat het dan leeg: dan leer ik het in de winkel.', none, true, impRow),
-    group('Gevonden', null, found, false, (r) => h('li', { class: r.off ? 'imp-row off' : 'imp-row' },
+    group('Gevonden', null, found, false, review ? impRow : (r) => h('li', { class: r.off ? 'imp-row off' : 'imp-row' },
       h('div', { class: 'imp-top' }, h('span', { class: 'imp-name' }, r.name), offBtn(r)))),
   ].filter(Boolean));
 }
 
-// ✕ = niet toevoegen; ↺ = toch toevoegen.
+// ✕ = niet toevoegen; ↺ = toch toevoegen. Niet bij Producten indelen.
 function offBtn(r) {
+  if (impMode === 'review') return null;
   return h('button', {
     type: 'button', class: 'icon-btn imp-off', title: r.off ? 'Toch toevoegen' : 'Niet toevoegen',
     'aria-label': `${r.name} ${r.off ? 'toch toevoegen' : 'niet toevoegen'}`,
@@ -893,15 +948,16 @@ function impRow(r) {
 
 // Welke naam het product krijgt, als voorbeeldregel: zo staat het straks in je
 // lijst (lichtgroen, met een leeg afvinkrondje). Geen knop of invulveld; de
-// link eronder wisselt naar de andere naam (r.own: eigen naam of die uit de lijst).
+// omlijnde knop eronder ("⇄ Gebruik …") wisselt naar de andere naam
+// (r.own: eigen naam of die uit de lijst).
 function namePreview(r) {
   const shown = r.own ? r.name : r.pick.name;
   const other = r.own ? r.pick.name : r.name;
   return h('div', { class: 'imp-names' },
     h('span', { class: 'hint' }, 'In je lijst:'),
     h('div', { class: 'imp-preview' }, h('span', { class: 'check', 'aria-hidden': 'true' }), h('span', {}, shown)),
-    h('button', { type: 'button', class: 'link-btn imp-other', onclick: () => { r.own = !r.own; renderImport(); } },
-      'Andere naam: ', h('b', {}, other)));
+    h('button', { type: 'button', class: 'imp-other', onclick: () => { r.own = !r.own; renderImport(); } },
+      h('span', { 'aria-hidden': 'true' }, '⇄ '), 'Gebruik ', h('b', {}, other)));
 }
 const sameName = (a, b) => m.compact(a) === m.compact(b.name);
 
@@ -926,8 +982,38 @@ function knownSearch(onPick, placeholder = 'Waar lijkt het op? Bijv. olie, koekj
   return h('div', { class: 'imp-searchbox' }, input, results, own);
 }
 
+// Producten indelen → Opslaan: alleen rijen die anders zijn dan hun beginstand.
+// - artikel + naam uit de lijst: hernoemen (heeft een ander product die naam al,
+//   dan eigen naam houden met like, zodat er geen dubbele namen ontstaan);
+// - artikel + eigen naam: like en categorie van dat artikel;
+// - zelf een categorie: die categorie, like weg.
+function saveReview() {
+  let n = 0;
+  const kept = []; // namen die niet konden wijzigen (bestaan al)
+  for (const r of impRows) {
+    if (rowState(r) === r.start) continue;
+    const p = r.product;
+    let ch = null;
+    if (r.pick && !r.own) {
+      const other = m.findProductByName(state, r.pick.name);
+      if (other && other.id !== p.id) { kept.push(r.pick.name); ch = { cat: r.pick.cat, like: r.pick.name }; }
+      else ch = { name: r.pick.name, cat: r.pick.cat, like: '' };
+    } else if (r.pick) ch = { cat: r.pick.cat, like: sameName(p.name, r.pick) ? '' : r.pick.name };
+    else if (r.cat) ch = { cat: r.cat, like: '' };
+    // Niets echt anders (bijv. hernoemen kon niet en like stond er al): niet opslaan.
+    if (!ch || Object.entries(ch).every(([k, v]) => (p[k] || '') === v)) continue;
+    m.updateProduct(state, p.id, ch);
+    n += 1;
+  }
+  if (n) changed();
+  $('#import-done').textContent = (n ? `${count(n, 'product', 'producten')} aangepast.` : 'Niets veranderd.') +
+    (kept.length ? ` ${kept.join(', ')} bestond al als product; daarom bleef de eigen naam staan.` : '');
+  impStep(3);
+}
+
 // Stap 2 → 3: toevoegen. Hoeveelheid uit de tekst gaat mee (recordQty).
 $('#import-go').addEventListener('click', () => {
+  if (impMode === 'review') { saveReview(); return; }
   const before = liveProductCount();
   let had = 0;
   for (const r of impRows) {

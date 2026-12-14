@@ -132,6 +132,15 @@
       </section>
       </div>
 
+      <!-- Producten indelen: hetzelfde venster als Nakijken bij plakken (app.js openReview). -->
+      <div id="group-products" class="settings-group products" data-key="group-products">
+        <h2 class="group-title"><span aria-hidden="true">🧺</span> Producten</h2>
+      <section class="panel fixed" data-key="products">
+        <p class="hint">Zeg per product waar het op lijkt en hoe het heet. Dan weet ik beter waar het in de winkel ligt.</p>
+        <button id="review-open" type="button" class="primary">Producten indelen…</button>
+      </section>
+      </div>
+
       <div id="group-family" class="settings-group family" data-key="group-family">
         <h2 class="group-title"><span aria-hidden="true">👪</span> Delen met je gezin</h2>
 
@@ -300,10 +309,11 @@
   </dialog>
 
   <!-- Plak je boodschappenlijst: 1 Plakken, 2 Nakijken, 3 Klaar (app.js, match.js).
-       Elk product wordt opgezocht in de ken-ik-al-lijst (catalog.js). -->
+       Elk product wordt opgezocht in de ken-ik-al-lijst (catalog.js).
+       Ook gebruikt voor Producten indelen (Instellingen): dan alleen Indelen en Klaar. -->
   <dialog id="import-dialog">
     <form method="dialog" class="dialog-form">
-      <h2>Plak je boodschappenlijst</h2>
+      <h2 id="import-title">Plak je boodschappenlijst</h2>
       <ol class="imp-steps" aria-label="Stappen">
         <li data-s="1">Plakken</li><li data-s="2">Nakijken</li><li data-s="3">Klaar</li>
       </ol>

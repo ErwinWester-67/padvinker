@@ -42,7 +42,9 @@ function buildIndex() {
 // Een samenstelling ("Smeerboter" → Boter) is nooit full.
 // Geeft [{ item, score, full }], hooguit max.
 export function candidates(name, max = 3) {
-  const words = nameWords(name);
+  // Tekst tussen haakjes telt hier mee ("Uien (rode)" → Rode uien). nameWords
+  // laat die normaal weg (opmerkingen), maar bij het opzoeken is het vaak de soort.
+  const words = nameWords(name.replace(/[()]/g, ' '));
   const score = new Map();
   const full = new Set();
   const add = (item, s, isFull = false) => {

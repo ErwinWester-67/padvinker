@@ -74,3 +74,10 @@ test('like: een eigen naam vindt de plek van een product waar hij op lijkt', () 
   assert.equal(info.source, 'like');
   assert.equal(info.spotId, spot.id);
 });
+
+test('haakjes: de tekst tussen haakjes telt mee bij het opzoeken', () => {
+  const r = matchRow(m.newState(), 'Uien (rode)');
+  assert.equal(r.kind, 'choose');
+  assert.equal(r.options[0].name, 'Rode uien');
+  assert.ok(r.full, 'dekt de hele naam');
+});

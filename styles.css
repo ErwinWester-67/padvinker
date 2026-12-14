@@ -269,13 +269,20 @@ textarea {
 .imp-howto { font-size: var(--fs-small); }
 .imp-howto p, .imp-howto ul { margin: 0 0 6px; }
 .imp-howto ul { padding-left: 20px; }
-.imp-review { max-height: 55vh; overflow-y: auto; }
+.imp-review { max-height: 55vh; overflow-y: auto; background: var(--bg); border-radius: 12px; padding: 0 8px; }
+.imp-review:focus { outline: none; } /* scrollvak krijgt focus bij openen; geen rand nodig */
 .imp-group { margin: 0 0 10px; }
 .imp-group summary { font-weight: 700; padding: 6px 0; cursor: pointer; border-bottom: 1px solid var(--line); }
 .imp-group summary .count { color: var(--muted); font-weight: 500; }
 .imp-group .hint { margin: 6px 0; }
-.imp-list { list-style: none; margin: 0; padding: 0; }
-.imp-row { padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.imp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+/* Elk product een eigen witte kaart, los van de grijze achtergrond van de lijst. */
+.imp-row {
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .06);
+}
+.imp-row .imp-name { font-size: calc(var(--fs-body) + 1px); }
 .imp-row.off .imp-name { color: var(--muted); text-decoration: line-through; }
 .imp-top { display: flex; align-items: center; gap: 8px; }
 .imp-name { flex: 1; font-weight: 600; }
@@ -291,7 +298,12 @@ textarea {
   font-weight: 600; cursor: default; user-select: none;
 }
 .imp-preview .check { width: 20px; height: 20px; border-width: 2px; border-color: color-mix(in srgb, var(--text) 35%, transparent); }
-.imp-other { padding: 2px; font-size: var(--fs-small); font-weight: 400; }
+/* "⇄ Gebruik …": omlijnde knop onder de voorbeeldregel, wisselt de naam. */
+.imp-other {
+  align-self: flex-start; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: var(--fs-small); background: var(--card);
+  border: 1px solid var(--line); color: var(--brand-text);
+}
 .imp-search {
   width: 100%; padding: 8px 10px; font: inherit; font-size: var(--fs-body); border-radius: 10px;
   border: 1px solid var(--line); background: var(--bg); color: var(--text); margin-bottom: 6px;
