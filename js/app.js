@@ -13,7 +13,7 @@ import { getBackend } from './settings.js';
 import { initOnboarding, onInstallAvailable, promptInstall } from './onboarding.js';
 import { createPhotos, supabasePhotos } from './photos.js';
 import { parsePages, parseLine } from './import.js';
-import { matchRow, searchKnown, candidates, vegaExtra } from './match.js';
+import { matchRow, searchKnown, candidates, vegaExtra, doubtOf } from './match.js';
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -209,28 +209,31 @@ function shopStoreId() {
 
 // Een bezoek telt de volgorde waarin je afvinkt; het begint bij het openen
 // van de winkelweergave of bij het kiezen van een andere winkel.
-// Bij een bezoek horen ook: spotIndex (plek waar je nu bent, als je plekken
-// onderweg vastlegt), assigned (toewijzingen van dit bezoek, om ongedaan te maken)
-// en moving (geselecteerde items bij Verplaatsen, anders null).
+// Bij een bezoek horen ook: spotIndex (plek waar je nu staat, bij Route
+// vastleggen), routeForm (invulveld bij de plekken: null, 'new' of 'rename'),
+// assigned (toewijzingen van dit bezoek, om ongedaan te maken) en moving
+// (geselecteerde items bij Verplaatsen, anders null).
 function startShopVisit() {
   const id = shopStoreId();
   const open = m.listItems(state).filter((i) => !i.checked).length;
-  visit = id ? { ...m.startVisit(id, open), spotIndex: 0, assigned: [], moving: null } : null;
-  // Eerste bezoek aan een winkel zonder plekken: vragen of je ze onderweg wilt vastleggen.
+  visit = id ? { ...m.startVisit(id, open), spotIndex: 0, routeForm: null, assigned: [], moving: null } : null;
+  // Eerste bezoek aan een winkel zonder plekken: vragen of je de route wilt vastleggen.
   const store = id && state.stores[id];
   if (store && !store.spots.length && open && !localStorage.getItem(ASKED_KEY + id)) {
     localStorage.setItem(ASKED_KEY + id, '1');
-    if (confirm(`Plekken onderweg vastleggen in ${store.name}?\n\nTik in de winkel op "Volgende plek" als je bij een volgende plek komt (een gangpad, de kassa, de slagerij). Wat je afvinkt, onthoudt Padvinker op die plek.\n\nOK = ja\nAnnuleren = nee, alleen de volgorde leren`)) {
+    if (confirm(`Route vastleggen in ${store.name}?\n\nTik in de winkel aan bij welke plek je staat, zoals een gangpad, de kassa of de slagerij. Vink dan af wat je daar pakt: zo onthoudt Padvinker waar het ligt.\n\nOK = ja\nAnnuleren = nee, alleen de volgorde leren`)) {
       setSpotMode(true);
     }
   }
 }
 
-// ---------- Plekken onderweg vastleggen (manier B) ----------
-// Aan of uit per winkel (per apparaat onthouden). De balk "‹ Vorige · plek ·
-// Volgende plek ›" bepaalt waar je bent; toggleInShop geeft wat je afvinkt die
-// plek (m.assignSpot). Bij "Klaar met boodschappen" volgt een samenvatting met
-// de keuze om alles van dit bezoek ongedaan te maken (m.undoAssigns).
+// ---------- Route vastleggen (manier B) ----------
+// Aan of uit per winkel (per apparaat onthouden). Bovenaan staan alle plekken
+// als knopjes in routevolgorde; de aangetikte is waar je staat (visit.spotIndex).
+// toggleInShop geeft wat je afvinkt die plek (m.assignSpot). "+ Nieuwe plek"
+// voegt een plek toe direct na de plek waar je stond (m.addSpotAfter); nog eens
+// tikken op de gekozen plek = naam aanpassen. Bij "Klaar met boodschappen" volgt
+// een samenvatting per plek, waarin je kunt uitvinken wat niet klopt.
 const SPOTMODE_KEY = 'padvinker.spotMode.';
 const ASKED_KEY = 'padvinker.askedSpots.';
 const spotMode = () => !!visit && localStorage.getItem(SPOTMODE_KEY + visit.storeId) === '1';
@@ -239,9 +242,9 @@ const curSpot = () => (spotMode() ? state.stores[visit.storeId]?.spots[visit.spo
 function setSpotMode(on) {
   if (!visit) return;
   localStorage.setItem(SPOTMODE_KEY + visit.storeId, on ? '1' : '0');
-  const store = state.stores[visit.storeId];
-  if (on && !store.spots.length) m.addSpot(state, store.id, 'Plek 1'); // naam pas je zo aan
   visit.spotIndex = 0;
+  // Nog geen plekken: meteen het invulveld voor de eerste plek.
+  visit.routeForm = on && !state.stores[visit.storeId].spots.length ? 'new' : null;
 }
 
 // Uitleg (ⓘ): één sheet in index.html (#help-sheet), te openen in Wijzigen en
@@ -251,35 +254,71 @@ for (const b of document.querySelectorAll('[data-help]')) b.addEventListener('cl
 helpSheet.querySelector('.help-close').addEventListener('click', () => helpSheet.close());
 helpSheet.addEventListener('click', (e) => { if (e.target === helpSheet) helpSheet.close(); });
 
+// Balk "Route vastleggen" tekenen: plekken als knopjes, het invulveld (nieuw of
+// hernoemen), stap 2 met de naam van de plek, en de uitleg zolang je in dit
+// bezoek nog niets hebt afgevinkt.
 function renderSpotBar(storeId) {
   const on = !!storeId && spotMode();
   $('#shop-tools').hidden = !storeId;
-  $('#spot-mode').textContent = on ? 'Stoppen met plekken vastleggen' : 'Plekken onderweg vastleggen';
+  $('#spot-mode').textContent = on ? 'Stoppen met route vastleggen' : '📍 Route vastleggen';
   $('#spot-bar').hidden = !on;
   if (!on) return;
   const spots = state.stores[storeId].spots;
   visit.spotIndex = Math.max(0, Math.min(visit.spotIndex, spots.length - 1));
-  const last = visit.spotIndex >= spots.length - 1;
-  $('#spot-pos').textContent = `Je bent bij plek ${visit.spotIndex + 1} van ${spots.length}`;
-  if (document.activeElement !== $('#spot-name')) $('#spot-name').value = curSpot()?.name || '';
-  $('#spot-prev').disabled = visit.spotIndex === 0;
-  $('#spot-next').textContent = last ? '+ Volgende plek ›' : 'Volgende plek ›';
-  $('#spot-next').title = last ? 'Nieuwe plek toevoegen (naam pas je aan in het veld)' : 'Naar de volgende plek in de route';
+  const cur = curSpot();
+  $('#route-empty').hidden = spots.length > 0;
+  $('#route-spots').replaceChildren(
+    ...spots.map((sp, i) => h('button', {
+      type: 'button', class: i === visit.spotIndex ? 'chip on' : 'chip', 'aria-pressed': String(i === visit.spotIndex),
+      title: i === visit.spotIndex ? 'Tik nog eens om de naam aan te passen' : null,
+      onclick: () => {
+        // Nog eens op de gekozen plek: naam aanpassen; anders: daar sta je nu.
+        if (i === visit.spotIndex) visit.routeForm = visit.routeForm === 'rename' ? null : 'rename';
+        else { visit.spotIndex = i; visit.routeForm = null; }
+        render();
+        if (visit.routeForm) $('#route-name').focus();
+      },
+    }, sp.name)),
+    h('button', { type: 'button', class: 'chip ghost', onclick: () => {
+      visit.routeForm = visit.routeForm === 'new' ? null : 'new';
+      render();
+      if (visit.routeForm) $('#route-name').focus();
+    } }, '+ Nieuwe plek'));
+  // Invulveld: nieuwe plek (leeg, Toevoegen) of naam aanpassen (ingevuld, Bewaren).
+  const form = visit.routeForm;
+  $('#route-form').hidden = !form;
+  if (form && document.activeElement !== $('#route-name')) {
+    $('#route-name').value = form === 'rename' ? cur?.name || '' : '';
+  }
+  $('#route-name').placeholder = 'Naam, bijv. Gangpad 4 of Kassa';
+  $('#route-save').textContent = form === 'rename' ? 'Bewaren' : 'Toevoegen';
+  $('#route-here').replaceChildren(...(cur
+    ? ['2. Vink af wat je hier in je mandje doet. Ik onthoud dat het op de plek ', h('b', {}, cur.name), ' ligt.']
+    : []));
+  $('#route-here').hidden = !cur;
+  for (const el of document.querySelectorAll('#spot-bar .route-more')) el.hidden = visit.assigned.length > 0;
 }
 $('#spot-mode').addEventListener('click', () => { setSpotMode(!spotMode()); changed(); });
-$('#spot-prev').addEventListener('click', () => { if (visit) { visit.spotIndex -= 1; render(); } });
-$('#spot-next').addEventListener('click', () => {
+// Toevoegen: nieuwe plek direct na de huidige (leeg = "Plek N"), en daar sta je
+// dan. Bewaren: de gekozen plek krijgt de nieuwe naam.
+$('#route-form').addEventListener('submit', (e) => {
+  e.preventDefault();
   if (!visit) return;
-  const spots = state.stores[visit.storeId].spots;
-  if (visit.spotIndex >= spots.length - 1) m.addSpot(state, visit.storeId, `Plek ${spots.length + 1}`);
-  visit.spotIndex += 1;
+  const store = state.stores[visit.storeId];
+  const name = $('#route-name').value.trim();
+  if (visit.routeForm === 'rename') {
+    const sp = curSpot();
+    if (sp && name) m.renameSpot(state, store.id, sp.id, name);
+  } else {
+    const at = store.spots.length ? visit.spotIndex : -1;
+    m.addSpotAfter(state, store.id, name || `Plek ${store.spots.length + 1}`, at);
+    visit.spotIndex = at + 1;
+  }
+  visit.routeForm = null;
+  $('#route-name').blur();
   changed();
 });
-$('#spot-name').addEventListener('change', (e) => {
-  const sp = curSpot();
-  if (sp && e.target.value.trim()) { m.renameSpot(state, visit.storeId, sp.id, e.target.value); changed(); }
-});
-$('#spot-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+$('#route-cancel').addEventListener('click', () => { if (visit) { visit.routeForm = null; render(); } });
 
 // Verplaatsen: geselecteerde items uit het mandje naar een andere plek
 // (elk product krijgt die eigen plek; Ongedaan maken bij Klaar kan nog steeds).
@@ -318,6 +357,49 @@ function setStoreId(id) {
   localStorage.setItem(STORE_KEY, id);
   if (currentView === 'shop') startShopVisit();
   render();
+}
+
+// ---------- Eerst een winkel ----------
+// Zonder winkel kan Padvinker de lijst niet op routevolgorde zetten. Zolang er
+// geen winkel is, tonen Boodschappenlijst en In de winkel alleen de kaart
+// "Eerst je winkel" (storeFirstCard); de rest is verborgen via body.no-store
+// (styles.css, gezet in render). De wizard heeft dezelfde vraag als eigen stap
+// (onboarding.js, stap "store"). Met een koppeling staat er een zin bij dat de
+// winkel ook bij de rest van het gezin komt.
+const hasStore = () => m.listStores(state).length > 0;
+function addFirstStore(name) {
+  const s = m.addStore(state, name);
+  localStorage.setItem(STORE_KEY, s.id);
+  if (currentView === 'shop') startShopVisit();
+  changed();
+}
+function storeFirstCard() {
+  const input = h('input', {
+    autocapitalize: 'sentences', autocomplete: 'off', enterkeyhint: 'done',
+    placeholder: 'Bijv. Jumbo', 'aria-label': 'Naam van je winkel',
+  });
+  const form = h('form', {
+    class: 'inline-form', onsubmit: (e) => {
+      e.preventDefault();
+      const name = input.value.trim();
+      if (!name) { input.focus(); return; }
+      input.value = '';
+      addFirstStore(name);
+    },
+  }, input, h('button', { class: 'primary' }, 'Toevoegen'));
+  return h('section', { class: 'panel fixed store-first' },
+    h('h2', { class: 'panel-title' }, 'Eerst je winkel'),
+    h('p', {}, 'Padvinker zet je boodschappenlijst op volgorde van je route door de winkel. Daarvoor moet ik eerst weten in welke winkel je je boodschappen doet.'),
+    form,
+    h('p', { class: 'hint' }, 'Doe je boodschappen in meer winkels? Die voeg je later toe bij ⚙ → Winkels en plekken. Plekken, zoals gangpaden, hoeven nu nog niet: die leg je vast als je in de winkel bent.'),
+    h('p', { class: 'hint store-first-family' }, 'De winkel komt ook bij de rest van je gezin.'));
+}
+$('#view-compose').prepend(storeFirstCard());
+$('#view-shop').prepend(storeFirstCard());
+// Klasse no-store en de gezinszin bijwerken (bij elke render).
+function renderStoreFirst() {
+  document.body.classList.toggle('no-store', !hasStore());
+  for (const p of document.querySelectorAll('.store-first-family')) p.hidden = !getBackend();
 }
 
 // Rij winkelknopjes ("Winkel: [AH] [Jumbo]"), zelfde als in Instellingen.
@@ -459,7 +541,6 @@ function renderShop() {
   const storeId = shopStoreId();
   renderStoreBar($('#shop-stores'));
   $('#shop-stores').hidden = !list.length;
-  $('#shop-nostore').hidden = !!storeId;
   $('#shop-panel').hidden = !storeId;
   const items = storeId ? m.listItems(state) : [];
   const open = m.sortForStore(state, storeId, items.filter((i) => !i.checked));
@@ -854,9 +935,10 @@ function reviewRow(p) {
     r.match = { kind: 'found', had: true, product: p, options: [item] };
     if (item.cat === p.cat) Object.assign(r, { pick: item, own: !sameName(p.name, item) }); else r.cat = p.cat;
   } else {
-    const options = vegaExtra(p.name, candidates(p.name).map((c) => c.item));
+    const c = candidates(p.name);
+    const options = vegaExtra(p.name, c.map((x) => x.item));
     if (likeItem) r.pick = likeItem; else r.cat = p.cat;
-    r.match = options.length || likeItem ? { kind: 'choose', options } : { kind: 'none', options: [] };
+    r.match = options.length || likeItem ? { kind: 'choose', options, doubt: doubtOf(c, options) } : { kind: 'none', options: [] };
   }
   r.start = rowState(r);
   return r;
@@ -906,18 +988,26 @@ function renderImport() {
     group('Klopt dit?', 'Tik op het product uit mijn ken-ik-al-lijst waar het op lijkt.', choose, true, impRow),
     group('Niet gevonden', 'Zoek in mijn ken-ik-al-lijst waar het op lijkt. Vind je niets, laat het dan leeg: dan leer ik het in de winkel.', none, true, impRow),
     group('Gevonden', null, found, false, review ? impRow : (r) => h('li', { class: r.off ? 'imp-row off' : 'imp-row' },
-      h('div', { class: 'imp-top' }, h('span', { class: 'imp-name' }, r.name), offBtn(r)))),
+      h('div', { class: 'imp-top' }, h('span', { class: 'imp-name' }, r.name), offBtn(r)), offLine(r))),
   ].filter(Boolean));
 }
 
-// ✕ = niet toevoegen; ↺ = toch toevoegen. Niet bij Producten indelen.
+// Overslaan = deze regel niet toevoegen (rechtsboven op de kaart). Een
+// overgeslagen kaart toont eronder "Overgeslagen · Toch toevoegen" (offLine).
+// Niet bij Producten indelen.
 function offBtn(r) {
-  if (impMode === 'review') return null;
+  if (impMode === 'review' || r.off) return null;
   return h('button', {
-    type: 'button', class: 'icon-btn imp-off', title: r.off ? 'Toch toevoegen' : 'Niet toevoegen',
-    'aria-label': `${r.name} ${r.off ? 'toch toevoegen' : 'niet toevoegen'}`,
-    onclick: () => { r.off = !r.off; renderImport(); },
-  }, r.off ? '↺' : '✕\uFE0E');
+    type: 'button', class: 'link-btn imp-off', 'aria-label': `${r.name} overslaan`,
+    onclick: () => { r.off = true; renderImport(); },
+  }, 'Overslaan');
+}
+function offLine(r) {
+  if (!r.off) return null;
+  return h('p', { class: 'imp-cat' }, 'Overgeslagen · ', h('button', {
+    type: 'button', class: 'link-btn', 'aria-label': `${r.name} toch toevoegen`,
+    onclick: () => { r.off = false; renderImport(); },
+  }, 'Toch toevoegen'));
 }
 
 // Eén rij bij Klopt dit? / Niet gevonden: voorstellen als knopjes, zoeken, en
@@ -926,7 +1016,8 @@ function impRow(r) {
   const choose = (item) => { r.pick = r.pick === item ? null : item; r.cat = null; r.own = !sameName(r.name, item); renderImport(); };
   // Zelf een categorie (r.cat). Dan geen product uit de lijst (dat brengt zijn
   // eigen categorie mee), wel de eigen naam.
-  const setCat = (cat) => { Object.assign(r, { cat, pick: null, searching: false }); renderImport(); };
+  // catChosen = zelf gekozen (wijzig of zoeken): dan geen melding "Niets gekozen" meer.
+  const setCat = (cat) => { Object.assign(r, { cat, catChosen: true, pick: null, searching: false }); renderImport(); };
   const chooseCat = async () => {
     const cat = await pickCategory({ name: r.name, current: rowCat(r).id });
     if (cat) setCat(cat);
@@ -955,12 +1046,33 @@ function impRow(r) {
   const c = rowCat(r);
   return h('li', { class: r.off ? 'imp-row off' : 'imp-row' },
     h('div', { class: 'imp-top' }, h('span', { class: 'imp-name' }, r.name), offBtn(r)),
+    offLine(r),
     // Vaste regel onder de naam: welke categorie het product krijgt, en wijzig.
     r.off ? null : h('p', { class: 'imp-cat' }, 'Categorie: ', h('b', {}, c.name), c.guess ? ' (gok)' : '', ' · ',
       h('button', { type: 'button', class: 'link-btn', onclick: chooseCat, 'aria-label': `Categorie van ${r.name} wijzigen` }, 'wijzig')),
     r.off ? null : h('div', { class: 'chips imp-chips' }, chips),
+    r.off || r.pick || r.catChosen || searchOpen ? null : doubtNote(r, c),
     search,
     r.off || !r.pick || sameName(r.name, r.pick) ? null : namePreview(r));
+}
+
+// Grijze regel "Niets gekozen" als er voorstellen zijn maar niets aan staat:
+// waarom Padvinker twijfelt (r.match.doubt, zie doubtOf in match.js), wat je
+// kunt doen, en wat er gebeurt als je niets doet. c = rowCat(r).
+function doubtNote(r, c) {
+  const d = r.match.doubt;
+  if (!d) return null;
+  const why = {
+    part: `${d.a} is maar een deel van de naam, dus ik weet het niet zeker.`,
+    tie: `${d.a} en ${d.b} passen allebei even goed.`,
+    typo: 'ik vond alleen iets als ik een tikfout aanneem.',
+    vega: 'ik vond niets precies; Vleesvervanger is een algemene keus voor vega.',
+    likely: `${d.a} past waarschijnlijk, maar staat nu niet aan.`,
+  }[d.kind];
+  const act = d.kind === 'tie' || d.kind === 'typo' ? 'Tik aan wat klopt' : 'Tik het aan als het klopt';
+  const rest = impMode === 'review' ? `blijft het ${c.name}` : `wordt het ${c.name}${c.guess ? ' (gok)' : ''}`;
+  return h('p', { class: 'hint imp-doubt' }, h('b', {}, 'Niets gekozen: '), why,
+    ` ${act}, zoek iets anders, of kies bij wijzig zelf een categorie. Doe je niets, dan ${rest}.`);
 }
 
 // Categorie die een rij krijgt: van het gekozen product, anders de zelf gekozen,
@@ -1090,6 +1202,7 @@ function qtyField(item) {
 // ---------- Alles opnieuw tekenen ----------
 function render() {
   applyCollapsed();
+  renderStoreFirst();
   if (currentView === 'compose') renderCompose();
   if (currentView === 'shop') renderShop();
   if (currentView === 'settings') stores.render();
@@ -1212,7 +1325,7 @@ function renderDialogCat() {
     if (cat) { form.elements.cat.value = cat; if (cat !== catalogMatch(like)?.cat) form.elements.like.value = ''; renderDialogCat(); renderSpotPickers(); }
   }));
   $('#cat-why').textContent = known
-    ? 'Staat op mijn ken-ik-al-lijst, dus de categorie weet ik al. Die helpt mij bij bepalen waar het ligt.'
+    ? 'Staat op mijn ken-ik-al-lijst, dus de categorie heb ik daarmee gevonden. Die helpt mij bij bepalen waar het ligt.'
     : 'Zeg op welk product uit mijn ken-ik-al-lijst dit lijkt: dan neem ik de categorie over. Dat helpt mij bij bepalen waar het ligt.';
 }
 
@@ -1390,6 +1503,8 @@ sync.syncNow();
 const onboarding = initOnboarding({
   hasData: () => Object.values(state.products).some((p) => !p.deleted),
   onStart: startWith,
+  hasStore,
+  addStore: addFirstStore,
   onLinked: () => { adapter.reset(); sync.restart(); if (currentView === 'settings') settings.render(); },
   // Eigenaar: naar Instellingen, bij Waar bewaren we onze lijst → Geavanceerd.
   onOwner: () => {

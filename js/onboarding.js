@@ -4,7 +4,8 @@
 //    Nodig omdat de app op het beginscherm een eigen opslag heeft.
 // 2. Welkomstwizard bij de eerste start: uitgenodigd (plakken → wachtwoord),
 //    een eigen lijst, of zelf instellen (eigenaar).
-// 3. Bij een eigen lijst daarna: "Heb je al een boodschappenlijst?" met
+// 3. Bij een eigen lijst daarna, als er nog geen winkel is: "In welke winkel doe
+//    je je boodschappen?" (stap store). Dan: "Heb je al een boodschappenlijst?" met
 //    plakken (import, met de ken-ik-al-lijst) of zelf typen. Gezinsleden slaan dit over:
 //    hun lijst komt van de eigenaar. De eigenaar gaat eerst naar Instellingen en
 //    ziet dezelfde keuzes daarna in de lege lijst (app.js, #start-help).
@@ -60,7 +61,8 @@ export async function promptInstall() {
 
 // ---------- Welkom en wizard ----------
 // ctx = { hasData: () => bool, onLinked: () => void, onOwner: () => void,
-//         onStart: (kind: 'paste' | 'type') => void }
+//         onStart: (kind: 'paste' | 'type') => void,
+//         hasStore: () => bool, addStore: (name) => void }
 export function initOnboarding(ctx) {
   const wiz = $('#wizard');
   let inviteText = '';      // de koppellink uit de adresbalk (of geplakt)
@@ -103,7 +105,11 @@ export function initOnboarding(ctx) {
 
   // ----- Wizard -----
   function step(name) {
+    // Eerst een winkel: zonder winkel komt "Heb je al een boodschappenlijst?" pas
+    // na de stap "In welke winkel doe je je boodschappen?".
+    if (name === 'list' && !ctx.hasStore()) name = 'store';
     for (const s of wiz.querySelectorAll('[data-step]')) s.hidden = s.dataset.step !== name;
+    if (name === 'store') setTimeout(() => $('#wiz-store').focus(), 0);
     if (name === 'paste') {
       $('#wiz-link').value = inviteText;
       checkPasted();
@@ -131,6 +137,16 @@ export function initOnboarding(ctx) {
 
   $('#wiz-invited').addEventListener('click', () => step('paste'));
   $('#wiz-own').addEventListener('click', () => step('list'));
+  // Winkel invullen → Verder: winkel aanmaken (app.js addFirstStore), dan de lijst-stap.
+  $('#wiz-store-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = $('#wiz-store');
+    const name = input.value.trim();
+    if (!name) { input.focus(); return; }
+    ctx.addStore(name);
+    input.value = '';
+    step('list');
+  });
   for (const b of wiz.querySelectorAll('[data-step="list"] [data-start]')) {
     b.addEventListener('click', () => { closeWizard(); ctx.onStart(b.dataset.start); });
   }

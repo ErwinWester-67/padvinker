@@ -285,11 +285,17 @@ textarea {
 .imp-row .imp-name { font-size: calc(var(--fs-body) + 1px); }
 .imp-row.off .imp-name { color: var(--muted); text-decoration: line-through; }
 .imp-top { display: flex; align-items: center; gap: 8px; }
+/* Overslaan: klein grijs tekstknopje rechtsboven op de kaart (offBtn in app.js). */
+.imp-off { padding: 2px 0; font-size: var(--fs-small); font-weight: 400; color: var(--muted); }
+.imp-row .imp-cat .link-btn { padding: 0 2px; font-size: inherit; }
 .imp-name { flex: 1; font-weight: 600; }
 /* Vaste regel onder de naam: "Categorie: Vegetarisch · wijzig" (impRow in app.js). */
 .imp-cat { margin: -4px 0 0; font-size: var(--fs-small); color: var(--muted); }
 .imp-cat b { font-weight: 600; color: var(--text); }
 .imp-cat .link-btn { padding: 0 2px; font-size: inherit; }
+/* Grijze regel "Niets gekozen: …" onder de knopjes (doubtNote in app.js). */
+.imp-doubt { margin: 0; }
+.imp-doubt b { font-weight: 600; }
 .imp-chips { margin: 0; }
 .chip.ghost { border-style: dashed; color: var(--muted); }
 /* Voorbeeldregel "In je lijst als:" (namePreview in app.js): lichtgroen, geen knop. */
@@ -573,9 +579,10 @@ body.welcome-open { overflow: hidden; }
 .invite-start { display: grid; gap: 6px; justify-items: start; }
 .invite-start .hint { margin: 0; }
 
-/* Groep "Opnieuw beginnen" onderaan Instellingen: wit, inklapbaar, rode omlijnde knop. */
-.settings-group.reset-box { background: var(--card); }
-.reset-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+/* Paneel "Opnieuw beginnen" in de groep Producten: inklapbaar, rood streepje
+   bij de kop (het gevaarlijke deel), knoppen op hun eigen breedte. */
+.reset-panel > .panel-title { border-left-color: var(--danger); }
+.reset-panel > .panel-body { align-items: flex-start; }
 .reset-panel .hint { margin: 0; }
 .reset-list { margin: 0 0 8px; padding-left: 20px; }
 .reset-copy { margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
@@ -743,21 +750,20 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 
 /* ---------- Categorie nakijken (release 5) ---------- */
 
-/* ---------- Plekken onderweg vastleggen; Verplaatsen (release 6) ---------- */
+/* ---------- Route vastleggen; Verplaatsen ---------- */
+/* Balk bovenaan In de winkel (renderSpotBar in app.js): blijft staan tijdens het
+   scrollen, zodat je onderweg altijd een plek kunt aantikken. */
 .spot-bar {
-  position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 8px;
-  margin: 0 0 12px; padding: 8px; border-radius: 14px;
+  position: sticky; top: 0; z-index: 4; display: flex; flex-direction: column; gap: 8px;
+  margin: 0 0 12px; padding: 10px 12px; border-radius: 14px;
   background: var(--card); border: 2px solid var(--shop-text, var(--brand)); box-shadow: 0 2px 10px rgb(0 0 0 / .1);
 }
-.spot-bar button { flex: none; padding: 10px 10px; font-size: var(--fs-small); font-weight: 600; }
-.spot-bar button:disabled { opacity: .35; }
-.spot-cur { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.spot-pos { font-size: 12px; color: var(--muted); text-align: center; }
-#spot-name {
-  width: 100%; min-width: 0; padding: 6px 8px; font: inherit; font-weight: 700; text-align: center;
-  border: 1px solid transparent; border-radius: 8px; background: var(--bg); color: var(--text);
-}
-#spot-name:focus { border-color: var(--line); outline: none; }
+.route-title { margin: 0; font-size: var(--fs-body); font-weight: 700; }
+.route-step, .spot-bar .hint { margin: 0; font-size: var(--fs-small); }
+.route-step b { font-weight: 700; }
+.route-spots { margin: 0; }
+.spot-bar .inline-form { margin: 0; }
+.spot-bar .inline-form input { background: var(--bg); }
 .move-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 .move-hint { flex-basis: 100%; font-size: var(--fs-small); color: var(--muted); }
 .move-bar select { flex: 1; min-width: 0; }
@@ -796,3 +802,11 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 .visit-item .cat-chip { margin-left: auto; }
 #visit-summary .hint { margin: 0; }
 #visit-none { align-self: flex-start; }
+
+/* ---------- Eerst een winkel (storeFirstCard in app.js) ----------
+   Zonder winkel (body.no-store) tonen Boodschappenlijst en In de winkel alleen
+   de kaart "Eerst je winkel"; met een winkel is die kaart weg. */
+body:not(.no-store) .store-first { display: none; }
+body.no-store #view-compose > :not(.store-first),
+body.no-store #view-shop > :not(.store-first) { display: none !important; }
+.store-first p { margin: 0; }

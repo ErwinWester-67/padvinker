@@ -408,6 +408,15 @@ export function addSpot(state, storeId, name, t = Date.now()) {
   return spot;
 }
 
+// Nieuwe spot direct ná de spot op plaats index (Route vastleggen: je loopt van
+// de plek waar je stond naar de nieuwe). index -1 = vooraan. Gebruikt moveSpotTo,
+// zodat pos van de spots die opschuiven ook gewist wordt. Geeft de nieuwe spot.
+export function addSpotAfter(state, storeId, name, index, t = Date.now()) {
+  const spot = addSpot(state, storeId, name, t);
+  moveSpotTo(state, storeId, spot.id, index + 1, t);
+  return spot;
+}
+
 // Spot een stap naar voren/achteren (delta -1/+1) of naar een plaats (slepen).
 // Een geleerde pos is absoluut (0..1) en schuift niet mee met de spot. Daarom
 // wissen we pos van producten in de spots die van plaats veranderen: die volgen

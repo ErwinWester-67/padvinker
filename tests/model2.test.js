@@ -485,3 +485,14 @@ test('normalizeState schema 3: catSpot wordt eigen plekken', () => {
   assert.equal(mixed.placement[`${st.id}|${melk.id}`].spotId, g1.id);
   assert.deepEqual(mixed.stores[st.id].catSpot, {});
 });
+
+test('addSpotAfter: nieuwe plek direct na de huidige (Route vastleggen)', () => {
+  const { s, st, g1, g2, g3 } = shop();
+  const n = m.addSpotAfter(s, st.id, 'kassa', 0); // na g1
+  assert.deepEqual(s.stores[st.id].spots.map((x) => x.id), [g1.id, n.id, g2.id, g3.id]);
+  assert.equal(n.name, 'Kassa', 'hoofdletter');
+  const last = m.addSpotAfter(s, st.id, 'Uitgang', 3); // na de laatste = achteraan
+  assert.equal(s.stores[st.id].spots.at(-1).id, last.id);
+  const first = m.addSpotAfter(s, st.id, 'Ingang', -1); // -1 = vooraan
+  assert.equal(s.stores[st.id].spots[0].id, first.id);
+});

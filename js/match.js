@@ -120,9 +120,26 @@ export function matchRow(state, name) {
   // Vleesvervanger als extra keuze telt niet mee voor strong/full (staat nooit al aan).
   const options = vegaExtra(name, c.map((x) => x.item));
   if (!options.length) return { kind: 'none', options: [] };
-  if (!c.length) return { kind: 'choose', options, strong: false, full: false };
+  const doubt = doubtOf(c, options);
+  if (!c.length) return { kind: 'choose', options, strong: false, full: false, doubt };
   const strong = (c[0].score >= 110 || c[0].full) && (c.length === 1 || c[0].score > c[1].score);
-  return { kind: 'choose', options, strong, full: c[0].full };
+  return { kind: 'choose', options, strong, full: c[0].full, doubt };
+}
+
+// Waarom staat er geen voorstel al aan? Voor de grijze regel "Niets gekozen"
+// in het import-venster. c = candidates() (met score), options = de knopjes.
+//   { kind: 'vega' }          alleen Vleesvervanger (extra keuze), niets precies
+//   { kind: 'typo', a }       alleen gevonden met een tikfout (score 40)
+//   { kind: 'tie', a, b }     de eerste twee scoren gelijk
+//   { kind: 'part', a }       de beste dekt maar een deel van de naam
+//   { kind: 'likely', a }     de beste is duidelijk (zou al aan staan), maar is uitgezet
+export function doubtOf(c, options) {
+  if (!c.length) return options.length ? { kind: 'vega' } : null;
+  const a = c[0].item.name;
+  if (c[0].score <= 40) return { kind: 'typo', a };
+  if (c[1] && c[1].score === c[0].score) return { kind: 'tie', a, b: c[1].item.name };
+  if (c[0].score < 110 && !c[0].full) return { kind: 'part', a };
+  return { kind: 'likely', a };
 }
 
 // Zoeken in de ken-ik-al-lijst (zoekveld bij "Waar lijkt het op?"):

@@ -63,18 +63,27 @@
 
     <section id="view-shop" class="view" hidden>
       <div id="shop-stores" class="store-bar"></div>
-      <p id="shop-nostore" class="empty" hidden>Nog geen winkel. Maak er een aan bij Instellingen, met de plekken in de volgorde waarin je loopt.</p>
       <button id="manage-stores" type="button" class="link-btn">Winkels en plekken instellen</button>
-      <!-- Plekken onderweg vastleggen (manier B): wat je afvinkt, krijgt de plek waar je bent -->
+      <!-- Route vastleggen (manier B): tik aan waar je staat; wat je afvinkt, krijgt die plek.
+           Getekend door renderSpotBar in app.js. De uitleg (.route-more) staat er tot je
+           in dit bezoek iets afvinkt; daarna blijven de plekken en stap 2 staan. -->
       <div id="shop-tools" class="shop-tools" hidden>
-        <button id="spot-mode" type="button" class="link-btn">Plekken onderweg vastleggen</button>
+        <button id="spot-mode" type="button" class="link-btn">📍 Route vastleggen</button>
         <button type="button" class="link-btn help-btn" data-help aria-label="Hoe werkt de volgorde?" title="Hoe werkt de volgorde?">ⓘ</button>
       </div>
       <div id="spot-bar" class="spot-bar" hidden>
-        <button id="spot-prev" type="button">‹ Vorige</button>
-        <div class="spot-cur"><span id="spot-pos" class="spot-pos"></span>
-          <input id="spot-name" autocapitalize="sentences" autocomplete="off" aria-label="Naam van de plek waar je nu bent"></div>
-        <button id="spot-next" type="button">Volgende plek ›</button>
+        <h3 class="route-title">Route vastleggen</h3>
+        <p class="route-step route-more">1. Tik aan waar je nu staat, of voeg een nieuwe plek toe.</p>
+        <p id="route-empty" class="hint" hidden>Nog geen plekken. Voeg de plek toe waar je nu staat, bijvoorbeeld Ingang of Groente.</p>
+        <div id="route-spots" class="chips route-spots" role="group" aria-label="Waar sta je nu?"></div>
+        <form id="route-form" class="inline-form" hidden>
+          <input id="route-name" autocapitalize="sentences" autocomplete="off" enterkeyhint="done" aria-label="Naam van de plek">
+          <button id="route-save" class="primary">Toevoegen</button>
+          <button id="route-cancel" type="button">Annuleren</button>
+        </form>
+        <p id="route-here" class="route-step"></p>
+        <p class="route-step route-more">3. Loop je verder, tik dan de volgende plek aan.</p>
+        <p class="hint route-more">Bij <i>Klaar met boodschappen</i> zie je per plek wat ik heb onthouden. Klopt er iets niet, vink het daar dan uit.</p>
       </div>
       <section id="shop-panel" class="panel fixed">
         <h2 class="panel-title">Nog te halen <span id="shop-count" class="count"></span></h2>
@@ -135,9 +144,19 @@
       <!-- Producten indelen: hetzelfde venster als Nakijken bij plakken (app.js openReview). -->
       <div id="group-products" class="settings-group products" data-key="group-products">
         <h2 class="group-title"><span aria-hidden="true">🧺</span> Producten</h2>
+      <!-- Twee onderdelen, elk een eigen paneel met kop: indelen (altijd open) en
+           Opnieuw beginnen (inklapbaar, rood streepje; alleen de eigenaar of zonder
+           koppeling, zie ui-settings.js). -->
       <section class="panel fixed" data-key="products">
+        <h2 class="panel-title">Producten indelen</h2>
         <p class="hint">Zeg per product waar het op lijkt en hoe het heet. Dan weet ik beter waar het in de winkel ligt.</p>
         <button id="review-open" type="button" class="primary">Producten indelen…</button>
+      </section>
+      <section id="reset-box" class="panel reset-panel" data-key="reset" hidden>
+        <h2 class="panel-title"><span aria-hidden="true">↺</span> Opnieuw beginnen</h2>
+        <p class="hint">Wis alles en begin met een lege lijst. Je account blijft.</p>
+        <button id="reset-open" type="button" class="danger-btn">Opnieuw beginnen…</button>
+        <button id="restore-open" type="button">Kopie terugzetten…</button>
       </section>
       </div>
 
@@ -227,17 +246,6 @@
         </div>
         <p id="family-msg" class="form-msg" hidden></p>
       </section>
-      </div>
-
-      <!-- Opnieuw beginnen: alleen de eigenaar (of zonder koppeling). Zie ui-settings.js en app.js. -->
-      <!-- Inklapbare groep, net als de andere (makeCollapsible in app.js). -->
-      <div id="reset-box" class="settings-group reset-box" data-key="group-reset" hidden>
-        <h2 class="group-title"><span aria-hidden="true">↺</span> Opnieuw beginnen</h2>
-        <section class="panel fixed reset-panel" data-key="reset">
-          <p class="hint">Wis alles en begin met een lege lijst. Je account blijft.</p>
-          <button id="reset-open" type="button" class="danger-btn">Opnieuw beginnen…</button>
-          <button id="restore-open" type="button">Kopie terugzetten…</button>
-        </section>
       </div>
 
       <!-- Versie en bijwerken: bij het openen van Instellingen kijkt app.js of er een
@@ -432,6 +440,16 @@
         <button id="wiz-own" type="button" class="choice">Ik begin een eigen lijst<span>alleen op dit apparaat; delen kan later</span></button>
         <button id="wiz-owner" type="button" class="choice">Ik stel het zelf in<span>als eigenaar, met een eigen Supabase-project</span></button>
       </section>
+      <!-- Eerst een winkel: zonder winkel slaat de wizard "list" over naar deze stap (onboarding.js step). -->
+      <section data-step="store" class="wiz-step" hidden>
+        <h2>In welke winkel doe je je boodschappen?</h2>
+        <p>Padvinker zet je boodschappenlijst op volgorde van je route door de winkel. Daarvoor moet ik eerst weten in welke winkel je je boodschappen doet.</p>
+        <form id="wiz-store-form" class="inline-form">
+          <input id="wiz-store" autocapitalize="sentences" autocomplete="off" enterkeyhint="done" placeholder="Bijv. Jumbo" aria-label="Naam van je winkel">
+          <button class="primary">Verder</button>
+        </form>
+        <p class="hint">Doe je boodschappen in meer winkels? Die voeg je later toe bij ⚙ → Winkels en plekken. Plekken, zoals gangpaden, hoeven nu nog niet: die leg je vast als je in de winkel bent.</p>
+      </section>
       <section data-step="list" class="wiz-step" hidden>
         <h2>Heb je al een boodschappenlijst?</h2>
         <p>Dan hoef je niet alles opnieuw te typen. Ik zoek elk product op in mijn <b>ken-ik-al-lijst</b>: zo weet ik wat het is, en dat helpt mij bij bepalen waar het in de winkel ligt.</p>
@@ -489,7 +507,7 @@
         <p>Een nieuw product zet Padvinker bij een product dat erop lijkt: Sesamolie komt bij Olijfolie.</p>
         <h3>Twee manieren, vrij te combineren</h3>
         <p><b>Zelf aangeven</b>: bij Wijzigen kies je per winkel een plek.</p>
-        <p><b>Leren in de winkel</b>: tik op <i>Plekken onderweg vastleggen</i>. Wat je afvinkt, krijgt de plek waar je bent; tik op <i>Volgende plek</i> als je verder loopt. In je mandje staat dan <i>net vastgelegd</i>. Vergeten door te tikken? Bij <i>Klaar met boodschappen</i> zie je per plek wat is vastgelegd en vink je uit wat niet klopt, of zet je met <i>Verplaatsen naar een andere plek…</i> een paar producten op de goede plek.</p>
+        <p><b>Route vastleggen</b>: tik in de winkel op <i>📍 Route vastleggen</i>. Tik aan bij welke plek je staat, of voeg met <i>+ Nieuwe plek</i> de plek toe waar je nu bent. Wat je daarna afvinkt, onthoudt Padvinker bij die plek. Loop je verder, tik dan de volgende plek aan. In je mandje staat dan <i>net vastgelegd</i>. Vergeten een plek aan te tikken? Bij <i>Klaar met boodschappen</i> zie je per plek wat is vastgelegd en vink je uit wat niet klopt, of zet je met <i>Verplaatsen naar een andere plek…</i> een paar producten op de goede plek.</p>
         <h3>Wat de labels betekenen</h3>
         <ul class="help-labels">
           <li><span class="spot-text">Gangpad 4</span> eigen plek, of geleerd van je afvinken</li>

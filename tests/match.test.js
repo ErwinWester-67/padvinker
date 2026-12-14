@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as m from '../js/model.js';
-import { matchRow, candidates, searchKnown } from '../js/match.js';
+import { matchRow, candidates, searchKnown, doubtOf } from '../js/match.js';
 
 const names = (r) => (r.options || []).map((o) => o.name);
 
@@ -100,4 +100,16 @@ test('vega zonder vega-voorstel: Vleesvervanger komt er achteraan bij, niet als 
   assert.ok(!snacks.strong, 'staat niet al aan');
   // Zonder vega-woord geen extra keuze.
   assert.ok(!names(matchRow(m.newState(), 'Spek blokjes')).includes('Vleesvervanger'));
+});
+
+test('doubtOf: waarom staat er niets aan (melding "Niets gekozen")', () => {
+  const s = m.newState();
+  assert.deepEqual(matchRow(s, 'Aarbeien saus voor ijs').doubt, { kind: 'part', a: 'IJs' });
+  assert.deepEqual(matchRow(s, 'Vega snacks').doubt, { kind: 'vega' });
+  assert.equal(matchRow(s, 'Tomatn').doubt.kind, 'typo');
+  assert.deepEqual(matchRow(s, 'Kaas belegen').doubt, { kind: 'likely', a: 'Belegen kaas' });
+  // Gelijkspel: twee kandidaten met dezelfde score.
+  const it = (name, score) => ({ item: { name }, score, full: false });
+  assert.deepEqual(doubtOf([it('Aardappelen', 100), it('Krieltjes', 100)], []), { kind: 'tie', a: 'Aardappelen', b: 'Krieltjes' });
+  assert.equal(doubtOf([], []), null);
 });
