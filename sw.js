@@ -4,7 +4,7 @@
 // binnen; die gebruik je de eerstvolgende keer dat je de app opent.
 // Overige eigen bestanden: eerst het netwerk, anders de kopie. Verzoeken naar
 // andere sites (Supabase) gaan er ongemoeid langs.
-const CACHE = 'padvinker-v38';
+const CACHE = 'padvinker-v39';
 const SHELL = [
   './', 'index.html', 'handleiding.html', 'supabase/schema.sql', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/model.js', 'js/categories.js', 'js/catalog.js', 'js/import.js', 'js/ui-stores.js', 'js/ui-labels.js', 'js/ui-category.js', 'js/store-local.js', 'js/settings.js', 'js/account.js', 'js/ui-settings.js', 'js/sync.js', 'js/photos.js', 'js/onboarding.js', 'js/version.js', 'js/vendor/supabase.js',
@@ -14,10 +14,14 @@ const NETWORK_TIMEOUT = 3000;
 const SHELL_URLS = new Set(SHELL.map((u) => new URL(u, self.location).href));
 
 self.addEventListener('install', (e) => {
-  // cache: 'reload' = langs de HTTP-cache heen, zodat we echt de nieuwe versie krijgen.
+  // cache: 'reload' = langs de HTTP-cache van de browser heen. ?v=CACHE = ook langs
+  // de cache van GitHub Pages (tot 10 min per bestand): dat adres is daar nog nieuw.
+  // Zonder ?v kon vlak na een release een oud bestand tussen de nieuwe komen; de
+  // app liep dan vast bij het opstarten (v0.25.0 op de iPhone).
+  // Bewaard wordt onder het gewone adres (u), zoals de app het opvraagt.
   e.waitUntil(caches.open(CACHE)
     .then((c) => Promise.all(SHELL.map(async (u) => {
-      const res = await fetch(new Request(u, { cache: 'reload' }));
+      const res = await fetch(new Request(`${u}${u.includes('?') ? '&' : '?'}v=${CACHE}`, { cache: 'reload' }));
       if (!res.ok) throw new Error(`${u}: ${res.status}`);
       await c.put(u, res);
     })))

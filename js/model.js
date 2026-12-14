@@ -855,7 +855,10 @@ function catSpotToOwn(s, st) {
       const pl = s.placement[key];
       const own = pl?.spotId && st.spots.some((x) => x.id === pl.spotId);
       if (own) continue;
-      s.placement[key] = { storeId: st.id, productId: p.id, pos: null, ...pl, spotId, updatedAt: Math.max(pl?.updatedAt || 0, t) };
+      // +1: de omgezette plek is nieuwer dan het oude record. Anders wint bij
+      // samenvoegen met een toestel op v0.24 (zelfde tijd) het record zonder plek.
+      // Elk toestel rekent hetzelfde uit, dus ze blijven gelijk.
+      s.placement[key] = { storeId: st.id, productId: p.id, pos: null, ...pl, spotId, updatedAt: Math.max(pl?.updatedAt || 0, t) + 1 };
     }
   }
   st.catSpot = {};

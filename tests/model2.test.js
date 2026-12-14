@@ -477,4 +477,11 @@ test('normalizeState schema 3: catSpot wordt eigen plekken', () => {
   assert.deepEqual(m.normalizeState(n), n, 'idempotent');
   // Een ander toestel (v0.24) met dezelfde koppeling: na normalize hetzelfde.
   assert.deepEqual(m.merge(n, m.normalizeState(structuredClone(s))), n);
+  // Een toestel op v0.24 zet zijn oude records (zonder omzetting) ernaast: de
+  // omgezette plek wint, ook bij een record met dezelfde tijd (geleerde Kwark).
+  const old = structuredClone(s);
+  const mixed = m.merge(old, n);
+  assert.equal(mixed.placement[`${st.id}|${kwark.id}`].spotId, g1.id);
+  assert.equal(mixed.placement[`${st.id}|${melk.id}`].spotId, g1.id);
+  assert.deepEqual(mixed.stores[st.id].catSpot, {});
 });
