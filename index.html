@@ -43,12 +43,6 @@
           <ul id="list" class="list"></ul>
         </div>
       </section>
-      <!-- Categorie nakijken: alleen als er producten "Nog niet ingedeeld" zijn -->
-      <section id="review-wrap" class="panel" data-key="review" hidden>
-        <h2 class="panel-title">Categorie nakijken <span id="review-count" class="count"></span><span class="panel-hint">nog niet ingedeeld; tik op ✓ om een voorstel te nemen</span></h2>
-        <ul id="review" class="list"></ul>
-        <button id="review-all" type="button" class="primary wide keep-open" hidden>Alle voorstellen nemen</button>
-      </section>
       <section id="history-wrap" class="panel collapsible" data-key="history" hidden>
         <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Eerder gekocht <span id="history-count" class="count"></span></button><span class="seg" id="history-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="freq" title="Vaakst gekocht eerst">Vaak</button><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle" title="Op volgorde van de plekken in de winkel">Plek</button></span><span class="panel-hint">tik om op de lijst te zetten</span></h2>
         <div class="panel-body">
@@ -252,10 +246,6 @@
     <form method="dialog" class="dialog-form">
       <h2>Wijzigen</h2>
       <label>Naam <input name="name" autocapitalize="sentences" required></label>
-      <div class="cat-field"><span class="field-label">Categorie</span>
-        <input type="hidden" name="cat">
-        <div id="dlg-cat"></div>
-      </div>
       <div id="spot-pickers" class="spot-pickers"></div>
       <button type="button" class="link-btn help-btn" data-help>ⓘ Hoe werkt de volgorde?</button>
       <p id="bought-row" class="bought-row" hidden><span id="bought-text"></span>
@@ -266,6 +256,13 @@
           <input id="photo-input" type="file" accept="image/*" hidden>
         </label>
         <button type="button" id="photo-remove" hidden>Foto weghalen</button>
+      </div>
+      <!-- Soort (categorie): Padvinker kiest die zelf. Alleen voor de gok bij een
+           nieuw product en de volgorde in een winkel die nog niets weet. -->
+      <div class="cat-field soort-field"><span class="field-label">Soort</span>
+        <input type="hidden" name="cat">
+        <div id="dlg-cat"></div>
+        <span class="hint">kiest Padvinker zelf; helpt bij het gokken van de plek</span>
       </div>
       <div class="dialog-actions">
         <button value="cancel" formnovalidate>Annuleren</button>
@@ -301,7 +298,8 @@
           <button type="button" id="import-select" class="link-btn">Selecteer…</button>
           <span id="import-select-bar" hidden>
             <span id="import-select-count" class="hint"></span>
-            <button type="button" id="import-select-cat" class="primary">Categorie kiezen…</button>
+            <select id="import-select-spot" aria-label="Plek voor de geselecteerde rijen"></select>
+            <button type="button" id="import-select-go" class="primary">Naar deze plek</button>
             <button type="button" id="import-select-done">Klaar</button>
           </span>
         </div>
@@ -410,29 +408,28 @@
     </div>
   </dialog>
 
-<!-- Uitleg (ⓘ): de keten product → categorie → plek → volgorde. Zelfde tekst als
+<!-- Uitleg (ⓘ): de keten product → plek → volgorde. Zelfde tekst als
        handleiding.html#volgorde; pas ze samen aan. De labels zijn dezelfde HTML als
-       catChip() en spotText() in ui-labels.js maken. -->
+       spotText() in ui-labels.js maakt (tekst uit m.placeText). -->
   <dialog id="help-sheet" class="sheet help-sheet" aria-label="Hoe werkt de volgorde?">
     <div class="sheet-body">
       <h2 class="sheet-title">Hoe Padvinker de volgorde bepaalt</h2>
       <div class="help-text">
         <ol class="help-chain">
-          <li><b>Product</b>: wat je koopt, bijv. Boerenkool.</li>
-          <li><b>Categorie</b> <span class="cat-chip"><span class="cat-name">Groente en fruit</span></span>: de soort. Padvinker kiest die zelf; tik op het label om hem te wijzigen.</li>
-          <li><b>Plek</b> <span class="spot-text">Gangpad 4</span>: waar het ligt in een winkel. Een gangpad, maar ook de kassa of "Bij het bier"; de naam kies je zelf. Een categorie ligt per winkel op één plek; een product kan een eigen plek hebben.</li>
+          <li><b>Product</b>: wat je koopt, bijv. Sesamolie.</li>
+          <li><b>Plek</b> <span class="spot-text">Gangpad 4</span>: waar het ligt in een winkel. Een gangpad, maar ook de kassa of "Bij het bier"; de naam kies je zelf.</li>
           <li><b>Volgorde</b>: van je afvinken leert Padvinker de precieze volgorde, ook zonder plekken.</li>
         </ol>
+        <p>Een nieuw product zet Padvinker bij een product dat erop lijkt: Sesamolie komt bij Olijfolie.</p>
         <h3>Twee manieren, vrij te combineren</h3>
-        <p><b>Zelf aangeven</b>: bij Wijzigen kies je per winkel een plek. Ligt de categorie nog nergens, dan vraagt Padvinker of de hele categorie daar ligt.</p>
+        <p><b>Zelf aangeven</b>: bij Wijzigen kies je per winkel een plek.</p>
         <p><b>Leren in de winkel</b>: tik op <i>Plekken onderweg vastleggen</i>. Wat je afvinkt, krijgt de plek waar je bent; tik op <i>Volgende plek</i> als je verder loopt. In je mandje staat dan <i>net vastgelegd</i>. Vergeten door te tikken? Bij <i>Klaar met boodschappen</i> zie je per plek wat is vastgelegd en vink je uit wat niet klopt, of zet je met <i>Verplaatsen naar een andere plek…</i> een paar producten op de goede plek.</p>
         <h3>Wat de labels betekenen</h3>
         <ul class="help-labels">
           <li><span class="spot-text">Gangpad 4</span> eigen plek, of geleerd van je afvinken</li>
-          <li><span class="spot-text">Bij het bier (via categorie)</span> de plek van de categorie</li>
-          <li><span class="spot-text">geleerd via categorie</span> uit andere producten van dezelfde categorie</li>
+          <li><span class="spot-text">Gangpad 4 (zoals Olijfolie)</span> bij een product dat erop lijkt</li>
+          <li><span class="spot-text">Gangpad 4 (gok)</span> waar producten van dezelfde soort liggen</li>
           <li><span class="spot-text unknown">nog onbekend</span> standaardvolgorde; Padvinker leert het vanzelf</li>
-          <li><span class="cat-chip other"><span class="cat-name">Nog niet ingedeeld</span></span> nog geen categorie; komt onderaan</li>
         </ul>
         <p class="hint">Meer in de <a href="handleiding.html#volgorde" target="_blank" rel="noopener">handleiding</a>.</p>
       </div>

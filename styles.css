@@ -127,8 +127,8 @@ main { max-width: 720px; margin: 0 auto; padding: 12px 12px calc(88px + env(safe
   display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 3px;
   font-size: var(--fs-small); color: var(--muted);
 }
-/* "net vastgelegd" (plekken vastleggen): niet doorgestreept, in de merkkleur. */
-.name .labels .just-set { display: inline-block; text-decoration: none; color: var(--shop, var(--brand-text)); font-weight: 700; }
+/* "net vastgelegd" (plekken vastleggen), in de winkelkleur. */
+.name .labels .just-set { color: var(--shop, var(--brand-text)); font-weight: 700; }
 .cat-chip {
   display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; border-radius: 999px;
   font-size: var(--fs-small); line-height: 1.5; white-space: nowrap; color: var(--text);
@@ -211,7 +211,9 @@ select {
   display: grid; place-items: center; color: #fff; font-weight: 700;
 }
 .checked .check { background: var(--brand); border-color: var(--brand); }
-.checked .name { text-decoration: line-through; color: var(--muted); }
+/* Alleen de naam doorstrepen, niet de labels eronder (plek, "net vastgelegd"). */
+.checked .name { color: var(--muted); }
+.checked .name-text { text-decoration: line-through; }
 .checked .thumb { opacity: .5; }
 .qty-text { color: var(--muted); font-size: var(--fs-small); text-align: right; }
 .section-title { font-size: var(--fs-small); color: var(--muted); margin: 20px 0 8px; font-weight: 600; }
@@ -231,8 +233,7 @@ select {
 }
 .spot-name:focus { border-color: var(--line); background: var(--bg); }
 .icon-btn:disabled { opacity: .25; cursor: default; }
-.dept-toggle { font-size: var(--fs-small); font-weight: 500; padding: 2px 0 4px 34px; text-align: left; }
-.dept-chips { padding: 4px 0 6px 34px; margin: 0; }
+.spot-here { margin: 0; padding: 0 0 6px 66px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
 .spot-pickers { display: flex; flex-direction: column; gap: 12px; }
 .spot-pickers select { background: var(--bg); }
@@ -444,8 +445,6 @@ textarea {
 }
 .drag-handle:active { cursor: grabbing; }
 .spot.dragging { position: relative; z-index: 2; box-shadow: 0 8px 20px rgb(0 0 0 / .18); opacity: .95; }
-.spot .dept-toggle { padding-left: 66px; }
-.dept-chips { padding-left: 66px; }
 
 /* ---------- Waar bewaren we onze lijst? ---------- */
 .status-card {
@@ -678,17 +677,14 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 
 /* Dialog Wijzigen: categorie en plek per winkel */
 .cat-field { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+/* Soort onderaan Wijzigen: klein, want Padvinker kiest die zelf. */
+.soort-field { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-small); }
+.soort-field .hint { flex-basis: 100%; margin: 0; }
 .field-label { font-size: var(--fs-small); color: var(--muted); }
 .spot-picker { display: flex; flex-direction: column; gap: 6px; }
-.scope { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; border-radius: 10px; background: var(--bg); }
-.dialog-form .scope-opt { flex-direction: row; align-items: center; gap: 6px; color: var(--text); font-size: var(--fs-small); }
-.scope-opt input { accent-color: var(--brand); margin: 0; }
 .spot-now { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
 
 /* ---------- Categorie nakijken (release 5) ---------- */
-.review-idea { display: inline-flex; align-items: center; gap: 4px; }
-.accept-btn { color: var(--brand-text); font-weight: 700; font-size: 22px; }
-#review-all { margin-top: 8px; }
 
 /* ---------- Plekken onderweg vastleggen; Verplaatsen (release 6) ---------- */
 .spot-bar {
@@ -719,7 +715,7 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 #import-select-bar:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .import-preview.selecting .import-row:not(.off) { cursor: pointer; }
 .import-row.sel { outline: 2px solid var(--brand); outline-offset: -2px; background: color-mix(in srgb, var(--brand) 8%, var(--card)); }
-.imp-cat { display: inline-flex; }
+.imp-spot { display: inline-flex; }
 
 /* ---------- Beginnen: lege lijst met keuzes en startchips (release 8) ---------- */
 .start-help { padding: 4px 0 8px; }

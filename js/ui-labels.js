@@ -1,7 +1,7 @@
 // Padvinker - labels voor categorie en plek. Overal dezelfde, zodat de gebruiker
 // ze altijd herkent:
 // - categorie = label-chip (afgerond, label-icoon, accentkleur): "[🏷 Bier en wijn]";
-// - plek      = gewone tekst met een pin: "📍 Bij het bier (via categorie)".
+// - plek      = gewone tekst met een pin: "📍 Bij het bier (zoals Pils)".
 // De iconen zijn CSS-masks (styles.css: .cat-chip::before, .spot-text::before),
 // zodat ze de tekstkleur volgen, ook in donkere modus.
 // Met onPick is de chip een knop (tik = categorie-sheet openen, zie ui-category.js);

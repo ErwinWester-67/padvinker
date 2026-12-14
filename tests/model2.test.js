@@ -75,10 +75,10 @@ const oldState = () => ({
   placement: { 's1|a': { spotId: 'g1', pos: 0.3, updatedAt: 2 } },
 });
 
-test('normalizeState: schema 1 → 2 zonder dataverlies', () => {
+test('normalizeState: schema 1 → 3 zonder dataverlies', () => {
   const old = oldState();
   const s = m.normalizeState(old, catOf);
-  assert.equal(s.schema, 2);
+  assert.equal(s.schema, 3);
   assert.equal(s.products.a.cat, 'kaas');
   assert.equal(s.products.b.cat, OTHER);
   assert.equal(s.products.c.cat, 'alcohol');
@@ -132,8 +132,8 @@ test('catSpot: koppelen, verhuizen, loskoppelen, spotCats', () => {
   assert.equal('alcohol' in s.stores[st.id].catSpot, false);
 });
 
-test('routeInfo: alle zes bronnen in de juiste volgorde', () => {
-  const { s, st, g2, g3, p } = shop();
+test('routeInfo: alle bronnen in de juiste volgorde', () => {
+  const { s, st, g1, g2, g3, p } = shop();
   const bier = p('Bier', 'alcohol');
   const info = () => m.routeInfo(s, st.id, bier.id);
 
@@ -141,18 +141,22 @@ test('routeInfo: alle zes bronnen in de juiste volgorde', () => {
   assert.ok(info().pos > 0 && info().pos < 1);
 
   const wijn = p('Wijn', 'alcohol');
-  m.learnCheck(s, m.startVisit(st.id, 1), wijn.id); // rang 0,5
-  assert.deepEqual(info(), { pos: 0.5, source: 'catLearned', spotId: null });
+  m.learnCheck(s, m.startVisit(st.id, 1), wijn.id); // rang 0,5, zonder plek
+  assert.deepEqual(info(), { pos: 0.5, source: 'catLearned', spotId: null }, 'mediaan van de soort');
 
-  m.setCatSpot(s, st.id, 'alcohol', g3.id);
-  assert.deepEqual(info(), { pos: 2.5 / 3, source: 'cat', spotId: g3.id });
+  m.setProductSpot(s, st.id, wijn.id, g3.id);
+  assert.deepEqual(info(), { pos: 2.5 / 3, source: 'catLearned', spotId: g3.id }, 'plek van de soort');
+
+  const witbier = p('Witbier', 'alcohol');
+  m.setProductSpot(s, st.id, witbier.id, g1.id);
+  assert.deepEqual(info(), { pos: 0.5 / 3, source: 'like', spotId: g1.id, like: 'Witbier' }, 'lijkt op Witbier');
 
   m.setProductSpot(s, st.id, bier.id, g2.id);
   assert.deepEqual(info(), { pos: 1.5 / 3, source: 'own', spotId: g2.id });
 
   m.learnCheck(s, m.startVisit(st.id, 1), bier.id);
   assert.equal(info().source, 'learned');
-  assert.equal(info().spotId, g2.id, 'gekozen spot blijft het label');
+  assert.equal(info().spotId, g2.id, 'eigen plek blijft het label');
 
   const raar = p('Raar ding');
   assert.deepEqual(m.routeInfo(s, st.id, raar.id), { pos: m.UNKNOWN_POS, source: 'other', spotId: null });
@@ -228,11 +232,12 @@ test('placeText: tekst per bron uit routeInfo', () => {
   assert.deepEqual(txt(), { text: 'nog onbekend', known: false });
   const wijn = p('Wijn', 'alcohol');
   m.learnCheck(s, m.startVisit(st.id, 1), wijn.id);
-  assert.deepEqual(txt(), { text: 'geleerd via categorie', known: true });
+  assert.deepEqual(txt(), { text: 'gok', known: true });
   assert.deepEqual(m.placeText(s, st.id, wijn.id), { text: 'geleerd', known: true });
-  m.setCatSpot(s, st.id, 'alcohol', g3.id);
-  assert.deepEqual(txt(), { text: 'Bij het bier (via categorie)', known: true });
-  assert.deepEqual(m.placeText(s, st.id, wijn.id), { text: 'Bij het bier', known: true }, 'geleerd, met spot van de categorie');
+  m.setProductSpot(s, st.id, wijn.id, g3.id);
+  assert.deepEqual(txt(), { text: 'Bij het bier (gok)', known: true });
+  m.setProductSpot(s, st.id, p('Witbier', 'alcohol').id, g1.id);
+  assert.deepEqual(txt(), { text: 'Gangpad 1 (zoals Witbier)', known: true });
   m.setProductSpot(s, st.id, bier.id, g1.id);
   assert.deepEqual(txt(), { text: 'Gangpad 1', known: true });
   assert.deepEqual(m.placeText(s, st.id, p('Raar ding').id), { text: 'nog onbekend', known: false });
@@ -306,22 +311,18 @@ test('searchCategories: naam, zoekwoord en via de catalogus', () => {
 
 // ---------- Release 6: plekken leren in de winkel ----------
 
-test('assignSpot: categorie vrij, al hier, elders, anders', () => {
+test('assignSpot: alleen een eigen plek, de soort blijft erbuiten', () => {
   const { s, st, g1, g2, p } = shop();
-  const melk = p('Melk', 'zuivel'), yog = p('Yoghurt', 'zuivel'), raar = p('Raar ding'), kaas = p('Kaas', 'kaas');
+  const melk = p('Melk', 'zuivel'), raar = p('Raar ding'), kaas = p('Kaas', 'kaas');
   const r1 = m.assignSpot(s, st.id, melk.id, g1.id);
-  assert.equal(r1.catSet, true);
-  assert.equal(s.stores[st.id].catSpot.zuivel, g1.id, 'categorie vrij: komt hier');
-  assert.equal(m.routeInfo(s, st.id, melk.id).source, 'cat');
-  const r2 = m.assignSpot(s, st.id, yog.id, g1.id);
-  assert.equal(r2.catSet, false);
-  assert.equal(m.getPlacement(s, st.id, yog.id), null, 'al hier: niets nieuws');
-  m.assignSpot(s, st.id, yog.id, g2.id);
-  assert.equal(m.getPlacement(s, st.id, yog.id).spotId, g2.id, 'elders: eigen plek');
-  assert.equal(s.stores[st.id].catSpot.zuivel, g1.id);
+  assert.equal(r1.catSet, false);
+  assert.deepEqual(s.stores[st.id].catSpot, {}, 'geen koppeling categorie → plek');
+  assert.deepEqual(m.routeInfo(s, st.id, melk.id), { pos: 0.5 / 3, source: 'own', spotId: g1.id });
+  const before = m.getPlacement(s, st.id, melk.id).updatedAt;
+  m.assignSpot(s, st.id, melk.id, g1.id, before + 5);
+  assert.equal(m.getPlacement(s, st.id, melk.id).updatedAt, before, 'zelfde plek: niets veranderd');
   m.assignSpot(s, st.id, raar.id, g2.id);
-  assert.equal(m.getPlacement(s, st.id, raar.id).spotId, g2.id, 'anders: eigen plek');
-  assert.equal(s.stores[st.id].catSpot.anders, undefined);
+  assert.equal(m.getPlacement(s, st.id, raar.id).spotId, g2.id, 'ook zonder soort');
   assert.equal(m.assignSpot(s, st.id, kaas.id, 'bestaat-niet'), null);
 });
 
@@ -330,15 +331,13 @@ test('undoAssigns: alles terug zoals het was', () => {
   const melk = p('Melk', 'zuivel'), yog = p('Yoghurt', 'zuivel');
   m.setProductSpot(s, st.id, yog.id, g2.id);
   m.learnCheck(s, m.startVisit(st.id, 1), yog.id);
-  const before = structuredClone({ catSpot: s.stores[st.id].catSpot, yog: m.getPlacement(s, st.id, yog.id) });
+  const before = structuredClone(m.getPlacement(s, st.id, yog.id));
   const recs = [m.assignSpot(s, st.id, melk.id, g1.id), m.assignSpot(s, st.id, yog.id, g1.id)];
-  m.learnCheck(s, m.startVisit(st.id, 1), melk.id);
-  assert.equal(s.stores[st.id].catSpot.zuivel, g1.id);
-  assert.equal(m.getPlacement(s, st.id, yog.id).spotId, null, 'volgt nu de categorie');
+  m.learnCheck(s, m.startVisit(st.id, 1), melk.id, Date.now(), g1.id);
+  assert.equal(m.getPlacement(s, st.id, yog.id).spotId, g1.id);
   m.undoAssigns(s, recs);
-  assert.deepEqual(s.stores[st.id].catSpot, before.catSpot);
   const y = m.getPlacement(s, st.id, yog.id);
-  assert.deepEqual([y.spotId, y.pos], [before.yog.spotId, before.yog.pos]);
+  assert.deepEqual([y.spotId, y.pos], [before.spotId, before.pos]);
   const ml = m.getPlacement(s, st.id, melk.id);
   assert.deepEqual([ml.spotId, ml.pos], [null, null], 'geleerde pos van dit bezoek ook terug');
 });
@@ -431,26 +430,51 @@ test('undoAssignsExcept: behouden blijft, uitgevinkt gaat terug', () => {
   const melk = p('Melk', 'zuivel'), yog = p('Yoghurt', 'zuivel'), bier = p('Bier', 'alcohol');
   m.setProductSpot(s, st.id, yog.id, g2.id);
   const recs = [melk, yog, bier].map((x) => m.assignSpot(s, st.id, x.id, g1.id));
-  assert.equal(s.stores[st.id].catSpot.zuivel, g1.id);
-  assert.equal(s.stores[st.id].catSpot.alcohol, g1.id);
-  // Melk blijft; yoghurt en bier kloppen niet.
   m.undoAssignsExcept(s, recs, new Set([melk.id]));
-  assert.equal(s.stores[st.id].catSpot.zuivel, g1.id, 'melk ligt er via de categorie: die blijft');
-  assert.equal(m.routeInfo(s, st.id, melk.id).spotId, g1.id);
+  assert.equal(m.getPlacement(s, st.id, melk.id).spotId, g1.id, 'melk blijft');
   assert.equal(m.getPlacement(s, st.id, yog.id).spotId, g2.id, 'yoghurt terug naar zijn eigen plek');
-  assert.equal(s.stores[st.id].catSpot.alcohol, undefined, 'niemand meer bij bier: categorie terug');
-  assert.equal(m.routeInfo(s, st.id, bier.id).spotId, null);
+  assert.equal(m.getPlacement(s, st.id, bier.id).spotId, null, 'bier wist niets: weer niets');
 });
 
-test('undoAssignsExcept: categorie blijft, uitgevinkt product krijgt oude plek van de categorie', () => {
+test('likeScore en like: lijkt op een product met een bekende plek', () => {
+  assert.ok(m.likeScore('Olijfolie extra vierge', 'Olijfolie') >= 9, 'zelfde woord');
+  assert.equal(m.likeScore('Sesamolie', 'Olijfolie'), 4, 'zelfde staart: olie');
+  assert.ok(m.likeScore('Knoflookmayonaise', 'Mayonaise') >= 9);
+  assert.ok(m.likeScore('Tomaatjes', 'Tomaten') >= 5, 'verkleinwoord en meervoud');
+  assert.equal(m.likeScore('Melk', 'Honing'), 0);
+  assert.equal(m.likeScore('Melk bio', 'Honing bio'), 0, 'vulwoorden tellen niet');
+
   const { s, st, g1, g2, p } = shop();
-  m.setCatSpot(s, st.id, 'zuivel', g2.id);
-  const melk = p('Melk', 'zuivel'), kwark = p('Kwark', 'zuivel');
-  // Beide liggen op plek 1, de categorie verhuist mee (zoals Verplaatsen doet).
-  const recs = [{ storeId: st.id, productId: null, cat: 'zuivel', catSet: true, oldCatSpot: g2.id }];
-  m.setCatSpot(s, st.id, 'zuivel', g1.id);
-  recs.push(m.assignSpot(s, st.id, melk.id, g1.id), m.assignSpot(s, st.id, kwark.id, g1.id));
-  m.undoAssignsExcept(s, recs, new Set([melk.id]));
-  assert.equal(s.stores[st.id].catSpot.zuivel, g1.id, 'melk heeft de categorie nog nodig');
-  assert.equal(m.routeInfo(s, st.id, kwark.id).spotId, g2.id, 'kwark terug naar plek 2');
+  const olie = p('Olijfolie', 'sauzen-olie'), mayo = p('Mayonaise', 'sauzen-olie');
+  m.setProductSpot(s, st.id, olie.id, g1.id);
+  m.setProductSpot(s, st.id, mayo.id, g2.id);
+  const at = (name, cat) => m.routeInfo(s, st.id, p(name, cat).id);
+  assert.equal(at('Sesamolie', 'sauzen-olie').spotId, g1.id, 'olie bij olie');
+  assert.equal(at('Knoflookmayonaise', 'sauzen-olie').spotId, g2.id, 'mayo bij mayo');
+  // Andere soort telt niet: Pindakaas (beleg) lijkt op Kaas, maar ligt niet bij de kaas.
+  m.setProductSpot(s, st.id, p('Kaas', 'kaas').id, g2.id);
+  assert.notEqual(at('Pindakaas', 'beleg').source, 'like');
+  // Geen ketting: een product met alleen een gok is geen voorbeeld.
+  const ses = Object.values(s.products).find((x) => x.name === 'Sesamolie');
+  m.setProductSpot(s, st.id, olie.id, null);
+  assert.notEqual(m.routeInfo(s, st.id, ses.id).source, 'like');
+});
+
+test('normalizeState schema 3: catSpot wordt eigen plekken', () => {
+  const { s, st, g1, g2, p } = shop();
+  const melk = p('Melk', 'zuivel'), yog = p('Yoghurt', 'zuivel'), kwark = p('Kwark', 'zuivel'), bier = p('Bier', 'alcohol');
+  m.setProductSpot(s, st.id, yog.id, g2.id);               // eigen plek: blijft
+  m.learnCheck(s, m.startVisit(st.id, 1), kwark.id);     // geleerd zonder plek (0,5): pos blijft
+  s.stores[st.id].catSpot = { zuivel: g1.id, kaas: 'weg' }; // zoals v0.24 het schreef
+  s.schema = 2;
+  const n = m.normalizeState(s);
+  assert.equal(n.schema, 3);
+  assert.deepEqual(n.stores[st.id].catSpot, {});
+  assert.equal(n.placement[`${st.id}|${melk.id}`].spotId, g1.id);
+  assert.equal(n.placement[`${st.id}|${yog.id}`].spotId, g2.id);
+  assert.deepEqual([n.placement[`${st.id}|${kwark.id}`].spotId, n.placement[`${st.id}|${kwark.id}`].pos], [g1.id, 0.5]);
+  assert.equal(n.placement[`${st.id}|${bier.id}`], undefined);
+  assert.deepEqual(m.normalizeState(n), n, 'idempotent');
+  // Een ander toestel (v0.24) met dezelfde koppeling: na normalize hetzelfde.
+  assert.deepEqual(m.merge(n, m.normalizeState(structuredClone(s))), n);
 });

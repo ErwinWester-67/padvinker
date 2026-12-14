@@ -18,7 +18,7 @@
 // wat het "is". Voorbeelden: crackers en beschuit bij Ontbijt (niet bij Brood),
 // wraps en ketjap bij Wereldkeuken, verse pasta bij Maaltijden (koeling).
 // Secties staan in de volgorde van de standaardroute (zie categories.js).
-import { norm, compact, fold, stem, rankMatches, capFirst } from './model.js';
+import { norm, compact, fold, stem, rankMatches, capFirst, nameWords, wordVariants, STOP } from './model.js';
 import { CATEGORIES, OTHER, categoryByText } from './categories.js';
 
 const RAW = `
@@ -2068,11 +2068,10 @@ export function defaultQty(product) {
 // Daarna bijsturen (zie onder in guessCats): diepvries, vega, blik/pot, salade, kruiden.
 // Geeft categorie-id's, beste eerst, zonder 'anders'.
 
-// Woorden die niets zeggen over de soort product. Ze tellen niet mee.
-const STOP = new Set('in met en of voor van op de het een bij uit zonder per a'.split(' '));
-const FILL = new Set(('bio biologisch biologische klein kleine kleintje groot grote jumbo merk pak pakje pakken '
-  + 'zak zakje zakjes bakje bakjes bak stuk stuks gram gr kg liter ml let ingredienten extra geen niet '
-  + 'normaal normale vers verse ca ook mogelijk liefst ofzo x voordeelpak verpakking').split(' '));
+// Woorden van een naam (vulwoorden eruit) en verkleinwoorden: nameWords,
+// wordVariants en STOP in model.js (ook gebruikt voor "lijkt op" bij de plek).
+const guessWords = nameWords;
+const variants = wordVariants;
 // Verpakking die wél iets zegt (blik/pot = conserven), maar nooit alleen een artikel is.
 const PACK = new Set(['blik', 'pot']);
 
@@ -2093,26 +2092,6 @@ const BRANDS = {
   oatly: 'zuivel', alpro: 'zuivel',
 };
 
-// Woorden van een naam: kleine letters, zonder (…), getallen, leestekens en vulwoorden.
-function guessWords(name) {
-  return fold(name).replace(/\([^)]*\)/g, ' ').split(/[^\p{L}-]+/u)
-    .map((w) => w.replace(/^-+|-+$/g, ''))
-    .filter((w) => w && !STOP.has(w) && !FILL.has(w));
-}
-// Verkleinwoord terug naar het grondwoord: "bietjes" → biet, "boontjes" → boon,
-// "kommetjes" → kom, "blikje" → blik. Geeft ook het woord zelf (spekjes = Spekjes).
-// Alle mogelijke inkortingen, want "-tjes" kan ook "t" + "-jes" zijn:
-// "tomaatjes" → tomaa én tomaat, "knakworstjes" → knakwors én knakworst.
-// De verkeerde vinden niets in de catalogus en kosten verder niets.
-function variants(w) {
-  const out = new Set([w]);
-  for (const suf of ['etjes', 'etje', 'tjes', 'tje', 'pjes', 'pje', 'jes', 'je']) {
-    if (!w.endsWith(suf) || w.length - suf.length < 3) continue;
-    const base = w.slice(0, -suf.length);
-    out.add(suf.startsWith('e') ? base.replace(/(.)\1$/, '$1') : base);
-  }
-  return [...out];
-}
 const keyOf = (words) => words.map(stem).join(' ');
 const catalogWords = (s) => fold(s).split(/[^\p{L}-]+/u).filter((w) => w && !STOP.has(w));
 // Eén keer opbouwen: stam-sleutel → artikel (namen en aliassen; de eerste wint).

@@ -1,11 +1,10 @@
-// Padvinker - beheer van winkels, plekken (in routevolgorde) en categorieën per plek.
+// Padvinker - beheer van winkels en plekken (in routevolgorde).
 // In het model heten plekken "spots", in de UI "Plek" (zie de woordenlijst in model.js).
+// Per plek staat ter info welke producten er liggen (eigen plek of geleerd);
+// aanpassen doet de gebruiker per product in Wijzigen of met Verplaatsen.
 import * as m from './model.js';
-import { CATEGORIES, OTHER } from './categories.js';
-import { catChip } from './ui-labels.js';
 
-// Categorieën die je aan een spot kunt koppelen: alle behalve 'anders', in routevolgorde.
-const PICKABLE = CATEGORIES.filter((c) => c.id !== OTHER).sort((a, b) => a.route - b.route);
+const HERE_MAX = 3; // zoveel namen bij "Hier liggen", de rest als "+N"
 
 // ctx = { getState, h, changed, getStoreId, setStoreId }  (staat in
 // Instellingen). De gekozen winkel is dezelfde als in de winkellijst (app.js).
@@ -18,7 +17,6 @@ export function initStores(ctx) {
   const spotsEl = $('#spots');
   const spotNew = $('#spot-new');
   let storeId = null;
-  let openDepts = null; // plek waarvan "Hier liggen" open staat
   let adding = false;   // invoerveld voor een nieuwe winkel zichtbaar
   let drag = null;      // lopende sleepbeweging (dan niet opnieuw tekenen)
   let renderLater = false;
@@ -119,10 +117,22 @@ export function initStores(ctx) {
     spotsEl.querySelector(`[data-spot="${spot.id}"] .drag-handle`)?.focus();
   }
 
-  function spotRow(spot, i) {
-    const cats = m.spotCats(store(), spot.id);
-    const spotName = (id) => store().spots.find((x) => x.id === id)?.name;
-    const open = openDepts === spot.id;
+  // spotId → namen van producten die daar liggen (vaakst gekocht eerst).
+  function productsPerSpot() {
+    const per = new Map();
+    const known = m.knownPlaces(st(), storeId)
+      .sort((a, b) => b.useCount - a.useCount || a.name.localeCompare(b.name, 'nl'));
+    for (const k of known) if (k.spotId) per.set(k.spotId, [...(per.get(k.spotId) || []), k.name]);
+    return per;
+  }
+
+  function hereText(names) {
+    if (!names.length) return 'Hier liggen nog geen producten';
+    const more = names.length - HERE_MAX;
+    return `Hier liggen: ${names.slice(0, HERE_MAX).join(', ')}${more > 0 ? ` +${more}` : ''}`;
+  }
+
+  function spotRow(spot, i, names) {
     const li = h('li', { class: 'row spot', 'data-spot': spot.id });
     li.append(
       h('div', { class: 'row-main' },
@@ -139,23 +149,9 @@ export function initStores(ctx) {
         }),
         h('button', {
           type: 'button', class: 'icon-btn', title: 'Plek weghalen', 'aria-label': `Plek weghalen: ${spot.name}`,
-          onclick: () => { if (confirm(`Plek "${spot.name}" weghalen?\n\nProducten en categorieën van deze plek worden losgekoppeld. Wat Padvinker al heeft geleerd van je afvinken, blijft staan.`)) { m.removeSpot(st(), storeId, spot.id); ctx.changed(); } },
+          onclick: () => { if (confirm(`Plek "${spot.name}" weghalen?\n\nProducten van deze plek worden losgekoppeld. Wat Padvinker al heeft geleerd van je afvinken, blijft staan.`)) { m.removeSpot(st(), storeId, spot.id); ctx.changed(); } },
         }, '✕')),
-      // Welke categorieën hier liggen: artikelen daarvan komen vanzelf op deze plek.
-      // Een categorie hoort bij hooguit één plek; ligt hij al ergens anders, dan
-      // staat die naam erbij en verhuist hij met een tik.
-      h('button', {
-        type: 'button', class: 'link-btn dept-toggle', 'aria-expanded': String(open),
-        onclick: () => { openDepts = open ? null : spot.id; render(); },
-      }, cats.length ? ['Hier liggen: ', ...cats.map(catChip)] : 'Kies wat hier ligt', open ? ' ▴' : ' ▾'),
-      open ? h('div', { class: 'chips dept-chips' }, PICKABLE.map((c) => {
-        const at = store().catSpot[c.id];
-        const elsewhere = at && at !== spot.id ? spotName(at) : '';
-        return h('button', {
-          type: 'button', class: at === spot.id ? 'chip on' : 'chip', 'aria-pressed': String(at === spot.id),
-          onclick: () => { m.toggleCatSpot(st(), storeId, c.id, spot.id); ctx.changed(); },
-        }, elsewhere ? `${c.name} (${elsewhere})` : c.name);
-      })) : '');
+      h('p', { class: 'hint spot-here', title: names.join(', ') }, hereText(names)));
     return li;
   }
 
@@ -166,7 +162,7 @@ export function initStores(ctx) {
     // Knopjes per winkel, en "+ Winkel" voor het invoerveld.
     chipsEl.replaceChildren(...stores.map((s) => h('button', {
       type: 'button', class: s.id === storeId ? 'chip on' : 'chip', 'aria-pressed': String(s.id === storeId),
-      onclick: () => { openDepts = null; ctx.setStoreId(s.id); },
+      onclick: () => ctx.setStoreId(s.id),
     }, s.name)), h('button', {
       type: 'button', class: adding ? 'chip add on' : 'chip add', 'aria-expanded': String(adding),
       onclick: () => { adding = !adding; render(); if (adding) $('#store-new').focus(); },
@@ -185,12 +181,13 @@ export function initStores(ctx) {
       : 'Nog niets geleerd. Padvinker leert van de volgorde waarin je in de winkel afvinkt.';
     $('#spots-store').textContent = `In ${store().name}, van ingang naar kassa. Deze volgorde bepaalt de volgorde van je winkellijst.`;
     const spots = store().spots;
-    spotsEl.replaceChildren(...spots.map((s, i) => spotRow(s, i)));
+    const per = productsPerSpot();
+    spotsEl.replaceChildren(...spots.map((s, i) => spotRow(s, i, per.get(s.id) || [])));
     $('#spots-empty').hidden = spots.length > 0;
   }
 
   return {
     render,
-    open() { openDepts = null; render(); },
+    open() { render(); },
   };
 }
