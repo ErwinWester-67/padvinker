@@ -221,6 +221,11 @@
       </section>
       </div>
 
+      <!-- Opnieuw beginnen: alleen de eigenaar (of zonder koppeling). Zie ui-settings.js en app.js. -->
+      <div id="reset-box" class="reset-box" hidden>
+        <button id="reset-open" type="button" class="danger-link">Opnieuw beginnen…</button>
+      </div>
+
       <div class="app-version">
         <a href="handleiding.html" class="guide-link">📖 Handleiding</a> ·
         <span id="app-version">Padvinker</span> ·
@@ -267,6 +272,24 @@
       <div class="dialog-actions">
         <button value="cancel" formnovalidate>Annuleren</button>
         <button value="save" class="primary">Bewaren</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="reset-dialog">
+    <form method="dialog" class="dialog-form">
+      <h2>Opnieuw beginnen</h2>
+      <div class="dialog-form-body">
+        <p id="reset-what"></p>
+        <p id="reset-family" class="hint" hidden>Zijn alle telefoons van je gezin bijgewerkt naar versie 1.0 of nieuwer? Een oudere versie kan de oude lijst terugzetten. Twijfel je: open Padvinker eerst op elke telefoon (de versie staat onderaan Instellingen).</p>
+        <p><button type="button" id="reset-backup">Back-up downloaden</button></p>
+        <label>Typ WISSEN om te bevestigen
+          <input id="reset-confirm" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        </label>
+      </div>
+      <div class="dialog-actions">
+        <button value="cancel" formnovalidate>Annuleren</button>
+        <button type="button" id="reset-go" class="danger-btn" disabled>Wissen</button>
       </div>
     </form>
   </dialog>

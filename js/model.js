@@ -41,7 +41,15 @@ export function uid() {
 }
 
 export function newState() {
-  return { schema: SCHEMA_VERSION, products: {}, stores: {}, list: {}, placement: {} };
+  return { schema: SCHEMA_VERSION, resetAt: 0, products: {}, stores: {}, list: {}, placement: {} };
+}
+
+// Opnieuw beginnen: lege state met een wismoment (resetAt, ms). Alles wat vóór
+// of op dat moment is gewijzigd, valt bij merge() weg, ook uit een oude kopie op
+// een ander toestel. Zo blijven er geen verwijderd-markeringen achter en wordt
+// de database echt leeg.
+export function resetState(t = Date.now()) {
+  return { ...newState(), resetAt: t };
 }
 
 const live = (coll) => Object.values(coll).filter((r) => !r.deleted);
@@ -864,11 +872,18 @@ function catSpotToOwn(s, st) {
   st.catSpot = {};
 }
 
+// Twee versies samenvoegen: per record wint de nieuwste (pick).
+// resetAt: het hoogste wismoment van beide kanten telt. Records die niet nieuwer
+// zijn dan dat moment komen niet mee (zie resetState).
 export function merge(a, b) {
   const out = newState();
+  out.resetAt = Math.max(a.resetAt || 0, b.resetAt || 0);
   for (const coll of ['products', 'stores', 'list', 'placement']) {
     const keys = new Set([...Object.keys(a[coll] || {}), ...Object.keys(b[coll] || {})]);
-    for (const k of keys) out[coll][k] = structuredClone(pick(a[coll]?.[k], b[coll]?.[k]));
+    for (const k of keys) {
+      const r = pick(a[coll]?.[k], b[coll]?.[k]);
+      if (r && (r.updatedAt || 0) > out.resetAt) out[coll][k] = structuredClone(r);
+    }
   }
   return out;
 }

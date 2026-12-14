@@ -230,6 +230,7 @@ export function initSettings({ onBack, expand = () => {} }) {
     const iAmOwner = fam.members.some((x) => x.user_id === fam.me && x.role === 'owner');
     isOwner = iAmOwner;
     $('#backend-edit').hidden = !iAmOwner;
+    renderReset();
     // Gezinslid: alleen zien wie er meedoen; beheren doet de eigenaar.
     $('#family-title').textContent = iAmOwner ? 'Gezin' : 'Wie doen mee';
     $('#family-count').textContent = `(${fam.members.length})`;
@@ -380,6 +381,7 @@ export function initSettings({ onBack, expand = () => {} }) {
       ? `Online in jullie eigen opslag (${new URL(b.url).host}).`
       : 'Koppel je lijst om hem met je gezin te delen.';
     $('#backend-edit').hidden = !isOwner;
+    renderReset();
     $('#backend-linked').hidden = !b;
     $('#backend-setup').hidden = !!b && !editingBackend;
     $('#backend-cancel').hidden = !b;
@@ -391,6 +393,14 @@ export function initSettings({ onBack, expand = () => {} }) {
     }
     renderAccount();
   }
+
+  // Opnieuw beginnen: alleen voor de eigenaar, of zonder koppeling (dan is de
+  // lijst alleen van dit apparaat). Het venster zelf staat in app.js (onReset).
+  let resetFn = () => {};
+  function renderReset() {
+    $('#reset-box').hidden = !!getBackend() && !isOwner;
+  }
+  $('#reset-open').addEventListener('click', () => resetFn());
 
   // Koppellink geopend (…#koppel=…): uit de adresbalk halen en teruggeven;
   // de welkomstwizard (onboarding.js) handelt hem verder af.
@@ -409,6 +419,7 @@ export function initSettings({ onBack, expand = () => {} }) {
     onAccountChange: (fn) => { accountChanged = fn; },
     onSyncNow: (fn) => { syncNow = fn; },
     onPasteInvite: (fn) => { pasteInvite = fn; },
+    onReset: (fn) => { resetFn = fn; },
     syncStatus: (st) => { lastSync = st; showSync(); },
   };
 }

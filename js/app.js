@@ -1239,6 +1239,49 @@ const onboarding = initOnboarding({
 });
 onboarding.start(settings.takeLinkFromUrl());
 settings.onPasteInvite(() => onboarding.pasteInvite());
+
+// ---------- Opnieuw beginnen (Instellingen, onderaan) ----------
+// Wist alles: producten, lijst, winkels, plekken, geleerde volgorde en foto's.
+// Het account en de koppeling blijven. m.resetState zet een wismoment (resetAt):
+// bij samenvoegen vallen alle oudere records weg, ook die van andere toestellen.
+// Daarna start de onboarding-stap "Heb je al een boodschappenlijst?".
+const resetDlg = $('#reset-dialog');
+closeOnBackdrop(resetDlg);
+const liveOf = (coll) => Object.values(state[coll]).filter((r) => !r.deleted);
+settings.onReset(() => {
+  const n = (coll) => liveOf(coll).length;
+  const pics = liveOf('products').filter((p) => p.imageId).length;
+  $('#reset-what').textContent = `Dit wist ${count(n('products'), 'product', 'producten')}, je lijst, ` +
+    `${count(n('stores'), 'winkel', 'winkels')} met hun plekken en geleerde volgorde, en ${count(pics, 'foto', "foto's")}. ` +
+    (getBackend() ? 'Ook op de telefoons van je gezin. ' : '') + 'Je account blijft. Dit kun je niet ongedaan maken.';
+  $('#reset-family').hidden = !getBackend();
+  $('#reset-confirm').value = '';
+  $('#reset-go').disabled = true;
+  resetDlg.showModal();
+});
+$('#reset-confirm').addEventListener('input', (e) => {
+  $('#reset-go').disabled = e.target.value.trim().toUpperCase() !== 'WISSEN';
+});
+// Back-up: de hele state als JSON-bestand (zonder foto's).
+$('#reset-backup').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: `padvinker-backup-${new Date().toISOString().slice(0, 10)}.json` });
+  document.body.append(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+});
+$('#reset-go').addEventListener('click', async () => {
+  if ($('#reset-confirm').value.trim().toUpperCase() !== 'WISSEN') return;
+  for (const p of liveOf('products')) if (p.imageId) await photos.remove(p.imageId).catch(() => {});
+  urlCache.clear();
+  state = m.resetState();
+  localStorage.removeItem(STORE_KEY);
+  visit = null;
+  resetDlg.close();
+  showView('compose');
+  changed();
+  onboarding.openWizard('list');
+});
 onInstallAvailable((can) => { $('#install-app').hidden = !can; });
 $('#install-app').addEventListener('click', () => promptInstall());
 

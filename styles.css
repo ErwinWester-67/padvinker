@@ -541,6 +541,9 @@ body.welcome-open { overflow: hidden; }
 .invite-start .hint { margin: 0; }
 
 /* Versie onderaan Instellingen */
+/* Opnieuw beginnen: los onderaan Instellingen, rustig maar vindbaar */
+.reset-box { margin: 24px 4px 0; text-align: center; }
+.danger-btn:disabled { opacity: .45; }
 .app-version { margin: 24px 4px 8px; font-size: var(--fs-small); color: var(--muted); text-align: center; }
 .app-version .link-btn { font-size: var(--fs-small); padding: 4px; }
 .app-version .form-msg { margin: 6px 0 0; }
