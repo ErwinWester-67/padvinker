@@ -1010,8 +1010,9 @@ function offLine(r) {
   }, 'Toch toevoegen'));
 }
 
-// Eén rij bij Klopt dit? / Niet gevonden: voorstellen als knopjes, zoeken, en
-// na een keuze een voorbeeldregel met de naam die het product krijgt (namePreview).
+// Eén rij bij Klopt dit? / Niet gevonden: titel = de naam die het product krijgt
+// (finalName), eronder de andere naam om te wisselen (nameLine), de categorie,
+// voorstellen als knopjes en zoeken.
 function impRow(r) {
   const choose = (item) => { r.pick = r.pick === item ? null : item; r.cat = null; r.own = !sameName(r.name, item); renderImport(); };
   // Zelf een categorie (r.cat). Dan geen product uit de lijst (dat brengt zijn
@@ -1045,15 +1046,16 @@ function impRow(r) {
   }
   const c = rowCat(r);
   return h('li', { class: r.off ? 'imp-row off' : 'imp-row' },
-    h('div', { class: 'imp-top' }, h('span', { class: 'imp-name' }, r.name), offBtn(r)),
+    // Titel = de naam in je lijst (finalName); overgeslagen: de geplakte naam.
+    h('div', { class: 'imp-top' }, h('span', { class: 'imp-name' }, r.off ? r.name : finalName(r)), offBtn(r)),
     offLine(r),
+    nameLine(r),
     // Vaste regel onder de naam: welke categorie het product krijgt, en wijzig.
     r.off ? null : h('p', { class: 'imp-cat' }, 'Categorie: ', h('b', {}, c.name), c.guess ? ' (gok)' : '', ' · ',
       h('button', { type: 'button', class: 'link-btn', onclick: chooseCat, 'aria-label': `Categorie van ${r.name} wijzigen` }, 'wijzig')),
     r.off ? null : h('div', { class: 'chips imp-chips' }, chips),
     r.off || r.pick || r.catChosen || searchOpen ? null : doubtNote(r, c),
-    search,
-    r.off || !r.pick || sameName(r.name, r.pick) ? null : namePreview(r));
+    search);
 }
 
 // Grijze regel "Niets gekozen" als er voorstellen zijn maar niets aan staat:
@@ -1085,18 +1087,24 @@ function rowCat(r) {
   return { id: cat, name: category(cat).name, guess: !id && cat !== OTHER };
 }
 
-// Welke naam het product krijgt, als voorbeeldregel: zo staat het straks in je
-// lijst (lichtgroen, met een leeg afvinkrondje). Geen knop of invulveld; de
-// omlijnde knop eronder ("⇄ Gebruik …") wisselt naar de andere naam
-// (r.own: eigen naam of die uit de lijst).
-function namePreview(r) {
-  const shown = r.own ? r.name : r.pick.name;
+// Naam die het product krijgt (de titel van de kaart): die uit de ken-ik-al-lijst
+// als die gekozen is en r.own uit staat, anders de geplakte (of huidige) naam.
+const finalName = (r) => (r.pick && !r.own ? r.pick.name : r.name);
+
+// Grijze regel onder de titel, alleen als er een product gekozen is met een andere
+// naam: de andere naam, met "⇄ gebruiken" om te wisselen (r.own omdraaien).
+//   naam uit de lijst gekozen: "Geplakt: …" (bij Producten indelen "Nu: …");
+//   eigen naam gekozen: "Ken-ik-al-lijst: …".
+// Zo blijft de geplakte naam altijd zichtbaar en met één tik terug te kiezen.
+function nameLine(r) {
+  if (r.off || !r.pick || sameName(r.name, r.pick)) return null;
+  const label = r.own ? 'Ken-ik-al-lijst: ' : impMode === 'review' ? 'Nu: ' : 'Geplakt: ';
   const other = r.own ? r.pick.name : r.name;
-  return h('div', { class: 'imp-names' },
-    h('span', { class: 'hint' }, 'In je lijst als:'),
-    h('div', { class: 'imp-preview' }, h('span', { class: 'check', 'aria-hidden': 'true' }), h('span', {}, shown)),
-    h('button', { type: 'button', class: 'imp-other', onclick: () => { r.own = !r.own; renderImport(); } },
-      h('span', { 'aria-hidden': 'true' }, '⇄ '), 'Gebruik ', h('b', {}, other)));
+  return h('p', { class: 'imp-cat imp-name-line' }, label, h('b', {}, other), ' · ',
+    h('button', {
+      type: 'button', class: 'link-btn', 'aria-label': `${other} gebruiken voor ${r.name}`,
+      onclick: () => { r.own = !r.own; renderImport(); },
+    }, '⇄ gebruiken'));
 }
 const sameName = (a, b) => m.compact(a) === m.compact(b.name);
 
