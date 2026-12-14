@@ -84,7 +84,7 @@ function renderHits() {
   const q = sheet.input.value.trim();
   const found = q ? searchKnown(q, 8) : [];
   sheet.hits.replaceChildren(...(q && !found.length
-    ? [el('span', { class: 'hint' }, 'Niets gevonden. Probeer een ander woord, bijv. wat het is (koekjes, saus).')]
+    ? [el('span', { class: 'hint' }, 'Niets gevonden. Probeer een algemener woord, zoals maaltijd, snack of brood.')]
     : found.map((c) => chip(c, c.name === sheet.current))));
 }
 

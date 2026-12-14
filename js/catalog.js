@@ -89,7 +89,9 @@ watermeloen|1 stuk;kwart
 nectarines|4 stuks;500 gram
 pruimen|500 gram
 granaatappel|1 stuk
-gesneden groente|zak;wokgroente;soepgroente
+gesneden groente=groentemix|zak;wokgroente;soepgroente
+slamix=gemengde sla|zak
+ovengroente|zak;600 gram
 salade|bakje;zak
 fruitsalade|bakje
 pastinaak
@@ -272,7 +274,7 @@ cake
 plakcake
 sneeuwballen
 oliebollen
-hamburgerbroodjes
+hamburgerbroodjes=broodjes voor hamburger,hamburgerbolletjes
 hotdogbroodjes
 tosti brood
 naan
@@ -519,6 +521,8 @@ gevulde olijven
 gegrilde groenten
 roerbakpakket
 maaltijdpakket
+hamburgerpakket=burgerpakket,hamburger broodje pakket
+bapao=broodje bapao,bapaos
 kant-en-klaarmaaltijd
 magnetronmaaltijd
 

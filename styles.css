@@ -281,12 +281,23 @@ textarea {
 .imp-name { flex: 1; font-weight: 600; }
 .imp-chips { margin: 0; }
 .chip.ghost { border-style: dashed; color: var(--muted); }
-.seg.imp-names { margin-left: 0; align-self: flex-start; align-items: center; }
-.imp-names .hint { padding: 0 8px 0 11px; }
+/* Voorbeeldregel "In je lijst:" (namePreview in app.js): lichtgroen, geen knop. */
+.imp-names { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.imp-names .hint { margin: 0; }
+.imp-preview {
+  display: flex; align-items: center; gap: 10px; padding: 7px 14px 7px 10px; border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 35%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, var(--card));
+  font-weight: 600; cursor: default; user-select: none;
+}
+.imp-preview .check { width: 20px; height: 20px; border-width: 2px; border-color: color-mix(in srgb, var(--text) 35%, transparent); }
+.imp-other { padding: 2px; font-size: var(--fs-small); font-weight: 400; }
 .imp-search {
   width: 100%; padding: 8px 10px; font: inherit; font-size: var(--fs-body); border-radius: 10px;
   border: 1px solid var(--line); background: var(--bg); color: var(--text); margin-bottom: 6px;
 }
+.imp-searchbox .hint { margin: 2px 0; }
+.imp-owncat { display: block; padding: 6px 2px 2px; font-size: var(--fs-small); }
 .dialog-actions.wrap { flex-wrap: wrap; }
 
 /* ---------- Panelen ---------- */
