@@ -111,7 +111,10 @@ function showView(name) {
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
   if (name === 'shop') startShopVisit();
   render();
-  if (name === 'settings') settings.render(); // account en gezin: alleen bij openen (vraagt het netwerk)
+  if (name === 'settings') {
+    settings.render(); // account en gezin: alleen bij openen (vraagt het netwerk)
+    checkVersion(); // nieuwe versie? dan wordt de pil onderaan groen
+  }
 }
 for (const tab of document.querySelectorAll('.tab')) {
   tab.addEventListener('click', () => {
@@ -1519,28 +1522,88 @@ function updateMsg(text, kind = 'info') {
   const el = $('#update-msg');
   el.textContent = text; el.className = `form-msg ${kind}`; el.hidden = !text;
 }
-// Zoeken naar een nieuwe versie: de service worker haalt hem binnen (sw.js
-// neemt het direct over); daarna herladen = de nieuwe versie gebruiken.
-$('#update-check').addEventListener('click', async () => {
-  const reg = await swReady;
-  if (!reg) { updateMsg('Bijwerken kan hier niet (geen service worker).', 'error'); return; }
-  updateMsg('Zoeken…');
-  try {
-    await reg.update();
-    const sw = reg.installing || reg.waiting;
-    if (!sw) { updateMsg('Je hebt de nieuwste versie.', 'ok'); return; }
-    updateMsg('Nieuwe versie wordt geladen…');
-    await new Promise((resolve, reject) => {
-      if (sw.state === 'activated') return resolve();
-      sw.addEventListener('statechange', () => {
-        if (sw.state === 'activated') resolve();
-        if (sw.state === 'redundant') reject(new Error('mislukt'));
-      });
-    });
-    updateMsg('Nieuwe versie geladen.', 'ok');
-    $('#update-reload').hidden = false;
-  } catch {
-    updateMsg('Zoeken lukte niet. Controleer je internetverbinding en probeer het opnieuw.', 'error');
+// ---------- Nieuwe versie (pil onderaan Instellingen) ----------
+// Bij het openen van Instellingen haalt checkVersion het versienummer van de
+// site: js/version.js met ?fresh=<tijd>. Die ?fresh gaat langs de bewaarde kopie
+// van de service worker (sw.js) én langs de cache van GitHub Pages (nieuw adres).
+// Is het hoger dan VERSION, dan wordt de pil groen: "Updaten naar versie n.n.n".
+// Tik op de groene pil = installUpdate: de service worker haalt de nieuwe
+// versie binnen, daarna herladen. Zonder internet blijft de pil gewoon staan.
+const updateBtn = $('#update-check');
+let newVersion = null; // nieuwere versie op de site ('1.3.4'), of null
+
+// Is versie a hoger dan b? Per getal vergelijken: '1.10.0' > '1.9.2'.
+function isNewer(a, b) {
+  const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
   }
+  return false;
+}
+
+// Versienummer op de site, of een fout (geen internet, of de site gaf iets anders).
+async function latestVersion() {
+  const res = await fetch(`js/version.js?fresh=${Date.now()}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`versie: ${res.status}`);
+  const found = (await res.text()).match(/VERSION\s*=\s*['"]([\d.]+)['"]/);
+  if (!found) throw new Error('versie: niet gevonden');
+  return found[1];
+}
+
+// Pil tekenen: groen met het nummer als er een nieuwe is, anders omlijnd.
+function showUpdatePill() {
+  updateBtn.disabled = false;
+  updateBtn.classList.toggle('new', !!newVersion);
+  updateBtn.textContent = newVersion ? `Updaten naar versie ${newVersion}` : 'Zoeken naar nieuwe versie';
+}
+
+// Nakijken of er een nieuwe versie is. manual = de gebruiker tikte zelf: dan
+// ook een melding als er niets nieuws is of als het niet lukte.
+async function checkVersion(manual = false) {
+  if (!manual) updateMsg(''); // Instellingen opnieuw open: oude melding weg
+  try {
+    const v = await latestVersion();
+    newVersion = isNewer(v, VERSION) ? v : null;
+    showUpdatePill();
+    if (manual) updateMsg(newVersion ? '' : 'Je hebt de nieuwste versie.', 'ok');
+  } catch {
+    if (manual) updateMsg('Zoeken lukte niet. Controleer je internetverbinding en probeer het opnieuw.', 'error');
+  }
+}
+
+// Nieuwe versie installeren: de service worker haalt alles binnen (sw.js neemt
+// het direct over), daarna herladen = de nieuwe versie gebruiken.
+async function installUpdate() {
+  updateBtn.disabled = true;
+  updateBtn.textContent = 'Bijwerken…';
+  updateMsg('');
+  try {
+    const reg = await swReady;
+    if (reg) {
+      await reg.update();
+      const sw = reg.installing || reg.waiting;
+      if (sw) {
+        await new Promise((resolve, reject) => {
+          if (sw.state === 'activated') return resolve();
+          sw.addEventListener('statechange', () => {
+            if (sw.state === 'activated') resolve();
+            if (sw.state === 'redundant') reject(new Error('mislukt'));
+          });
+        });
+      }
+    }
+    location.reload();
+  } catch {
+    showUpdatePill();
+    updateMsg('Bijwerken lukte niet. Controleer je internetverbinding en probeer het opnieuw.', 'error');
+  }
+}
+
+// Groen: meteen bijwerken. Omlijnd: zoeken, en is er een nieuwe, meteen bijwerken.
+updateBtn.addEventListener('click', async () => {
+  if (newVersion) { installUpdate(); return; }
+  updateBtn.disabled = true;
+  updateMsg('Zoeken…');
+  await checkVersion(true);
+  if (newVersion) installUpdate();
 });
-$('#update-reload').addEventListener('click', () => location.reload());

@@ -4,7 +4,7 @@
 // binnen; die gebruik je de eerstvolgende keer dat je de app opent.
 // Overige eigen bestanden: eerst het netwerk, anders de kopie. Verzoeken naar
 // andere sites (Supabase) gaan er ongemoeid langs.
-const CACHE = 'padvinker-v46';
+const CACHE = 'padvinker-v47';
 const SHELL = [
   './', 'index.html', 'handleiding.html', 'supabase/schema.sql', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/model.js', 'js/categories.js', 'js/catalog.js', 'js/import.js', 'js/match.js', 'js/ui-stores.js', 'js/ui-labels.js', 'js/ui-category.js', 'js/ui-like.js', 'js/store-local.js', 'js/settings.js', 'js/account.js', 'js/ui-settings.js', 'js/sync.js', 'js/photos.js', 'js/onboarding.js', 'js/version.js', 'js/vendor/supabase.js',
@@ -38,6 +38,9 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // ?fresh = altijd van het netwerk, nooit de bewaarde kopie: zo leest de app het
+  // versienummer van de site (checkVersion in app.js, "Updaten naar versie …").
+  if (url.searchParams.has('fresh')) return;
   url.search = ''; url.hash = '';
   const shell = req.mode === 'navigate' || SHELL_URLS.has(url.href);
   e.respondWith(shell ? cacheFirst(req) : networkFirst(req));

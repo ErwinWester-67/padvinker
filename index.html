@@ -230,19 +230,23 @@
       </div>
 
       <!-- Opnieuw beginnen: alleen de eigenaar (of zonder koppeling). Zie ui-settings.js en app.js. -->
-      <div id="reset-box" class="reset-box" hidden>
-        <h2 class="reset-title"><span aria-hidden="true">↺</span> Opnieuw beginnen</h2>
-        <p class="hint">Wis alles en begin met een lege lijst. Je account blijft.</p>
-        <button id="reset-open" type="button" class="danger-btn">Opnieuw beginnen…</button>
-        <button id="restore-open" type="button">Kopie terugzetten…</button>
+      <!-- Inklapbare groep, net als de andere (makeCollapsible in app.js). -->
+      <div id="reset-box" class="settings-group reset-box" data-key="group-reset" hidden>
+        <h2 class="group-title"><span aria-hidden="true">↺</span> Opnieuw beginnen</h2>
+        <section class="panel fixed reset-panel" data-key="reset">
+          <p class="hint">Wis alles en begin met een lege lijst. Je account blijft.</p>
+          <button id="reset-open" type="button" class="danger-btn">Opnieuw beginnen…</button>
+          <button id="restore-open" type="button">Kopie terugzetten…</button>
+        </section>
       </div>
 
+      <!-- Versie en bijwerken: bij het openen van Instellingen kijkt app.js of er een
+           nieuwe versie is; dan wordt de pil groen ("Updaten naar versie n.n.n"). -->
       <div class="app-version">
-        <a href="handleiding.html" class="guide-link">📖 Handleiding</a> ·
-        <span id="app-version">Padvinker</span> ·
-        <button id="update-check" type="button" class="link-btn">Zoeken naar nieuwe versie</button>
+        <a href="handleiding.html" class="guide-link">📖 Handleiding</a>
+        <span id="app-version" class="version-text">Padvinker</span>
+        <button id="update-check" type="button" class="pill-btn">Zoeken naar nieuwe versie</button>
         <p id="update-msg" class="form-msg" hidden></p>
-        <button id="update-reload" type="button" class="primary" hidden>Vernieuwen</button>
       </div>
     </section>
   </main>

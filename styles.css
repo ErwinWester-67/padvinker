@@ -573,23 +573,27 @@ body.welcome-open { overflow: hidden; }
 .invite-start { display: grid; gap: 6px; justify-items: start; }
 .invite-start .hint { margin: 0; }
 
-/* Versie onderaan Instellingen */
-/* Blok "Opnieuw beginnen" onderaan Instellingen: wit kaartje, rode omlijnde knop. */
-.reset-box {
-  margin: 0 0 20px; padding: 14px 16px; border-radius: 20px; border: 1px solid var(--line);
-  background: var(--card); display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
-}
-.reset-box[hidden] { display: none; }
-.reset-box .hint { margin: 0; }
-.reset-title { margin: 0; font-size: var(--fs-title); font-weight: 700; display: flex; gap: 8px; align-items: center; }
+/* Groep "Opnieuw beginnen" onderaan Instellingen: wit, inklapbaar, rode omlijnde knop. */
+.settings-group.reset-box { background: var(--card); }
+.reset-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.reset-panel .hint { margin: 0; }
 .reset-list { margin: 0 0 8px; padding-left: 20px; }
 .reset-copy { margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
 .reset-copy p { margin: 0 0 6px; }
 .danger-btn:disabled { opacity: .45; }
-.app-version { margin: 24px 4px 8px; font-size: var(--fs-small); color: var(--muted); text-align: center; }
-.app-version .link-btn { font-size: var(--fs-small); padding: 4px; }
-.app-version .form-msg { margin: 6px 0 0; }
-.app-version #update-reload { margin-top: 8px; }
+/* Versieblok: handleiding, versie en één pil onder elkaar, gecentreerd. */
+.app-version {
+  margin: 24px 4px 8px; font-size: var(--fs-small); color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+}
+.app-version .form-msg { margin: 0; }
+/* Pil: omlijnd = zoeken; .new (groen) = er is een nieuwe versie. */
+.pill-btn {
+  border: 1px solid var(--line); background: var(--card); color: var(--brand-text);
+  border-radius: 999px; padding: 8px 16px; font: inherit; font-size: var(--fs-small); font-weight: 600; cursor: pointer;
+}
+.pill-btn.new { background: var(--shop); border-color: var(--shop); color: #fff; } /* bladgroen: goed leesbaar met wit */
+.pill-btn:disabled { opacity: .6; cursor: default; }
 
 /* Eerste koppeling: wat alleen op dit apparaat staat */
 .sync-only { font-weight: 600; }
