@@ -2,7 +2,7 @@
 import { VERSION } from './version.js';
 import * as m from './model.js';
 import { CATALOG, catalogItem, catalogMatch, matchedAlias, catalogCat, searchCatalog, defaultQty, autoCat } from './catalog.js';
-import { category } from './categories.js';
+import { category, categoryByText, OTHER } from './categories.js';
 import { pickCategory } from './ui-category.js';
 import { pickLike } from './ui-like.js';
 import { catChip, spotText, labelLine } from './ui-labels.js';
@@ -13,7 +13,7 @@ import { getBackend } from './settings.js';
 import { initOnboarding, onInstallAvailable, promptInstall } from './onboarding.js';
 import { createPhotos, supabasePhotos } from './photos.js';
 import { parsePages, parseLine } from './import.js';
-import { matchRow, searchKnown, candidates } from './match.js';
+import { matchRow, searchKnown, candidates, vegaExtra } from './match.js';
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -795,6 +795,7 @@ function renderHistory() {
 const impDlg = $('#import-dialog');
 let impRows = [];
 let impMode = 'import';
+let impFocus = null; // rij waarvan het zoekveld na het tekenen de focus krijgt (Zoeken…)
 const impStep = (n) => {
   for (const s of [1, 2, 3]) $(`#import-step${s}`).hidden = n !== s;
   for (const li of impDlg.querySelectorAll('.imp-steps li')) li.classList.toggle('on', Number(li.dataset.s) === n);
@@ -838,10 +839,10 @@ $('#review-open').addEventListener('click', openReview);
 
 // Eén bestaand product als rij. Beginstand:
 // - naam staat precies op de ken-ik-al-lijst, zonder like: Gevonden, dat artikel aan
-//   (of "Categorie: …" als de gebruiker de categorie eerder zelf veranderde);
+//   (of alleen zijn categorie, r.cat, als de gebruiker die eerder zelf veranderde);
 // - met like: Klopt dit?, het like-artikel aan, eigen naam;
-// - anders: de huidige categorie aan ("Categorie: …"), met voorstellen ernaast
-//   (Klopt dit?) of zonder (Niet gevonden).
+// - anders: de huidige categorie (r.cat, te zien in de regel "Categorie: …"),
+//   met voorstellen ernaast (Klopt dit?) of zonder (Niet gevonden).
 function reviewRow(p) {
   const r = { name: p.name, product: p, pick: null, cat: null, own: true, off: false, searching: false };
   const item = !p.like && catalogMatch(p.name);
@@ -850,7 +851,7 @@ function reviewRow(p) {
     r.match = { kind: 'found', had: true, product: p, options: [item] };
     if (item.cat === p.cat) Object.assign(r, { pick: item, own: !sameName(p.name, item) }); else r.cat = p.cat;
   } else {
-    const options = candidates(p.name).map((c) => c.item);
+    const options = vegaExtra(p.name, candidates(p.name).map((c) => c.item));
     if (likeItem) r.pick = likeItem; else r.cat = p.cat;
     r.match = options.length || likeItem ? { kind: 'choose', options } : { kind: 'none', options: [] };
   }
@@ -920,12 +921,12 @@ function offBtn(r) {
 // na een keuze een voorbeeldregel met de naam die het product krijgt (namePreview).
 function impRow(r) {
   const choose = (item) => { r.pick = r.pick === item ? null : item; r.cat = null; r.own = !sameName(r.name, item); renderImport(); };
-  // Tweede keus: zelf een categorie (r.cat). Dan geen product uit de lijst, wel de eigen naam.
+  // Zelf een categorie (r.cat). Dan geen product uit de lijst (dat brengt zijn
+  // eigen categorie mee), wel de eigen naam.
+  const setCat = (cat) => { Object.assign(r, { cat, pick: null, searching: false }); renderImport(); };
   const chooseCat = async () => {
-    const cat = await pickCategory({ name: r.name, current: r.cat || '' });
-    if (!cat) return;
-    Object.assign(r, { cat, pick: null, searching: false });
-    renderImport();
+    const cat = await pickCategory({ name: r.name, current: rowCat(r).id });
+    if (cat) setCat(cat);
   };
   const chips = (r.match.options || []).map((o) => h('button', {
     type: 'button', class: r.pick === o ? 'chip on' : 'chip', 'aria-pressed': String(r.pick === o), onclick: () => choose(o),
@@ -934,16 +935,39 @@ function impRow(r) {
   if (r.pick && !(r.match.options || []).includes(r.pick)) {
     chips.unshift(h('button', { type: 'button', class: 'chip on', 'aria-pressed': 'true', onclick: () => choose(r.pick) }, r.pick.name));
   }
-  // Zelf gekozen categorie: als knopje "Categorie: …" (nog eens tikken = opnieuw kiezen).
-  if (r.cat) chips.unshift(h('button', { type: 'button', class: 'chip on', 'aria-pressed': 'true', onclick: chooseCat }, `Categorie: ${category(r.cat).name}`));
   // Niet gevonden: zoekveld meteen open, tot er iets gekozen is.
   const searchOpen = r.searching || (r.match.kind === 'none' && !r.pick && !r.cat);
-  if (!searchOpen) chips.push(h('button', { type: 'button', class: 'chip ghost', onclick: () => { r.searching = true; renderImport(); } }, 'Zoeken…'));
+  // Zoeken…: veld openen en de cursor er meteen in zetten.
+  if (!searchOpen) chips.push(h('button', { type: 'button', class: 'chip ghost', onclick: () => {
+    r.searching = true;
+    impFocus = r;
+    renderImport();
+  } }, 'Zoeken…'));
+  const search = r.off || !searchOpen ? null : knownSearch((item) => { r.searching = false; choose(item); }, undefined, setCat);
+  // Net op Zoeken… getikt: cursor in het veld, zodra de rij in de pagina staat.
+  if (search && impFocus === r) {
+    impFocus = null;
+    queueMicrotask(() => search.querySelector('.imp-search').focus());
+  }
+  const c = rowCat(r);
   return h('li', { class: r.off ? 'imp-row off' : 'imp-row' },
     h('div', { class: 'imp-top' }, h('span', { class: 'imp-name' }, r.name), offBtn(r)),
+    // Vaste regel onder de naam: welke categorie het product krijgt, en wijzig.
+    r.off ? null : h('p', { class: 'imp-cat' }, 'Categorie: ', h('b', {}, c.name), c.guess ? ' (gok)' : '', ' · ',
+      h('button', { type: 'button', class: 'link-btn', onclick: chooseCat, 'aria-label': `Categorie van ${r.name} wijzigen` }, 'wijzig')),
     r.off ? null : h('div', { class: 'chips imp-chips' }, chips),
-    r.off || !searchOpen ? null : knownSearch((item) => { r.searching = false; choose(item); }, undefined, chooseCat),
+    search,
     r.off || !r.pick || sameName(r.name, r.pick) ? null : namePreview(r));
+}
+
+// Categorie die een rij krijgt: van het gekozen product, anders de zelf gekozen,
+// anders die van het product uit de lijst (Gevonden) of de huidige categorie van
+// het product (Producten indelen: daar verandert dan niets), anders de gok
+// (autoCat, net als bij Toevoegen). Geeft { id, name, guess }.
+function rowCat(r) {
+  const id = r.pick?.cat || r.cat || r.match.item?.cat || r.product?.cat || r.match.product?.cat;
+  const cat = id || autoCat(r.name);
+  return { id: cat, name: category(cat).name, guess: !id && cat !== OTHER };
 }
 
 // Welke naam het product krijgt, als voorbeeldregel: zo staat het straks in je
@@ -954,7 +978,7 @@ function namePreview(r) {
   const shown = r.own ? r.name : r.pick.name;
   const other = r.own ? r.pick.name : r.name;
   return h('div', { class: 'imp-names' },
-    h('span', { class: 'hint' }, 'In je lijst:'),
+    h('span', { class: 'hint' }, 'In je lijst als:'),
     h('div', { class: 'imp-preview' }, h('span', { class: 'check', 'aria-hidden': 'true' }), h('span', {}, shown)),
     h('button', { type: 'button', class: 'imp-other', onclick: () => { r.own = !r.own; renderImport(); } },
       h('span', { 'aria-hidden': 'true' }, '⇄ '), 'Gebruik ', h('b', {}, other)));
@@ -962,24 +986,28 @@ function namePreview(r) {
 const sameName = (a, b) => m.compact(a) === m.compact(b.name);
 
 // Zoekveld in de ken-ik-al-lijst met treffers als knopjes (ook voor "Waar lijkt het op?").
-// Geen treffers: een tip om een algemener woord te proberen. Met onCat staat er
-// onder het veld ook "Zelf een categorie kiezen…" (de tweede keus).
+// Geen treffers: een tip om een algemener woord te proberen. Met onCat(id):
+// is de zoekterm een categorie of een zoekwoord ervan ("vegetarisch", "zuivel"),
+// dan staat eronder de link "Of kies de categorie …".
 function knownSearch(onPick, placeholder = 'Waar lijkt het op? Bijv. olie, koekjes', onCat = null) {
   const results = h('div', { class: 'chips imp-chips' });
+  const catHit = h('div', {});
   const input = h('input', {
     type: 'search', class: 'imp-search', placeholder, autocapitalize: 'off', enterkeyhint: 'search',
     'aria-label': 'Zoeken in de ken-ik-al-lijst',
     oninput: () => {
       const q = input.value.trim();
       const hits = q ? searchKnown(q, 6) : [];
-      results.replaceChildren(...(q && !hits.length
+      const cat = onCat && q ? categoryByText(q) : null;
+      results.replaceChildren(...(q && !hits.length && !cat
         ? [h('span', { class: 'hint' }, 'Niets gevonden. Probeer een algemener woord, zoals maaltijd, snack of brood.')]
         : hits.map((c) => h('button', { type: 'button', class: 'chip', onclick: () => onPick(c) }, c.name))));
+      catHit.replaceChildren(...(cat ? [h('button', { type: 'button', class: 'link-btn imp-owncat', onclick: () => onCat(cat.id) },
+        'Of kies de categorie ', h('b', {}, cat.name))] : []));
     },
     onkeydown: (e) => { if (e.key === 'Enter') e.preventDefault(); },
   });
-  const own = onCat ? h('button', { type: 'button', class: 'link-btn imp-owncat', onclick: onCat }, 'Zelf een categorie kiezen…') : null;
-  return h('div', { class: 'imp-searchbox' }, input, results, own);
+  return h('div', { class: 'imp-searchbox' }, input, results, catHit);
 }
 
 // Producten indelen → Opslaan: alleen rijen die anders zijn dan hun beginstand.

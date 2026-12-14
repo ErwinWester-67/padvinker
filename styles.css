@@ -286,9 +286,13 @@ textarea {
 .imp-row.off .imp-name { color: var(--muted); text-decoration: line-through; }
 .imp-top { display: flex; align-items: center; gap: 8px; }
 .imp-name { flex: 1; font-weight: 600; }
+/* Vaste regel onder de naam: "Categorie: Vegetarisch · wijzig" (impRow in app.js). */
+.imp-cat { margin: -4px 0 0; font-size: var(--fs-small); color: var(--muted); }
+.imp-cat b { font-weight: 600; color: var(--text); }
+.imp-cat .link-btn { padding: 0 2px; font-size: inherit; }
 .imp-chips { margin: 0; }
 .chip.ghost { border-style: dashed; color: var(--muted); }
-/* Voorbeeldregel "In je lijst:" (namePreview in app.js): lichtgroen, geen knop. */
+/* Voorbeeldregel "In je lijst als:" (namePreview in app.js): lichtgroen, geen knop. */
 .imp-names { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .imp-names .hint { margin: 0; }
 .imp-preview {

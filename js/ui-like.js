@@ -18,8 +18,9 @@
 //   r = { item }   een product uit de ken-ik-al-lijst
 //   r = { cat }    zelf een categorie gekozen
 //   r = null       overgeslagen, of ernaast getikt
-import { candidates, searchKnown } from './match.js';
+import { candidates, searchKnown, vegaExtra } from './match.js';
 import { pickCategory } from './ui-category.js';
+import { categoryByText } from './categories.js';
 
 let sheet = null;
 
@@ -47,12 +48,13 @@ function build() {
     enterkeyhint: 'search', 'aria-label': 'Zoeken in de ken-ik-al-lijst',
   });
   const hits = el('div', { class: 'chips like-hits' });
+  const catHit = el('div', {}); // "Of kies de categorie …" (renderHits)
   const own = el('button', { type: 'button', class: 'link-btn', onclick: chooseCategory }, 'Zelf een categorie kiezen…');
   const skip = el('button', { type: 'button', class: 'link-btn like-skip', onclick: () => finish(null) }, 'Sla over, leer het in de winkel');
   const dlg = el('dialog', { class: 'sheet like-sheet', 'aria-label': 'Waar lijkt het op?' },
-    el('div', { class: 'sheet-body' }, title, intro, ideas, input, hits, el('div', { class: 'like-more' }, own, skip)));
+    el('div', { class: 'sheet-body' }, title, intro, ideas, input, hits, catHit, el('div', { class: 'like-more' }, own, skip)));
   document.body.append(dlg);
-  sheet = { dlg, title, intro, ideas, input, hits, resolve: null, name: '', current: '' };
+  sheet = { dlg, title, intro, ideas, input, hits, catHit, resolve: null, name: '', current: '' };
   dlg.addEventListener('click', (e) => { if (e.target === dlg) finish(null); });
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(null); }); // Esc
   input.addEventListener('input', renderHits);
@@ -80,12 +82,17 @@ async function chooseCategory() {
   resolve?.(cat ? { cat } : null);
 }
 
+// Treffers bij het zoeken. Is de zoekterm een categorie of een zoekwoord ervan
+// ("vegetarisch", "zuivel"), dan staat eronder ook "Of kies de categorie …".
 function renderHits() {
   const q = sheet.input.value.trim();
   const found = q ? searchKnown(q, 8) : [];
-  sheet.hits.replaceChildren(...(q && !found.length
+  const cat = q ? categoryByText(q) : null;
+  sheet.hits.replaceChildren(...(q && !found.length && !cat
     ? [el('span', { class: 'hint' }, 'Niets gevonden. Probeer een algemener woord, zoals maaltijd, snack of brood.')]
     : found.map((c) => chip(c, c.name === sheet.current))));
+  sheet.catHit.replaceChildren(...(cat ? [el('button', { type: 'button', class: 'link-btn', onclick: () => finish({ cat: cat.id }) },
+    'Of kies de categorie ', el('b', {}, cat.name))] : []));
 }
 
 // current = huidige like (naam), currentCat = huidige categorie-id (voor het categorie-sheet).
@@ -95,7 +102,7 @@ export function pickLike({ name = '', current = '', currentCat = '' } = {}) {
   Object.assign(sheet, { name, current, currentCat });
   sheet.title.textContent = name ? `Waar lijkt ${name} op?` : 'Waar lijkt het op?';
   sheet.intro.textContent = 'Kies een product uit mijn ken-ik-al-lijst. Dat helpt mij bij bepalen waar het in de winkel ligt.';
-  const ideas = name ? candidates(name).map((c) => c.item) : [];
+  const ideas = name ? vegaExtra(name, candidates(name).map((c) => c.item)) : [];
   sheet.ideas.replaceChildren(...ideas.map((c) => chip(c, c.name === current)));
   sheet.ideas.hidden = !ideas.length;
   sheet.input.value = '';

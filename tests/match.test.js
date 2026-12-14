@@ -81,3 +81,23 @@ test('haakjes: de tekst tussen haakjes telt mee bij het opzoeken', () => {
   assert.equal(r.options[0].name, 'Rode uien');
   assert.ok(r.full, 'dekt de hele naam');
 });
+
+test('vega = vegetarisch: "Vega spekjes" → Vegetarische spekjes (staat al aan)', () => {
+  const r = matchRow(m.newState(), 'Vega spekjes');
+  assert.equal(r.kind, 'choose');
+  assert.equal(r.options[0].name, 'Vegetarische spekjes');
+  assert.ok(r.strong, 'duidelijk de beste');
+  assert.ok(!names(r).includes('Vleesvervanger'), 'er is al een vega-voorstel');
+});
+
+test('vega zonder vega-voorstel: Vleesvervanger komt er achteraan bij, niet als beste', () => {
+  const ijs = matchRow(m.newState(), 'IJs vegan');
+  assert.equal(ijs.options[0].name, 'IJs');
+  assert.equal(names(ijs).at(-1), 'Vleesvervanger');
+  const snacks = matchRow(m.newState(), 'Vega snacks');
+  assert.equal(snacks.kind, 'choose');
+  assert.deepEqual(names(snacks), ['Vleesvervanger']);
+  assert.ok(!snacks.strong, 'staat niet al aan');
+  // Zonder vega-woord geen extra keuze.
+  assert.ok(!names(matchRow(m.newState(), 'Spek blokjes')).includes('Vleesvervanger'));
+});

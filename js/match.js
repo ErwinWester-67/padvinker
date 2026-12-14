@@ -7,13 +7,26 @@
 // niet precies in, dan stellen we de producten voor die erop lijken; de gebruiker
 // kiest, en de soort komt van dat product (product.like, zie model.js).
 import { findProductByName, nameWords, wordVariants, stem, rankMatches, spellingMatches, fold } from './model.js';
-import { CATALOG, catalogMatch } from './catalog.js';
+import { CATALOG, catalogMatch, catalogItem } from './catalog.js';
 
 // Stam-sleutel van een groep woorden: meervoud, verkleinwoord en de -e van een
 // bijvoeglijk naamwoord tellen niet ("halfvolle" = "halfvol"), en de volgorde
 // ook niet: "Melk halfvol" en "Halfvolle melk" geven dezelfde sleutel.
 const wordKey = (w) => stem(w.length > 4 ? w.replace(/e$/, '') : w);
 const keyOf = (ws) => ws.map(wordKey).sort().join(' ');
+
+// Woorden die "vegetarisch" betekenen (zie candidates en vegaExtra).
+const VEGA = new Set(['vega', 'vegan', 'veggie', 'vegetarisch', 'vegetarische']);
+
+// Vega-naam zonder vega-voorstel ("IJs vegan" → IJs, "Vega snacks" → niets):
+// dan komt Vleesvervanger (soort Vegetarisch) er achteraan bij, als extra keuze.
+// Geeft de voorstellen terug, eventueel met Vleesvervanger erbij.
+export function vegaExtra(name, options) {
+  if (!nameWords(name.replace(/[()]/g, ' ')).some((w) => VEGA.has(w))) return options;
+  if (options.some((o) => o.cat === 'vega')) return options;
+  const vv = catalogItem('vleesvervanger');
+  return vv ? [...options, vv] : options;
+}
 
 // Eén keer opbouwen: stam-sleutel → artikel (namen en aliassen; de eerste wint),
 // plus losse woorden van 4+ letters voor samenstellingen ("rundrookvlees").
@@ -55,7 +68,9 @@ export function candidates(name, max = 3) {
   const sameCount = (item) => nameWords(item.name).length === words.length;
   index ||= buildIndex();
   const { byKey, singles } = index;
-  const vs = words.map(wordVariants);
+  // Vega, vegan en veggie zoeken ook als "vegetarisch(e)": "Vega spekjes" →
+  // Vegetarische spekjes. Het woord zelf blijft ook staan (Vegaburger blijft werken).
+  const vs = words.map((w) => (VEGA.has(w) ? [...wordVariants(w), 'vegetarisch', 'vegetarische'] : wordVariants(w)));
   // Alle combinaties van "woord zelf" en "grondwoord" binnen een groep.
   const combos = (i, n) => {
     let acc = [[]];
@@ -102,9 +117,12 @@ export function matchRow(state, name) {
   const item = catalogMatch(name);
   if (item) return { kind: 'found', had: false, item };
   const c = candidates(name);
-  if (!c.length) return { kind: 'none', options: [] };
+  // Vleesvervanger als extra keuze telt niet mee voor strong/full (staat nooit al aan).
+  const options = vegaExtra(name, c.map((x) => x.item));
+  if (!options.length) return { kind: 'none', options: [] };
+  if (!c.length) return { kind: 'choose', options, strong: false, full: false };
   const strong = (c[0].score >= 110 || c[0].full) && (c.length === 1 || c[0].score > c[1].score);
-  return { kind: 'choose', options: c.map((x) => x.item), strong, full: c[0].full };
+  return { kind: 'choose', options, strong, full: c[0].full };
 }
 
 // Zoeken in de ken-ik-al-lijst (zoekveld bij "Waar lijkt het op?"):
