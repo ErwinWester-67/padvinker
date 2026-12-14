@@ -366,7 +366,7 @@ export function initSettings({ onBack, expand = () => {} }) {
     const el = $('#sync-status');
     if (st.kind === 'ok') msg(el, `Gedeeld met je gezin. Laatst bijgewerkt om ${time(st.lastSync)}.`, 'ok');
     else if (st.kind === 'bezig') msg(el, st.lastSync ? `Bijwerken… (laatst om ${time(st.lastSync)})` : 'Bijwerken…');
-    else if (st.kind === 'offline' || st.kind === 'fout') msg(el, st.message, st.kind === 'fout' ? 'error' : 'info');
+    else if (st.kind === 'offline' || st.kind === 'fout' || st.kind === 'update') msg(el, st.message, st.kind === 'offline' ? 'info' : 'error');
     else msg(el, '');
   }
   $('#sync-now').addEventListener('click', () => syncNow());

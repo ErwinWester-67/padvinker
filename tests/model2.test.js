@@ -496,3 +496,39 @@ test('addSpotAfter: nieuwe plek direct na de huidige (Route vastleggen)', () => 
   const first = m.addSpotAfter(s, st.id, 'Ingang', -1); // -1 = vooraan
   assert.equal(s.stores[st.id].spots[0].id, first.id);
 });
+
+test('todo: addProduct met todo, todoProducts, nakijken haalt het veld weg', () => {
+  const s = m.newState();
+  const a = m.addProduct(s, { name: 'Kaasknabbels', todo: true }, 1);
+  m.addProduct(s, { name: 'Appels' }, 1);
+  const b = m.addProduct(s, { name: 'Aardbeiensaus', todo: true }, 1);
+  assert.deepEqual(m.todoProducts(s).map((p) => p.name), ['Aardbeiensaus', 'Kaasknabbels']);
+  // Bestaande naam: geen todo op het bestaande product.
+  assert.equal(m.addProduct(s, { name: 'appels', todo: true }, 2).todo, undefined);
+  m.updateProduct(s, a.id, { todo: false }, 3);
+  assert.equal('todo' in s.products[a.id], false, 'todo: false = veld weg');
+  assert.deepEqual(m.todoProducts(s).map((p) => p.id), [b.id]);
+  // merge: het nieuwste record wint, dus het nagekeken product blijft zonder todo.
+  const other = structuredClone(s); other.products[a.id] = { ...other.products[a.id], todo: true, updatedAt: 2 };
+  assert.equal('todo' in m.merge(s, other).products[a.id], false);
+});
+
+test('removeProduct / restoreProduct: ook van het lijstje, en weer terug', () => {
+  const s = m.newState();
+  const p = m.addProduct(s, { name: 'Kaas' }, 1);
+  const q = m.addProduct(s, { name: 'Melk' }, 1);
+  const item = m.addToList(s, p.id, {}, 2);
+  m.addToList(s, q.id, {}, 2);
+  const gone = m.removeProduct(s, p.id, 5);
+  assert.deepEqual(gone, [item.id]);
+  assert.equal(m.findProductByName(s, 'kaas'), null);
+  assert.ok(s.list[item.id].deleted, 'lijstregel mee weg');
+  assert.deepEqual(m.allProducts(s).map((x) => x.name), ['Melk']);
+  // Ander toestel met de oude versie: na merge blijft het verwijderd.
+  const old = structuredClone(s); old.products[p.id] = { ...old.products[p.id], deleted: undefined, updatedAt: 2 };
+  assert.ok(m.merge(s, old).products[p.id].deleted);
+  m.restoreProduct(s, p.id, gone, 6);
+  assert.equal(m.findProductByName(s, 'kaas').id, p.id);
+  assert.equal(s.list[item.id].deleted, undefined);
+  assert.deepEqual(m.allProducts(s).map((x) => x.name), ['Kaas', 'Melk']);
+});

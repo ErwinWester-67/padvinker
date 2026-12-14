@@ -89,6 +89,14 @@ export function createSync({ adapter, getState, setState, onStatus = () => {}, a
 
     for (let tries = 0; tries < MAX_TRIES; tries++) {
       const remote = await adapter.pull();
+      // Beveiliging: de gedeelde lijst komt van een nieuwere Padvinker (hoger
+      // schema dan wij kennen). Dan niets samenvoegen en niets versturen, zodat
+      // deze oude versie de nieuwe data niet kan beschadigen. De app vraagt om
+      // bij te werken (app.js, showSyncStatus bij kind 'update').
+      if ((remote.state?.schema || 0) > m.SCHEMA_VERSION) {
+        setStatus('update', 'De gedeelde lijst is gemaakt met een nieuwere versie van Padvinker. Werk eerst de app bij.');
+        return;
+      }
       const remoteState = normalize(remote.state);
       const before = getState();
       let base = before;

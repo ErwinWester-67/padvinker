@@ -16,6 +16,9 @@
 // like       (optioneel) naam van het product uit de ken-ik-al-lijst waar dit
 //            product op lijkt: "Page toiletpapier" → "Wc-papier". Alleen als de
 //            gebruiker zijn eigen naam houdt. Telt mee bij "lijkt op" (plek).
+// todo       (optioneel) true = "nog nakijken": bij het plakken toegevoegd met
+//            Padvinkers beste gok (Klopt dit? / Niet gevonden). Weg zodra de
+//            gebruiker het product nakijkt (✓ Klopt of Opslaan). Zie todoProducts().
 // store      Een winkel: { name, spots }. (catSpot: alleen nog in oude data, zie schema 3.)
 // spot       Een plek in een winkel: een gangpad, maar ook de kassa, de slagerij
 //            of een koelwand. In de UI heet dit "Plek"; de gebruiker kiest de naam
@@ -33,6 +36,10 @@
 // 1: product.dept (vrije tekst), store.deptSpots { afdeling: [spotId, …] }.
 // 2: product.cat (vaste id), store.catSpot { cat: spotId }. Zie normalizeState().
 // 3: catSpot omgezet naar eigen plekken per product (placement.spotId); catSpot leeg.
+// Verhoog SCHEMA_VERSION als oude versies nieuwe data verkeerd zouden lezen of
+// terugschrijven. Een app die in de gedeelde lijst een hoger schema ziet dan hij
+// kent, stuurt dan niets meer en vraagt om bij te werken (sync.js). Een extra
+// veld dat oude versies gewoon laten staan (zoals product.todo) hoeft dat niet.
 import { OTHER, CATEGORIES, category } from './categories.js';
 
 export const SCHEMA_VERSION = 3;
@@ -125,29 +132,67 @@ export function capFirst(s) {
 // een lege of onbekende id wordt 'anders' (nog niet ingedeeld).
 // like (optioneel): naam van het product uit de ken-ik-al-lijst waar dit op lijkt
 // (gekozen door de gebruiker bij importeren of toevoegen); cat komt daar dan vandaan.
-export function addProduct(state, { name, cat = OTHER, imageId = null, like = '' }, t = Date.now()) {
+// todo (optioneel): true = nog nakijken (plakken met een gok). Een bestaand
+// product krijgt geen todo: dat had de gebruiker al.
+export function addProduct(state, { name, cat = OTHER, imageId = null, like = '', todo = false }, t = Date.now()) {
   const existing = findProductByName(state, name);
   if (existing) return existing;
   const p = { id: uid(), name: capFirst(name), cat: category(cat).id, imageId, updatedAt: t };
   if (like) p.like = like;
+  if (todo) p.todo = true;
   state.products[p.id] = p;
   return p;
 }
 
 // Product wijzigen. name krijgt een hoofdletter; cat wordt gecontroleerd
-// zoals bij addProduct (onbekend → 'anders').
+// zoals bij addProduct (onbekend → 'anders'). todo: false haalt het veld weg
+// (nagekeken), zodat er geen todo: false in de data blijft staan.
 export function updateProduct(state, id, changes, t = Date.now()) {
   const p = state.products[id];
   if (!p) return null;
   if (changes.name != null) changes = { ...changes, name: capFirst(changes.name) };
   if (changes.cat !== undefined) changes = { ...changes, cat: category(changes.cat).id };
   Object.assign(p, changes, { updatedAt: t });
+  if (changes.todo === false) delete p.todo;
   return p;
 }
 
 export function deleteProduct(state, id, t = Date.now()) {
   const p = state.products[id];
   if (p) Object.assign(p, { deleted: true, updatedAt: t });
+}
+
+// Product verwijderen, ook van het lijstje (Wijzigen → Product verwijderen,
+// Weghalen op een kaart). Geeft de ids van de lijstregels die mee verdwenen,
+// zodat restoreProduct ze kan terugzetten. Plekken en foto blijven bewaard.
+export function removeProduct(state, id, t = Date.now()) {
+  const items = live(state.list).filter((i) => i.productId === id).map((i) => i.id);
+  for (const itemId of items) Object.assign(state.list[itemId], { deleted: true, updatedAt: t });
+  deleteProduct(state, id, t);
+  return items;
+}
+
+// Terugzetten na removeProduct: het product en zijn lijstregels weer levend.
+export function restoreProduct(state, id, itemIds = [], t = Date.now()) {
+  const p = state.products[id];
+  if (!p) return null;
+  delete p.deleted; p.updatedAt = t;
+  for (const itemId of itemIds) {
+    const i = state.list[itemId];
+    if (i) { delete i.deleted; i.updatedAt = t; }
+  }
+  return p;
+}
+
+// Producten die nog nagekeken moeten worden (todo), op naam (A–Z).
+export function todoProducts(state) {
+  return live(state.products).filter((p) => p.todo)
+    .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+}
+
+// Alle levende producten op naam (A–Z), voor Mijn producten.
+export function allProducts(state) {
+  return live(state.products).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
 }
 
 // Product met dezelfde naam. "Dezelfde naam" = gelijk na compact(): hoofdletters,

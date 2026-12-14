@@ -53,6 +53,7 @@ function build() {
 function finish(cat) {
   const { dlg, resolve } = sheet;
   sheet.resolve = null;
+  dlg.style.height = ''; // vaste hoogte van dit keer weer los (zie pickCategory)
   if (dlg.open) dlg.close();
   resolve?.(cat);
 }
@@ -86,7 +87,12 @@ export function pickCategory({ name = '', current = '' } = {}) {
   renderList();
   return new Promise((resolve) => {
     sheet.resolve = resolve;
+    dlg.style.height = '';
     dlg.showModal();
+    // Hoogte vastzetten zoals hij nu is (met de hele lijst): bij typen worden er
+    // minder regels, maar het sheet (onderaan vast) wordt niet korter, zodat het
+    // zoekveld op zijn plek blijft. max-height (toetsenbord) gaat nog steeds voor.
+    dlg.style.height = `${dlg.offsetHeight}px`;
     sheet.list.scrollTop = 0;
     input.focus();
   });

@@ -371,7 +371,14 @@ textarea {
   border: 2px solid var(--topbar); background: #b8b8b8;
 }
 .sync-dot.ok { background: var(--accent); }
-.sync-dot.fout, .sync-dot.geen-toegang { background: #e5534b; }
+.sync-dot.fout, .sync-dot.geen-toegang, .sync-dot.update { background: #e5534b; }
+/* Groen ↑ linksonder bij ⚙: er is een nieuwe versie (los van het sync-bolletje). */
+.update-badge {
+  position: absolute; left: 4px; bottom: 4px; min-width: 16px; height: 16px; border-radius: 8px;
+  background: var(--shop); color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; text-align: center;
+  border: 2px solid var(--topbar);
+}
+.update-badge[hidden] { display: none; }
 
 /* ---------- Gezin ---------- */
 .family-owner { display: flex; flex-direction: column; gap: 10px; }
@@ -671,6 +678,11 @@ body.typing .addbar { bottom: var(--kb, 0px); }
 .suggest-row.on-list .name { color: var(--muted); }
 .suggest-row.spelling .name { font-style: italic; }
 .suggest-row.enter { color: var(--brand-text); font-weight: 600; background: var(--bg); }
+/* De treffer die Enter toevoegt: lichte achtergrond en rechts "↵ Enter". */
+.suggest-row.enter-hit { display: flex; align-items: center; gap: 8px; background: var(--bg); }
+.suggest-row.enter-hit .name { flex: 1; min-width: 0; }
+.suggest-row .enter-key { flex: none; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+.suggest-row.new-row { color: var(--brand-text); }
 .suggest-hint { padding: 6px 14px; font-size: var(--fs-small); color: var(--muted); }
 .added {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 8px; padding: 8px 12px;
@@ -691,11 +703,16 @@ dialog.sheet {
   width: min(100vw, 560px); max-width: 100vw;
   /* Nooit onder de statusbalk van de iPhone (die is wazig en niet weg te halen). */
   max-height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-inset-top) - 16px));
-  border-radius: 18px 18px 0 0; padding: 0;
+  border-radius: 18px 18px 0 0; padding: 0; box-sizing: border-box;
 }
 dialog.sheet[open] { display: flex; flex-direction: column; }
+/* Vaste hoogte, zodat het zoekveld niet verspringt als er bij typen minder
+   regels zijn (het sheet staat onderaan vast; korter = de bovenkant zakt).
+   Categorie: gemeten bij openen (ui-category.js). Lijkt op: altijd zo hoog
+   als mag; de treffers scrollen. */
+dialog.like-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-inset-top) - 16px)); }
 .sheet-body {
-  display: flex; flex-direction: column; gap: 10px; min-height: 0;
+  display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1;
   padding: 14px 14px calc(10px + env(safe-area-inset-bottom));
 }
 .sheet-title { margin: 0; font-size: var(--fs-title); }
@@ -729,6 +746,7 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 /* Venster "Waar lijkt het op?" (ui-like.js) */
 .like-sheet .chips { margin: 0; }
 .like-sheet .chips[hidden] { display: none; }
+.like-sheet .like-hits { overflow-y: auto; min-height: 0; flex: 0 1 auto; align-content: flex-start; }
 .like-more { display: flex; flex-direction: column; align-items: flex-start; gap: 0; margin-top: 4px; }
 .like-skip { color: var(--muted); font-size: var(--fs-small); }
 .field-label { font-size: var(--fs-small); color: var(--muted); }
@@ -797,3 +815,27 @@ body:not(.no-store) .store-first { display: none; }
 body.no-store #view-compose > :not(.store-first),
 body.no-store #view-shop > :not(.store-first) { display: none !important; }
 .store-first p { margin: 0; }
+
+/* ---------- v1.5.0: Nakijken, Mijn producten, verwijderen ---------- */
+/* ✓ Klopt rechtsonder op een kaart met todo. */
+.imp-ok-row { display: flex; justify-content: flex-end; margin-top: 6px; }
+.imp-ok { font-weight: 600; }
+/* Knoppen in ⚙ → Producten onder elkaar, even breed. */
+.products-actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.products-actions [hidden] { display: none; }
+/* Wijzigen: Product verwijderen links, Annuleren en Bewaren rechts. */
+.danger-link { color: var(--danger); margin-right: auto; padding-left: 0; }
+/* Mijn producten: bottom sheet op volle hoogte; de lijst scrolt. */
+dialog.products-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-inset-top) - 16px)); }
+.products-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.products-list { overflow-y: auto; min-height: 0; flex: 1; margin: 0; border-top: 1px solid var(--line); }
+.products-list .product-row { cursor: default; }
+/* Melding onderin (popover), boven de tabbalk. */
+.toast {
+  position: fixed; inset: auto 12px calc(var(--tabbar-h, 64px) + 12px) 12px; margin: 0 auto; max-width: 520px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 14px; border: 0; border-radius: 12px; background: #2b2b2b; color: #fff;
+  box-shadow: 0 6px 20px rgb(0 0 0 / .25);
+}
+.toast:not(:popover-open) { display: none; }
+.toast .toast-btn { color: #c9f27a; font-weight: 600; }
