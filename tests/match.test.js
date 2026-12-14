@@ -1,0 +1,76 @@
+// Tests voor match.js: namen koppelen aan de ken-ik-al-lijst. node --test tests/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as m from '../js/model.js';
+import { matchRow, candidates, searchKnown } from '../js/match.js';
+
+const names = (r) => (r.options || []).map((o) => o.name);
+
+test('matchRow: al van jou = gevonden (had)', () => {
+  const s = m.newState();
+  m.addProduct(s, { name: 'Melk bio halfvol' });
+  const r = matchRow(s, 'melk bio halfvol');
+  assert.equal(r.kind, 'found');
+  assert.equal(r.had, true);
+});
+
+test('matchRow: naam of alias uit de ken-ik-al-lijst = gevonden', () => {
+  const s = m.newState();
+  assert.equal(matchRow(s, 'Melk').kind, 'found');
+  assert.equal(matchRow(s, 'toiletpapier').kind, 'found'); // alias van Wc-papier
+});
+
+test('matchRow: meervoud of tikfout = kiezen, sterk en dekt de hele naam', () => {
+  const s = m.newState();
+  for (const [n, want] of [['Tomaat', 'Tomaten'], ['banaan', 'Bananen'], ['pindakas', 'Pindakaas']]) {
+    const r = matchRow(s, n);
+    assert.equal(r.kind, 'choose', n);
+    assert.equal(names(r)[0], want, n);
+    assert.equal(r.strong, true, n);
+    assert.equal(r.full, true, n);
+  }
+});
+
+test('matchRow: woordvolgorde en -e maken niet uit (Melk halfvol = Halfvolle melk)', () => {
+  const r = matchRow(m.newState(), 'Melk bio halfvol');
+  assert.equal(names(r)[0], 'Halfvolle melk');
+  assert.equal(r.full, true);
+});
+
+test('matchRow: extra details = kiezen, maar eigen naam ligt voor de hand', () => {
+  const r = matchRow(m.newState(), 'Kipfilet blokjes');
+  assert.equal(names(r)[0], 'Kipfilet');
+  assert.equal(r.strong, true);
+  assert.equal(r.full, false);
+  const sam = matchRow(m.newState(), 'Rundrookvlees');
+  assert.equal(names(sam)[0], 'Rookvlees');
+  assert.equal(sam.full, false, 'samenstelling is nooit dezelfde naam');
+});
+
+test('matchRow: niets gevonden', () => {
+  assert.equal(matchRow(m.newState(), 'Xyzzy').kind, 'none');
+});
+
+test('candidates: hooguit 3, beste eerst', () => {
+  const c = candidates('Chips paprika');
+  assert.ok(c.length <= 3);
+  assert.equal(c[0].item.name, 'Chips');
+});
+
+test('searchKnown: zoeken, met voorstellen als terugval', () => {
+  assert.ok(searchKnown('wc').some((c) => c.name === 'Wc-papier'));
+  assert.equal(searchKnown('Kipfilet blokjes')[0].name, 'Kipfilet');
+});
+
+test('like: een eigen naam vindt de plek van een product waar hij op lijkt', () => {
+  const s = m.newState();
+  const st = m.addStore(s, 'Jumbo');
+  const spot = m.addSpot(s, st.id, 'Gangpad 9');
+  const wc = m.addProduct(s, { name: 'Wc-papier', cat: 'huishouden' });
+  m.setProductSpot(s, st.id, wc.id, spot.id);
+  const page = m.addProduct(s, { name: 'Page dubbellaags', cat: 'huishouden', like: 'Wc-papier' });
+  assert.equal(page.like, 'Wc-papier');
+  const info = m.routeInfo(s, st.id, page.id);
+  assert.equal(info.source, 'like');
+  assert.equal(info.spotId, spot.id);
+});

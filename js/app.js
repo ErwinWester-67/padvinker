@@ -11,7 +11,8 @@ import { createSync, supabaseAdapter } from './sync.js';
 import { getBackend } from './settings.js';
 import { initOnboarding, onInstallAvailable, promptInstall } from './onboarding.js';
 import { createPhotos, supabasePhotos } from './photos.js';
-import { parsePages, parseLine, spotTemplate } from './import.js';
+import { parsePages, parseLine } from './import.js';
+import { matchRow, searchKnown } from './match.js';
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -750,179 +751,150 @@ function renderHistory() {
     : prev.map(row)));
 }
 
-// ---------- Importeren (plakken) ----------
-// Alles komt bij je artikelen (Eerder gekocht), niets op de lijst. Met een winkel
-// krijgt elk artikel een plek: de kop (# … of …:) of paginatitel, of anders het
-// veld Plek. Plekken komen in de volgorde van de koppen; elk artikel krijgt de
-// plek van zijn kop als eigen plek (m.assignSpot, zelfde regel als plekken
-// vastleggen in de winkel). De soort kiest Padvinker zelf (autoCat).
-// Nakijken: elke rij toont de plek; met Selecteer… geef je meerdere rijen in één
-// keer een andere plek. De plek staat in row.dataset.aisle (naam).
+// ---------- Plak je boodschappenlijst (importeren) ----------
+// Drie stappen, bovenaan zichtbaar: 1 Plakken, 2 Nakijken, 3 Klaar.
+// Alles komt bij je producten (Eerder gekocht), niets op de lijst. Plekken en
+// winkels horen hier niet bij: die leer je in de winkel of bij Wijzigen.
+// Elke regel wordt opgezocht in de ken-ik-al-lijst (match.js):
+// - Gevonden: staat er precies in (of was al van jou). Niets te doen.
+// - Klopt dit?: lijkt op 1–3 producten. De gebruiker kiest er een (een duidelijke
+//   staat al gekozen), en kiest welke naam: die uit de lijst of zijn eigen naam.
+//   Eigen naam = product.like (de categorie komt van het gekozen product).
+// - Niet gevonden: zoeken in de ken-ik-al-lijst ("Waar lijkt het op?"). Geen
+//   keuze = toevoegen met een gok (autoCat); Padvinker leert het in de winkel.
+// impRows: [{ name, qty, match, pick (catalogusartikel of null), own (eigen naam
+// houden), off (niet toevoegen) }]. De rijen worden na elke keuze opnieuw getekend.
 const impDlg = $('#import-dialog');
-let impPages = [];
+let impRows = [];
 const impStep = (n) => {
-  $('#import-step1').hidden = n !== 1;
-  $('#import-step2').hidden = n !== 2;
+  for (const s of [1, 2, 3]) $(`#import-step${s}`).hidden = n !== s;
+  for (const li of impDlg.querySelectorAll('.imp-steps li')) li.classList.toggle('on', Number(li.dataset.s) === n);
   $('#import-next').hidden = n !== 1;
   $('#import-back').hidden = n !== 2;
   $('#import-go').hidden = n !== 2;
+  $('#import-cancel').hidden = n === 3;
+  $('#import-finish').hidden = n !== 3;
 };
-
-function fillAisleList() {
-  const store = m.listStores(state).find((s) => m.norm(s.name) === m.norm($('#import-store').value));
-  $('#import-aisle-list').replaceChildren(...(store ? store.spots : []).map((sp) => h('option', { value: sp.name })));
-}
-
 closeOnBackdrop(impDlg); // ernaast tikken = Annuleren
 
 // Importvenster openen, eventueel met al geplakte tekst (plakken in het zoekveld).
 function openImport(text = '') {
   $('#import-text').value = text;
-  $('#import-store').value = m.listStores(state).find((s) => s.id === shopStoreId())?.name || '';
-  $('#import-aisle').value = '';
-  $('#import-store-list').replaceChildren(...m.listStores(state).map((s) => h('option', { value: s.name })));
-  fillAisleList();
   impStep(1);
   impDlg.showModal();
 }
 $('#import-open').addEventListener('click', () => openImport());
-$('#import-store').addEventListener('input', fillAisleList);
 $('#import-back').addEventListener('click', () => impStep(1));
 
+// Stap 1 → 2: regels lezen (koppen en OneNote-titels vallen weg), dubbele
+// namen samenvoegen, en elke naam opzoeken.
 $('#import-next').addEventListener('click', () => {
-  impPages = parsePages($('#import-text').value);
-  if (!impPages.length) { $('#import-text').focus(); return; }
-  const storeName = $('#import-store').value.trim();
-  const aisle = $('#import-aisle').value.trim();
-  const firstAisle = new Map(); // genormaliseerde naam -> gangpad waar hij het eerst stond
-  let total = 0, fresh = 0;
-  const groups = impPages.map((page) => {
-    const title = page.title || (storeName && aisle ? m.capFirst(aisle) : '');
-    return h('section', { class: 'import-group' },
-      h('h3', {}, title ? (storeName ? `Plek: ${title}` : title) : 'Zonder plek'),
-      h('ul', {}, page.rows.map((r) => {
-        const k = m.norm(r.name);
-        const dup = firstAisle.has(k);
-        if (!dup) firstAisle.set(k, title);
-        const own = m.findProductByName(state, r.name);
-        total += 1;
-        if (!own && !dup) fresh += 1;
-        // Labels: limoen "nieuw" = wordt aangemaakt; daarna de plek die het krijgt
-        // (uit de kop, of gekozen met Selecteer…). De soort kiest Padvinker zelf (autoCat).
-        const where = firstAisle.get(k);
-        const labels = dup ? [h('span', { class: 'imp-label dup' }, where ? `dubbel: staat al bij ${where}` : 'dubbel')]
-          : [h('span', { class: own ? 'imp-label' : 'imp-label new' }, own ? 'heb je al' : 'nieuw'), h('span', { class: 'imp-spot' })];
-        const li = h('li', { class: dup ? 'import-row off' : 'import-row', 'data-aisle': title },
-          h('input', { type: 'checkbox', class: 'imp-on', checked: !dup, 'aria-label': `${r.name} importeren` }),
-          h('input', { class: 'imp-name', value: r.name, autocapitalize: 'sentences', 'aria-label': 'Naam' }),
-          h('input', { class: 'imp-qty', value: r.qty, placeholder: 'hoeveel', 'aria-label': 'Hoeveel' }),
-          h('div', { class: 'imp-labels' }, labels));
-        if (!dup) renderImpSpot(li);
-        return li;
-      })));
+  const seen = new Map();
+  for (const r of parsePages($('#import-text').value).flatMap((p) => p.rows)) {
+    const k = m.compact(r.name);
+    if (!seen.has(k)) seen.set(k, r);
+    else if (!seen.get(k).qty && r.qty) seen.get(k).qty = r.qty;
+  }
+  if (!seen.size) { $('#import-text').focus(); return; }
+  impRows = [...seen.values()].map((r) => {
+    const match = matchRow(state, r.name);
+    // Voorkeuze: een duidelijke kandidaat staat al aan. Dekt hij de hele naam
+    // (meervoud, tikfout), dan de naam uit de lijst; anders de eigen naam.
+    const pick = match.kind === 'choose' && match.strong ? match.options[0] : null;
+    return { name: r.name, qty: r.qty, match, pick, own: !(match.full), off: false, searching: false };
   });
-  const where = storeName ? ` in ${m.capFirst(storeName)}` : '';
-  $('#import-summary').textContent = `${total} artikelen gevonden${where}, waarvan ${fresh} nieuw. ` +
-    'Ze komen bij Eerder gekocht, niet op de lijst. Pas aan wat niet klopt en vink uit wat je niet wilt.';
-  $('#import-preview').replaceChildren(...groups);
-  $('#import-select').hidden = !storeName; // een plek kiezen kan alleen met een winkel
-  impSelecting = false;
-  renderImpSelect();
+  renderImport();
   impStep(2);
 });
 
-// Plek van een importrij (opnieuw tekenen na kiezen). Zonder plek: niets; dan
-// leert Padvinker het in de winkel, of gokt het via producten die erop lijken.
-function renderImpSpot(li) {
-  const aisle = li.dataset.aisle;
-  li.querySelector('.imp-spot')?.replaceChildren(...(aisle ? [h('span', { class: 'spot-text' }, aisle)] : []));
+function renderImport() {
+  const found = impRows.filter((r) => r.match.kind === 'found');
+  const choose = impRows.filter((r) => r.match.kind === 'choose');
+  const none = impRows.filter((r) => r.match.kind === 'none');
+  const had = found.filter((r) => r.match.had).length;
+  $('#import-summary').textContent = `${impRows.length} producten gelezen. ${found.length} staan op mijn ken-ik-al-lijst` +
+    (had ? ` (${had} had je al)` : '') + '. ' +
+    (choose.length + none.length ? 'Kijk hieronder de rest na: kies op welk product het lijkt.' : 'Je hoeft niets na te kijken.');
+  const group = (title, hint, rows, open, rowFn) => rows.length ? h('details', { class: 'imp-group', open },
+    h('summary', {}, `${title} `, h('span', { class: 'count' }, `(${rows.length})`)),
+    hint ? h('p', { class: 'hint' }, hint) : null,
+    h('ul', { class: 'imp-list' }, rows.map(rowFn))) : null;
+  $('#import-review').replaceChildren(...[
+    group('Klopt dit?', 'Tik op het product uit mijn ken-ik-al-lijst waar het op lijkt.', choose, true, impRow),
+    group('Niet gevonden', 'Zoek in mijn ken-ik-al-lijst waar het op lijkt. Vind je niets, laat het dan leeg: dan leer ik het in de winkel.', none, true, impRow),
+    group('Gevonden', null, found, false, (r) => h('li', { class: r.off ? 'imp-row off' : 'imp-row' },
+      h('div', { class: 'imp-top' }, h('span', { class: 'imp-name' }, r.name), offBtn(r)))),
+  ].filter(Boolean));
 }
 
-// Selecteer…: tik rijen aan (niet op de velden) en kies één plek voor allemaal.
-// Plekken: die van de winkel, plus de koppen uit de geplakte tekst, plus "+ Nieuwe plek…".
-const IMP_NEW_SPOT = '__new';
-let impSelecting = false;
-function renderImpSelect() {
-  const sel = $('#import-preview').querySelectorAll('.import-row.sel');
-  $('#import-select').hidden = impSelecting || !$('#import-store').value.trim();
-  $('#import-select-bar').hidden = !impSelecting;
-  $('#import-preview').classList.toggle('selecting', impSelecting);
-  $('#import-select-count').textContent = `${sel.length} geselecteerd`;
-  $('#import-select-go').disabled = !sel.length;
+// ✕ = niet toevoegen; ↺ = toch toevoegen.
+function offBtn(r) {
+  return h('button', {
+    type: 'button', class: 'icon-btn imp-off', title: r.off ? 'Toch toevoegen' : 'Niet toevoegen',
+    'aria-label': `${r.name} ${r.off ? 'toch toevoegen' : 'niet toevoegen'}`,
+    onclick: () => { r.off = !r.off; renderImport(); },
+  }, r.off ? '↺' : '✕\uFE0E');
 }
-function fillImpSpots(keep = '') {
-  const store = m.listStores(state).find((x) => m.compact(x.name) === m.compact($('#import-store').value));
-  const names = [...(store ? store.spots.map((sp) => sp.name) : []),
-    ...[...$('#import-preview').querySelectorAll('.import-row')].map((li) => li.dataset.aisle).filter(Boolean)];
-  const uniq = [...new Map(names.map((n) => [m.compact(n), n])).values()];
-  $('#import-select-spot').replaceChildren(...uniq.map((n) => h('option', { value: n }, n)),
-    h('option', { value: IMP_NEW_SPOT }, '+ Nieuwe plek…'));
-  if (keep && uniq.includes(keep)) $('#import-select-spot').value = keep;
-}
-$('#import-select').addEventListener('click', () => { impSelecting = true; fillImpSpots(); renderImpSelect(); });
-$('#import-select-spot').addEventListener('change', (e) => {
-  if (e.target.value !== IMP_NEW_SPOT) return;
-  const name = m.capFirst((prompt('Naam van de nieuwe plek, bijv. "Gangpad 4" of "Bij het bier":', '') || '').trim());
-  if (!name) { fillImpSpots(); return; }
-  e.target.add(h('option', { value: name }, name), e.target.options.length - 1);
-  e.target.value = name;
-});
-$('#import-select-done').addEventListener('click', () => {
-  impSelecting = false;
-  for (const li of $('#import-preview').querySelectorAll('.import-row.sel')) li.classList.remove('sel');
-  renderImpSelect();
-});
-$('#import-preview').addEventListener('click', (e) => {
-  const li = e.target.closest('.import-row');
-  if (!impSelecting || !li || li.classList.contains('off') || e.target.closest('input, button')) return;
-  li.classList.toggle('sel');
-  renderImpSelect();
-});
-$('#import-select-go').addEventListener('click', () => {
-  const rows = [...$('#import-preview').querySelectorAll('.import-row.sel')];
-  const spot = $('#import-select-spot').value;
-  if (!rows.length || !spot || spot === IMP_NEW_SPOT) return;
-  for (const li of rows) { li.dataset.aisle = spot; li.classList.remove('sel'); renderImpSpot(li); }
-  renderImpSelect();
-});
 
-// Plek-sjabloon: met wat Padvinker al weet van de gekozen winkel, anders een voorbeeld.
-function templateText() {
-  const store = m.listStores(state).find((x) => m.compact(x.name) === m.compact($('#import-store').value));
-  // Alleen bekende plekken (eigen of geleerd), geen gok: bij terugplakken wordt
-  // elke regel een eigen plek, en een gok mag geen vaste plek worden.
-  const known = store ? m.knownPlaces(state, store.id) : [];
-  const groups = store ? store.spots.map((sp) => ({
-    spot: sp.name,
-    names: known.filter((k) => k.spotId === sp.id).map((k) => k.name).sort((a, b) => a.localeCompare(b, 'nl')),
-  })) : [];
-  return spotTemplate(store?.name || $('#import-store').value.trim(), groups);
-}
-$('#template-share').hidden = !navigator.share;
-$('#template-copy').addEventListener('click', async () => {
-  const text = templateText();
-  try { await navigator.clipboard.writeText(text); $('#template-copy').textContent = 'Gekopieerd ✓'; }
-  catch { $('#import-text').value = text; $('#template-copy').textContent = 'Staat in het veld'; }
-  setTimeout(() => { $('#template-copy').textContent = 'Sjabloon kopiëren'; }, 2500);
-});
-$('#template-share').addEventListener('click', () => {
-  navigator.share({ title: 'Plek-sjabloon voor Padvinker', text: templateText() }).catch(() => {});
-});
-
-$('#import-go').addEventListener('click', () => {
-  const storeName = $('#import-store').value.trim();
-  const store = storeName ? m.findOrAddStore(state, storeName) : null;
-  for (const row of $('#import-preview').querySelectorAll('.import-row')) {
-    if (!row.querySelector('.imp-on').checked) continue;
-    const name = row.querySelector('.imp-name').value.trim();
-    if (!name) continue;
-    const p = m.findProductByName(state, name) || m.addProduct(state, { name, cat: autoCat(name) });
-    m.recordQty(state, p.id, row.querySelector('.imp-qty').value, { first: true });
-    const aisle = row.dataset.aisle;
-    if (store && aisle) m.assignSpot(state, store.id, p.id, m.findOrAddSpot(state, store.id, aisle).id);
+// Eén rij bij Klopt dit? / Niet gevonden: voorstellen als knopjes, zoeken, en
+// na een keuze welke naam het product krijgt.
+function impRow(r) {
+  const choose = (item) => { r.pick = r.pick === item ? null : item; r.own = !sameName(r.name, item); renderImport(); };
+  const chips = (r.match.options || []).map((o) => h('button', {
+    type: 'button', class: r.pick === o ? 'chip on' : 'chip', 'aria-pressed': String(r.pick === o), onclick: () => choose(o),
+  }, o.name));
+  // Gekozen via zoeken (niet een van de voorstellen): ook als knopje tonen.
+  if (r.pick && !(r.match.options || []).includes(r.pick)) {
+    chips.unshift(h('button', { type: 'button', class: 'chip on', 'aria-pressed': 'true', onclick: () => choose(r.pick) }, r.pick.name));
   }
-  impDlg.close();
+  // Niet gevonden: zoekveld meteen open, tot er iets gekozen is.
+  const searchOpen = r.searching || (r.match.kind === 'none' && !r.pick);
+  if (!searchOpen) chips.push(h('button', { type: 'button', class: 'chip ghost', onclick: () => { r.searching = true; renderImport(); } }, 'Zoeken…'));
+  return h('li', { class: r.off ? 'imp-row off' : 'imp-row' },
+    h('div', { class: 'imp-top' }, h('span', { class: 'imp-name' }, r.name), offBtn(r)),
+    r.off ? null : h('div', { class: 'chips imp-chips' }, chips),
+    r.off || !searchOpen ? null : knownSearch((item) => { r.searching = false; choose(item); }),
+    r.off || !r.pick || sameName(r.name, r.pick) ? null : h('div', { class: 'seg imp-names', role: 'group', 'aria-label': 'Welke naam?' },
+      h('span', { class: 'hint' }, 'Naam:'),
+      h('button', { type: 'button', class: r.own ? '' : 'on', onclick: () => { r.own = false; renderImport(); } }, r.pick.name),
+      h('button', { type: 'button', class: r.own ? 'on' : '', onclick: () => { r.own = true; renderImport(); } }, r.name)));
+}
+const sameName = (a, b) => m.compact(a) === m.compact(b.name);
+
+// Zoekveld in de ken-ik-al-lijst met treffers als knopjes (ook voor "Waar lijkt het op?").
+function knownSearch(onPick, placeholder = 'Waar lijkt het op? Bijv. olie, koekjes') {
+  const results = h('div', { class: 'chips imp-chips' });
+  const input = h('input', {
+    type: 'search', class: 'imp-search', placeholder, autocapitalize: 'off', enterkeyhint: 'search',
+    'aria-label': 'Zoeken in de ken-ik-al-lijst',
+    oninput: () => {
+      const hits = input.value.trim() ? searchKnown(input.value, 6) : [];
+      results.replaceChildren(...hits.map((c) => h('button', { type: 'button', class: 'chip', onclick: () => onPick(c) }, c.name)));
+    },
+    onkeydown: (e) => { if (e.key === 'Enter') e.preventDefault(); },
+  });
+  return h('div', { class: 'imp-searchbox' }, input, results);
+}
+
+// Stap 2 → 3: toevoegen. Hoeveelheid uit de tekst gaat mee (recordQty).
+$('#import-go').addEventListener('click', () => {
+  const before = liveProductCount();
+  let had = 0;
+  for (const r of impRows) {
+    if (r.off) continue;
+    let p = null;
+    if (r.match.kind === 'found' && r.match.had) { p = r.match.product; had += 1; }
+    else if (r.match.kind === 'found') p = m.addProduct(state, { name: r.name, cat: r.match.item.cat });
+    else if (r.pick && !r.own) p = m.findProductByName(state, r.pick.name) || m.addProduct(state, { name: r.pick.name, cat: r.pick.cat });
+    else if (r.pick) p = m.addProduct(state, { name: r.name, cat: r.pick.cat, like: r.pick.name });
+    else p = m.addProduct(state, { name: r.name, cat: autoCat(r.name) });
+    m.recordQty(state, p.id, r.qty, { first: true });
+  }
   changed();
+  const added = liveProductCount() - before;
+  $('#import-done').textContent = `${count(added, 'product staat', 'producten staan')} nu bij Eerder gekocht` +
+    (had ? ` (en ${had} had je al)` : '') + '. Tik er een aan om hem op je lijst te zetten.';
+  impStep(3);
 });
 
 // ---------- "Hoeveel": vrije tekst met suggesties ----------
@@ -1007,7 +979,6 @@ function renderStartChips() {
 }
 function startWith(kind) {
   if (kind === 'paste') openImport();
-  else if (kind === 'template') { openImport(); $('#template-copy').focus(); }
   else { showView('compose'); q.focus(); }
 }
 for (const b of document.querySelectorAll('#start-help [data-start]')) {
@@ -1252,7 +1223,7 @@ settings.onReset(() => {
   const n = (coll) => liveOf(coll).length;
   const pics = liveOf('products').filter((p) => p.imageId).length;
   $('#reset-what').textContent = `Dit wist ${count(n('products'), 'product', 'producten')}, je lijst, ` +
-    `${count(n('stores'), 'winkel', 'winkels')} met hun plekken en geleerde volgorde, en ${count(pics, 'foto', "foto's")}. ` +
+    `${count(n('stores'), 'winkel', 'winkels')} met hun plekken en geleerde volgorde` + (pics ? `, en ${count(pics, 'foto', "foto's")}. ` : '. ') +
     (getBackend() ? 'Ook op de telefoons van je gezin. ' : '') + 'Je account blijft. Dit kun je niet ongedaan maken.';
   $('#reset-family').hidden = !getBackend();
   $('#reset-confirm').value = '';

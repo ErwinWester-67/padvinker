@@ -8,10 +8,14 @@
 //
 // ---------- Woordenlijst ----------
 // product    Iets wat je koopt: { name, cat, imageId, useCount, qtyHistory, … }.
-// cat        "Soort" van een product, uit de vaste lijst in categories.js
-//            (bijv. 'zuivel'). Kiest Padvinker zelf (autoCat); de gebruiker ziet
-//            hem alleen in Wijzigen. Dient voor de gok en de standaardvolgorde.
-//            'anders' = onbekend.
+// cat        Categorie van een product, uit de vaste lijst in categories.js
+//            (bijv. 'zuivel'). Komt van het product uit de ken-ik-al-lijst
+//            (catalog.js) met dezelfde naam, of waar het op lijkt (like); de
+//            gebruiker kan hem in Wijzigen zelf kiezen. Dient voor de gok en de
+//            standaardvolgorde. 'anders' = onbekend.
+// like       (optioneel) naam van het product uit de ken-ik-al-lijst waar dit
+//            product op lijkt: "Page toiletpapier" → "Wc-papier". Alleen als de
+//            gebruiker zijn eigen naam houdt. Telt mee bij "lijkt op" (plek).
 // store      Een winkel: { name, spots }. (catSpot: alleen nog in oude data, zie schema 3.)
 // spot       Een plek in een winkel: een gangpad, maar ook de kassa, de slagerij
 //            of een koelwand. In de UI heet dit "Plek"; de gebruiker kiest de naam
@@ -91,10 +95,13 @@ export function capFirst(s) {
 // Nieuw product. Bestaat de naam al (zie findProductByName), dan krijg je dat
 // product terug en verandert er niets. cat moet een id uit categories.js zijn;
 // een lege of onbekende id wordt 'anders' (nog niet ingedeeld).
-export function addProduct(state, { name, cat = OTHER, imageId = null }, t = Date.now()) {
+// like (optioneel): naam van het product uit de ken-ik-al-lijst waar dit op lijkt
+// (gekozen door de gebruiker bij importeren of toevoegen); cat komt daar dan vandaan.
+export function addProduct(state, { name, cat = OTHER, imageId = null, like = '' }, t = Date.now()) {
   const existing = findProductByName(state, name);
   if (existing) return existing;
   const p = { id: uid(), name: capFirst(name), cat: category(cat).id, imageId, updatedAt: t };
+  if (like) p.like = like;
   state.products[p.id] = p;
   return p;
 }
@@ -586,7 +593,7 @@ export function knownPlaces(state, storeId) {
     const own = pl.spotId && hasSpot(store, pl.spotId) ? pl.spotId : null;
     if (pl.pos == null && !own) continue;
     out.push({ productId: q.id, name: q.name, cat: q.cat, useCount: q.useCount || 0,
-      spotId: own, pos: pl.pos ?? spotPos(store, own), words: wordsOf(q.name) });
+      spotId: own, pos: pl.pos ?? spotPos(store, own), words: productWords(q) });
   }
   return out;
 }
@@ -602,6 +609,13 @@ function wordsOf(name) {
     wordCache.set(name, w);
   }
   return w;
+}
+
+// Woorden van een product: zijn naam, plus de naam van het product uit de
+// ken-ik-al-lijst waar het op lijkt (product.like). Zo vindt "Page toiletpapier"
+// (lijkt op Wc-papier) de plek van een ander wc-papier.
+function productWords(p) {
+  return p.like ? [...wordsOf(p.name), ...wordsOf(p.like)] : wordsOf(p.name);
 }
 
 // Hoe sterk lijken twee namen op elkaar? 0 = niet.
@@ -630,7 +644,7 @@ export function likeScore(a, b) {
 function bestLike(product, known) {
   const any = product.cat === OTHER;
   const min = any ? 6 : 4;
-  const words = wordsOf(product.name);
+  const words = productWords(product);
   let best = null, bestScore = 0;
   for (const k of known) {
     if (!any && k.cat !== product.cat) continue;

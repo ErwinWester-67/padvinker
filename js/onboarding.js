@@ -5,7 +5,7 @@
 // 2. Welkomstwizard bij de eerste start: uitgenodigd (plakken → wachtwoord),
 //    een eigen lijst, of zelf instellen (eigenaar).
 // 3. Bij een eigen lijst daarna: "Heb je al een boodschappenlijst?" met
-//    plakken (import), plek-sjabloon of zelf typen. Gezinsleden slaan dit over:
+//    plakken (import, met de ken-ik-al-lijst) of zelf typen. Gezinsleden slaan dit over:
 //    hun lijst komt van de eigenaar. De eigenaar gaat eerst naar Instellingen en
 //    ziet dezelfde keuzes daarna in de lege lijst (app.js, #start-help).
 import { getBackend, setBackend, parseLink } from './settings.js';
@@ -60,7 +60,7 @@ export async function promptInstall() {
 
 // ---------- Welkom en wizard ----------
 // ctx = { hasData: () => bool, onLinked: () => void, onOwner: () => void,
-//         onStart: (kind: 'paste' | 'template' | 'type') => void }
+//         onStart: (kind: 'paste' | 'type') => void }
 export function initOnboarding(ctx) {
   const wiz = $('#wizard');
   let inviteText = '';      // de koppellink uit de adresbalk (of geplakt)

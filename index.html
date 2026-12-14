@@ -33,9 +33,8 @@
           <div id="start-help" class="start-help" hidden>
             <p class="empty">Je lijst is nog leeg. Hoe wil je beginnen?</p>
             <div class="start-choices">
-              <button type="button" class="choice" data-start="paste">Ik plak mijn lijst<span>uit een notitie, to-do-app of OneNote</span></button>
-              <button type="button" class="choice" data-start="template">Ik ken mijn winkel<span>vul het plek-sjabloon in</span></button>
-              <button type="button" class="choice" data-start="type">Ik begin met typen<span>Padvinker helpt met voorstellen</span></button>
+              <button type="button" class="choice" data-start="paste">Ik plak mijn lijst<span>ik zoek elk product op in mijn ken-ik-al-lijst</span></button>
+              <button type="button" class="choice" data-start="type">Ik begin met typen<span>kies uit mijn ken-ik-al-lijst, dat gaat snel</span></button>
             </div>
             <p class="hint">Of tik op wat je vaak koopt:</p>
             <div id="start-chips" class="start-chips"></div>
@@ -49,7 +48,7 @@
           <ul id="history" class="list"></ul>
         </div>
       </section>
-      <button id="import-open" type="button" class="link-btn">Lijst importeren (plakken)</button>
+      <button id="import-open" type="button" class="link-btn">Lijst plakken…</button>
       <!-- Zoek- en toevoegbalk: vast onderaan, boven de tabbalk; tijdens typen boven
            het toetsenbord. Treffers en de melding "toegevoegd" staan er direct boven. -->
       <div id="addbar" class="addbar">
@@ -294,45 +293,40 @@
     </form>
   </dialog>
 
+  <!-- Plak je boodschappenlijst: 1 Plakken, 2 Nakijken, 3 Klaar (app.js, match.js).
+       Elk product wordt opgezocht in de ken-ik-al-lijst (catalog.js). -->
   <dialog id="import-dialog">
     <form method="dialog" class="dialog-form">
-      <h2>Lijst importeren</h2>
+      <h2>Plak je boodschappenlijst</h2>
+      <ol class="imp-steps" aria-label="Stappen">
+        <li data-s="1">Plakken</li><li data-s="2">Nakijken</li><li data-s="3">Klaar</li>
+      </ol>
       <div id="import-step1" class="dialog-form-body">
-        <label>Plak hier je lijst, bijvoorbeeld uit een notitie, je to-do-app of OneNote. Elke regel wordt een artikel. Een regel met # ervoor (of een dubbele punt erachter) en een OneNote-paginatitel worden een plek.
-          <textarea id="import-text" rows="9" placeholder="Melk 2 liter&#10;- pindakaas&#10;☐ 2x brood&#10;kattenvoer (groot pak)"></textarea>
-        </label>
-        <label>Winkel (optioneel)
-          <input id="import-store" list="import-store-list" autocapitalize="sentences" autocomplete="off" placeholder="Kies of typ een nieuwe winkel">
-          <datalist id="import-store-list"></datalist>
-        </label>
-        <div class="template-row">
-          <span class="hint">Weet je al waar alles ligt? Vul het plek-sjabloon in je eigen notitie-app in en plak het hier.</span>
-          <button type="button" id="template-copy">Sjabloon kopiëren</button>
-          <button type="button" id="template-share" hidden>Delen…</button>
+        <p class="hint">Plak je lijst. Ik zoek elk product op in mijn <b>ken-ik-al-lijst</b>, jij kijkt het na, en dan staat alles klaar.</p>
+        <textarea id="import-text" rows="8" aria-label="Je lijst" placeholder="Melk 2 liter&#10;- pindakaas&#10;☐ eieren 10&#10;kattenvoer (groot pak)"></textarea>
+        <div class="imp-howto">
+          <p><b>Zo ziet je lijst eruit</b></p>
+          <ul>
+            <li>Eén product per regel.</li>
+            <li>Wat erachter staat (<i>2 liter</i>, <i>10</i>, <i>groot pak</i>) bewaar ik bij <b>Hoeveel</b>. Dat hoort bij het product; het is geen aantal keer.</li>
+            <li>Streepjes, bolletjes, vinkjes en nummers vooraan haal ik zelf weg. Kopjes sla ik over.</li>
+          </ul>
+          <p class="hint">Waarom de ken-ik-al-lijst? Kies je een product daaruit, dan weet ik meteen wat voor product het is. Dat helpt mij bij bepalen waar het in de winkel ligt: je lijst staat sneller in de goede volgorde, en plekken toewijzen gaat makkelijker. Noem je iets anders, of staat het er niet in? Dan vraag ik op welk product het lijkt.</p>
         </div>
-        <label>Plek (optioneel, voor tekst zonder kop)
-          <input id="import-aisle" list="import-aisle-list" autocapitalize="sentences" autocomplete="off" placeholder="bijv. Bij de spaghetti">
-          <datalist id="import-aisle-list"></datalist>
-        </label>
       </div>
-      <div id="import-step2" hidden>
-        <p class="hint" id="import-summary"></p>
-        <div class="select-bar">
-          <button type="button" id="import-select" class="link-btn">Selecteer…</button>
-          <span id="import-select-bar" hidden>
-            <span id="import-select-count" class="hint"></span>
-            <select id="import-select-spot" aria-label="Plek voor de geselecteerde rijen"></select>
-            <button type="button" id="import-select-go" class="primary">Naar deze plek</button>
-            <button type="button" id="import-select-done">Klaar</button>
-          </span>
-        </div>
-        <div id="import-preview" class="import-preview"></div>
+      <div id="import-step2" class="dialog-form-body" hidden>
+        <p id="import-summary"></p>
+        <div id="import-review" class="imp-review"></div>
+      </div>
+      <div id="import-step3" class="dialog-form-body" hidden>
+        <p id="import-done"></p>
       </div>
       <div class="dialog-actions wrap">
-        <button value="cancel" formnovalidate>Annuleren</button>
-        <button type="button" id="import-next" class="primary">Voorbeeld</button>
+        <button value="cancel" formnovalidate id="import-cancel">Annuleren</button>
+        <button type="button" id="import-next" class="primary">Verwerken</button>
         <button type="button" id="import-back" hidden>Terug</button>
-        <button type="button" id="import-go" class="primary" hidden>Importeren</button>
+        <button type="button" id="import-go" class="primary" hidden>Toevoegen</button>
+        <button value="done" id="import-finish" class="primary" hidden>Klaar</button>
       </div>
     </form>
   </dialog>
@@ -390,10 +384,9 @@
       </section>
       <section data-step="list" class="wiz-step" hidden>
         <h2>Heb je al een boodschappenlijst?</h2>
-        <p>Dan hoef je niet alles opnieuw te typen.</p>
+        <p>Dan hoef je niet alles opnieuw te typen. Ik zoek elk product op in mijn <b>ken-ik-al-lijst</b>: zo weet ik wat het is, en dat helpt mij bij bepalen waar het in de winkel ligt.</p>
         <button type="button" class="choice primary" data-start="paste">Ja, ik plak mijn lijst<span>uit een notitie, to-do-app of OneNote</span></button>
-        <button type="button" class="choice" data-start="template">Ja, ik ken mijn winkel<span>vul het plek-sjabloon in, met je plekken op volgorde</span></button>
-        <button type="button" class="choice" data-start="type">Nee, ik begin met typen<span>Padvinker helpt met voorstellen</span></button>
+        <button type="button" class="choice" data-start="type">Nee, ik begin met typen<span>kies uit mijn ken-ik-al-lijst, dat gaat snel</span></button>
       </section>
       <section data-step="paste" class="wiz-step" hidden>
         <h2>Plak je uitnodiging</h2>

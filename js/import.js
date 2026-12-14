@@ -2,7 +2,8 @@
 // - parseLine: één regel -> { name, qty } (opsommingstekens, vinkjes en nummering weg,
 //   hoeveelheid herkend: "2 liter", "500 g", "2x", "x2", "(groot pak)").
 // - parseImport: een gewone lijst -> rijen, dubbele namen samengevoegd.
-// - parsePages: OneNote-pagina's (titel + datumregel + tijd) -> [{ title, rows }].
+// - parsePages: OneNote-pagina's (titel + datumregel + tijd) en kopjes -> [{ title, rows }].
+//   De import gebruikt alleen de rows; titels en kopjes worden geen product.
 import { capFirst, norm } from './model.js';
 
 const UNITS = [
@@ -32,7 +33,7 @@ export function cleanLine(line) {
 }
 
 export function parseLine(line) {
-  if (/^\s*\/\//.test(line || '')) return null; // "// uitleg" (bijv. in het plek-sjabloon)
+  if (/^\s*\/\//.test(line || '')) return null; // "// uitleg": een opmerking, geen product
   let s = cleanLine(line).replace(BULLET, '').trim();
   if (!s) return null;
   let qty = '';
@@ -77,9 +78,9 @@ export function parseImport(text) {
   return [...seen.values()];
 }
 
-// Kop van een plek in een eigen lijst of het plek-sjabloon: "# Gangpad 2" of
-// "Bij het bier:". Geeft de naam, of null. (Een artikel met een dubbele punt
-// aan het eind wordt dus een kop; zo staat het ook in de uitleg.)
+// Kopje in een geplakte lijst: "# Groente" of "Groente:". Geeft de naam, of null.
+// Bij importeren worden kopjes overgeslagen (geen product). (Een regel met een
+// dubbele punt aan het eind wordt dus een kopje.)
 export function headingOf(line) {
   const t = cleanLine(line);
   const m = t.match(/^#+\s*(.*\S)\s*$/) || t.match(/^(?!\/\/)(.*\p{L}.*?)\s*:$/u);
@@ -113,24 +114,4 @@ export function parsePages(text) {
   return pages
     .map((p) => ({ title: p.title, rows: parseImport(p.lines.join('\n')) }))
     .filter((p) => p.rows.length);
-}
-
-// Plek-sjabloon om in je eigen notitie-app in te vullen en daarna te plakken.
-// groups = [{ spot: 'Gangpad 2', names: ['Melk', …] }] in looproute-volgorde
-// (wat Padvinker al weet); leeg = een voorbeeld. Uitleg staat op regels met //.
-export function spotTemplate(storeName = '', groups = []) {
-  const head = [
-    `// Plek-sjabloon voor Padvinker${storeName ? ` (${storeName})` : ''}.`,
-    '// Zet je plekken in de volgorde waarin je door de winkel loopt.',
-    '// Een plek is een regel met # ervoor; de naam kies je zelf.',
-    '// Daaronder wat je daar koopt, één per regel (hoeveelheid mag erachter).',
-    '// Klaar? Kopieer alles en plak het in Padvinker bij Lijst importeren.',
-    '',
-  ];
-  const body = groups.length ? groups : [
-    { spot: 'Groente bij de ingang', names: ['Boerenkool', 'Spitskool 1 stuk', 'Bananen'] },
-    { spot: 'Gangpad 2', names: ['Volkorenbrood', 'Pindakaas'] },
-    { spot: 'Bij het bier', names: ['Bier 6', 'Chips'] },
-  ];
-  return [...head, ...body.flatMap((g) => [`# ${g.spot}`, ...g.names, ''])].join('\n').trimEnd() + '\n';
 }

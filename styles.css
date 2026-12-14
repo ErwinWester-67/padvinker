@@ -258,24 +258,35 @@ textarea {
   border: 1px solid var(--line); background: var(--bg); color: var(--text); resize: vertical;
 }
 #import-dialog { width: min(96vw, 560px); }
-.import-preview { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow-y: auto; }
-.import-row {
-  display: grid; grid-template-columns: 24px 1fr 96px; gap: 4px 8px; align-items: center;
-  padding: 8px 0; border-bottom: 1px solid var(--line);
+/* Stappen bovenaan: 1 Plakken · 2 Nakijken · 3 Klaar (huidige stap in pruim) */
+.imp-steps { list-style: none; margin: 0 0 12px; padding: 0; display: flex; gap: 6px; counter-reset: s; }
+.imp-steps li {
+  flex: 1; text-align: center; font-size: var(--fs-small); color: var(--muted);
+  padding: 4px 0; border-bottom: 3px solid var(--line); counter-increment: s;
 }
-.import-row input:not([type=checkbox]) {
-  width: 100%; min-width: 0; padding: 8px 10px; font: inherit; font-size: var(--fs-body); border-radius: 10px;
-  border: 1px solid var(--line); background: var(--bg); color: var(--text);
+.imp-steps li::before { content: counter(s) " "; font-weight: 700; }
+.imp-steps li.on { color: var(--brand-text); border-color: var(--brand); font-weight: 600; }
+.imp-howto { font-size: var(--fs-small); }
+.imp-howto p, .imp-howto ul { margin: 0 0 6px; }
+.imp-howto ul { padding-left: 20px; }
+.imp-review { max-height: 55vh; overflow-y: auto; }
+.imp-group { margin: 0 0 10px; }
+.imp-group summary { font-weight: 700; padding: 6px 0; cursor: pointer; border-bottom: 1px solid var(--line); }
+.imp-group summary .count { color: var(--muted); font-weight: 500; }
+.imp-group .hint { margin: 6px 0; }
+.imp-list { list-style: none; margin: 0; padding: 0; }
+.imp-row { padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.imp-row.off .imp-name { color: var(--muted); text-decoration: line-through; }
+.imp-top { display: flex; align-items: center; gap: 8px; }
+.imp-name { flex: 1; font-weight: 600; }
+.imp-chips { margin: 0; }
+.chip.ghost { border-style: dashed; color: var(--muted); }
+.seg.imp-names { margin-left: 0; align-self: flex-start; align-items: center; }
+.imp-names .hint { padding: 0 8px 0 11px; }
+.imp-search {
+  width: 100%; padding: 8px 10px; font: inherit; font-size: var(--fs-body); border-radius: 10px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--text); margin-bottom: 6px;
 }
-.import-row.off input:not([type=checkbox]) { color: var(--muted); }
-.imp-on { width: 20px; height: 20px; margin: 0; accent-color: var(--brand); }
-.imp-labels { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 6px; }
-.imp-label {
-  font-size: var(--fs-small); padding: 1px 10px; border-radius: 999px;
-  border: 1px solid var(--line); background: var(--bg); color: var(--muted);
-}
-.imp-label.new { background: var(--accent); border-color: var(--accent); color: var(--brand); font-weight: 600; }
-.imp-label.dup { border-style: dashed; }
 .dialog-actions.wrap { flex-wrap: wrap; }
 
 /* ---------- Panelen ---------- */
@@ -319,14 +330,9 @@ textarea {
 .collapsed > .panel-body { display: none; }
 .panel.collapsed .panel-title { border-bottom: 0; padding-bottom: 0; }
 
-/* ---------- Importvenster: velden en groepen per gangpad ---------- */
+/* ---------- Vensters: velden ---------- */
 .dialog-form-body { display: flex; flex-direction: column; gap: 12px; }
 .dialog-form textarea + * { margin-top: 0; }
-.import-group h3 {
-  margin: 12px 0 0; padding: 0 0 6px 10px; font-size: var(--fs-head);
-  border-left: 4px solid var(--brand); border-bottom: 1px solid var(--line);
-}
-.import-group ul { list-style: none; margin: 0; padding: 0; }
 .panel.collapsed .panel-hint { display: none; }
 
 /* ---------- Instellingen ---------- */
@@ -712,13 +718,7 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 .shop-row.picked .check { background: var(--brand); border-color: var(--brand); color: #fff; }
 
 /* ---------- Import: sjabloon, categorie per rij, Selecteer (release 7) ---------- */
-.template-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.template-row .hint { flex-basis: 100%; margin: 0; }
 .select-bar { display: flex; align-items: center; min-height: 40px; }
-#import-select-bar:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.import-preview.selecting .import-row:not(.off) { cursor: pointer; }
-.import-row.sel { outline: 2px solid var(--brand); outline-offset: -2px; background: color-mix(in srgb, var(--brand) 8%, var(--card)); }
-.imp-spot { display: inline-flex; }
 
 /* ---------- Beginnen: lege lijst met keuzes en startchips (release 8) ---------- */
 .start-help { padding: 4px 0 8px; }

@@ -1,0 +1,122 @@
+// Padvinker - een naam koppelen aan de ken-ik-al-lijst (de catalogus in catalog.js).
+// Gebruikt bij het plakken van een lijst (import) en bij het toevoegen van een
+// eigen product ("Waar lijkt het op?"). Pure functies, te testen met node --test.
+//
+// Waarom: een product uit de ken-ik-al-lijst heeft al de goede soort (categorie).
+// Die helpt Padvinker bij bepalen waar het in de winkel ligt. Staat een naam er
+// niet precies in, dan stellen we de producten voor die erop lijken; de gebruiker
+// kiest, en de soort komt van dat product (product.like, zie model.js).
+import { findProductByName, nameWords, wordVariants, stem, rankMatches, spellingMatches, fold } from './model.js';
+import { CATALOG, catalogMatch } from './catalog.js';
+
+// Stam-sleutel van een groep woorden: meervoud, verkleinwoord en de -e van een
+// bijvoeglijk naamwoord tellen niet ("halfvolle" = "halfvol"), en de volgorde
+// ook niet: "Melk halfvol" en "Halfvolle melk" geven dezelfde sleutel.
+const wordKey = (w) => stem(w.length > 4 ? w.replace(/e$/, '') : w);
+const keyOf = (ws) => ws.map(wordKey).sort().join(' ');
+
+// Eén keer opbouwen: stam-sleutel → artikel (namen en aliassen; de eerste wint),
+// plus losse woorden van 4+ letters voor samenstellingen ("rundrookvlees").
+let index = null;
+function buildIndex() {
+  const byKey = new Map();
+  for (const c of CATALOG) {
+    for (const n of [c.name, ...c.aliases]) {
+      const k = keyOf(nameWords(n));
+      if (k && !byKey.has(k)) byKey.set(k, c);
+    }
+  }
+  const singles = [...byKey].filter(([k]) => !k.includes(' ') && k.length >= 4);
+  return { byKey, singles };
+}
+
+// Producten uit de ken-ik-al-lijst die op een naam lijken, beste eerst.
+// Punten (per artikel telt de hoogste):
+//   100 + 10·n − 10·i  een groep van n woorden (1–3) vanaf woord i staat erin:
+//        "Melk bio halfvol" → Melk (110); langer en eerder wint.
+//    70 + lengte − 10·i  een woord eindigt op een artikel ("rundrookvlees" → Rookvlees)
+//    60 − k   gewoon zoeken in namen en aliassen (rankMatches), k = plaats in de uitslag
+//    40       tikfout (één letter verschil), alleen als er verder niets is
+// full = het artikel dekt de hele naam (alle woorden, of meervoud/tikfout van
+// dezelfde woorden): "Tomaat" → Tomaten wel, "Kipfilet blokjes" → Kipfilet niet.
+// Een samenstelling ("Smeerboter" → Boter) is nooit full.
+// Geeft [{ item, score, full }], hooguit max.
+export function candidates(name, max = 3) {
+  const words = nameWords(name);
+  const score = new Map();
+  const full = new Set();
+  const add = (item, s, isFull = false) => {
+    if (!item) return;
+    if (s > (score.get(item) || 0)) score.set(item, s);
+    if (isFull) full.add(item);
+  };
+  const sameCount = (item) => nameWords(item.name).length === words.length;
+  index ||= buildIndex();
+  const { byKey, singles } = index;
+  const vs = words.map(wordVariants);
+  // Alle combinaties van "woord zelf" en "grondwoord" binnen een groep.
+  const combos = (i, n) => {
+    let acc = [[]];
+    for (let j = i; j < i + n; j++) acc = acc.flatMap((a) => vs[j].map((v) => [...a, v]));
+    return acc;
+  };
+  for (let n = Math.min(3, words.length); n >= 1; n--) {
+    for (let i = 0; i + n <= words.length; i++) {
+      for (const ws of combos(i, n)) {
+        // Los of aan elkaar: "paprika poeder" = Paprikapoeder.
+        add(byKey.get(keyOf(ws)) || (n > 1 ? byKey.get(stem(ws.join(''))) : null), 100 + 10 * n - 10 * i, n === words.length);
+      }
+    }
+  }
+  vs.forEach((forms, i) => {
+    for (const w of forms) {
+      const sw = stem(w);
+      let best = null;
+      for (const [k, c] of singles) if (sw !== k && sw.endsWith(k) && (!best || k.length > best[0].length)) best = [k, c];
+      if (best) add(best[1], 70 + best[0].length - 10 * i);
+    }
+  });
+  rankMatches(CATALOG, name, (c) => c.name, (c) => c.aliases).slice(0, max).forEach((c, k) => add(c, 60 - k, sameCount(c)));
+  if (!score.size) spellingMatches(CATALOG, name).slice(0, max).forEach((c) => add(c, 40, sameCount(c)));
+  return [...score].map(([item, s]) => ({ item, score: s, full: full.has(item) }))
+    .sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name, 'nl'))
+    .slice(0, max);
+}
+
+// Eén geplakte of getypte naam beoordelen:
+//   { kind: 'found', had: true, product }   staat al bij jouw producten
+//   { kind: 'found', had: false, item }     staat op de ken-ik-al-lijst (naam of alias)
+//   { kind: 'choose', options, strong, full }  lijkt op 1–3 producten uit de lijst;
+//                                           strong = de eerste is duidelijk de beste
+//                                           (begint met dat woord, geen gelijkspel);
+//                                           full = de eerste dekt de hele naam: dan
+//                                           ligt "naam uit de lijst gebruiken" voor de
+//                                           hand, anders "mijn naam houden" (details
+//                                           zoals "blokjes" of een merk blijven staan)
+//   { kind: 'none', options: [] }           niets gevonden
+export function matchRow(state, name) {
+  const product = findProductByName(state, name);
+  if (product) return { kind: 'found', had: true, product };
+  const item = catalogMatch(name);
+  if (item) return { kind: 'found', had: false, item };
+  const c = candidates(name);
+  if (!c.length) return { kind: 'none', options: [] };
+  const strong = (c[0].score >= 110 || c[0].full) && (c.length === 1 || c[0].score > c[1].score);
+  return { kind: 'choose', options: c.map((x) => x.item), strong, full: c[0].full };
+}
+
+// Zoeken in de ken-ik-al-lijst (zoekveld bij "Waar lijkt het op?"):
+// gewoon zoeken, en als dat niets geeft de voorstellen van candidates().
+// Binnen de treffers eerst namen waarvan een woord met de zoekterm begint, dan
+// samenstellingen die erop eindigen ("olie" → Olijfolie), dan de rest.
+export function searchKnown(query, max = 8) {
+  const q = fold(query);
+  const rank = (c) => {
+    const ws = fold(c.name).split(' ');
+    return ws.some((w) => w.startsWith(q)) ? 0 : ws.some((w) => w.endsWith(q)) ? 1 : 2;
+  };
+  const hits = rankMatches(CATALOG, query, (c) => c.name, (c) => c.aliases)
+    .map((c, i) => [rank(c), i, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , c]) => c);
+  if (hits.length) return hits.slice(0, max);
+  return candidates(query, max).map((x) => x.item);
+}
