@@ -95,6 +95,12 @@ export function candidates(name, max = 3) {
   });
   rankMatches(CATALOG, name, (c) => c.name, (c) => c.aliases).slice(0, max).forEach((c, k) => add(c, 60 - k, sameCount(c)));
   if (!score.size) spellingMatches(CATALOG, name).slice(0, max).forEach((c) => add(c, 40, sameCount(c)));
+  // "Bloemkool Maggi oven mix": een zakje maaltijdmix, geen bloemkool. Staat er
+  // "mix" in de naam, dan gaat een gevonden "mix voor …" (Kruiden) voor.
+  if (words.some((w) => w === 'mix' || w === 'mixen')) {
+    const top = Math.max(0, ...score.values());
+    for (const item of score.keys()) if (item.cat === 'kruiden' && /\bmix\b/.test(fold(item.name))) score.set(item, top + 5);
+  }
   return [...score].map(([item, s]) => ({ item, score: s, full: full.has(item) }))
     .sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name, 'nl'))
     .slice(0, max);

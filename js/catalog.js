@@ -1102,6 +1102,11 @@ mix voor spaghetti
 mix voor chili
 mix voor lasagne
 mix voor stamppot
+mix voor ovenschotel=ovenmix,ovenschotelmix
+mix voor bloemkool=bloemkoolmix
+mix voor stroganoff=stroganoffmix
+mix voor kip=kipmix
+mix voor goulash=goulashmix
 sesamzaad
 maanzaad
 lijnzaad
@@ -2078,6 +2083,10 @@ const guessWords = nameWords;
 const variants = wordVariants;
 // Verpakking die wél iets zegt (blik/pot = conserven), maar nooit alleen een artikel is.
 const PACK = new Set(['blik', 'pot']);
+// Zoekwoorden van een categorie die als los woord in een naam niets zeggen over
+// de categorie: "Groente mix" is groente, geen maaltijdmix. Ze werken wel bij
+// zoeken in het categorie-venster (searchCategories) en als hele tekst (categoryByText).
+const VAGUE = new Set(['mix', 'mixen']);
 
 // Merknamen → categorie. Kleine letters, zonder apostrof (fold haalt die weg).
 // Alleen merken die vrijwel altijd in één categorie liggen.
@@ -2160,7 +2169,7 @@ export function guessCats(name, max = 3) {
       if (best) add(best[1].cat, 70 + best[0].length - 10 * i);
       for (const cat of CATEGORIES) {
         for (const cw of cat.words) {
-          if (cw.includes(' ') || PACK.has(cw)) continue; // "pot" zegt niets over vaseline
+          if (cw.includes(' ') || PACK.has(cw) || VAGUE.has(cw)) continue; // "pot" zegt niets over vaseline
           const sc = stem(cw);
           if (sc === sw) add(cat.id, 60 - 10 * i);
           else if ((sc.length >= 4 && sw.endsWith(sc)) || (cw.length >= 4 && w.endsWith(cw))) add(cat.id, 50 - 10 * i);
@@ -2178,6 +2187,8 @@ export function guessCats(name, max = 3) {
   const has = (...ws) => vs.some((f) => f.some((w) => ws.includes(w)));
   const best = () => [...score].sort((a, b) => b[1] - a[1])[0]?.[0];
   if (has('blik', 'pot') && best() === 'groente-fruit') add('conserven-soep', score.get('groente-fruit') + 5);
+  // "Bloemkool Maggi oven mix": een zakje maaltijdmix (Kruiden), geen bloemkool.
+  if (has('mix', 'mixen') && score.has('kruiden') && best() !== 'kruiden') add('kruiden', score.get(best()) + 5);
   if (words[0] === 'salade' && words.length > 1) add('maaltijden', 250);
   if (words.indexOf('kruiden') > 0) add('kruiden', 250);
   if (has('vega', 'vegan', 'vegetarisch', 'vegetarische') && !has('ijs') && best() !== 'zuivel') add('vega', 260);

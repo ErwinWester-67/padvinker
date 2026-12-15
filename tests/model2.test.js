@@ -532,3 +532,10 @@ test('removeProduct / restoreProduct: ook van het lijstje, en weer terug', () =>
   assert.equal(s.list[item.id].deleted, undefined);
   assert.deepEqual(m.allProducts(s).map((x) => x.name), ['Kaas', 'Melk']);
 });
+
+test('maaltijdmix: mix voor ovenschotel, Kruiden voor zakjes, "Groente mix" blijft groente', () => {
+  assert.equal(catalogMatch('ovenmix')?.name, 'Mix voor ovenschotel');
+  assert.equal(guessCats('Bloemkool Maggi oven mix')[0], 'kruiden');
+  assert.deepEqual(guessCats('Groente mix 450 gram'), ['groente-fruit']);
+  assert.equal(searchCategories('mix')[0].id, 'kruiden');
+});

@@ -113,3 +113,9 @@ test('doubtOf: waarom staat er niets aan (melding "Niets gekozen")', () => {
   assert.deepEqual(doubtOf([it('Aardappelen', 100), it('Krieltjes', 100)], []), { kind: 'tie', a: 'Aardappelen', b: 'Krieltjes' });
   assert.equal(doubtOf([], []), null);
 });
+
+test('mix in de naam: "mix voor …" gaat voor ("Bloemkool Maggi oven mix")', () => {
+  const r = matchRow(m.newState(), 'Bloemkool Maggi oven mix');
+  assert.equal(r.options[0].name, 'Mix voor ovenschotel');
+  assert.equal(matchRow(m.newState(), 'Groente mix 450 gram').options[0].name, 'Gesneden groente');
+});

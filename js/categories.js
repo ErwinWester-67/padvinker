@@ -41,7 +41,7 @@ export const CATEGORIES = [
   { id: 'wereldkeuken', name: 'Wereldkeuken', route: 120, words: ['wereldkeuken', 'oosters', 'mexicaans', 'wraps', 'sambal', 'ketjap', 'kokosmelk', 'nasi', 'bami'], examples: 'sambal, ketjap, wraps, kroepoek' },
   { id: 'conserven-soep', name: 'Conserven en soep', route: 130, words: ['conserven', 'blik', 'pot', 'soep', 'bonen', 'augurken', 'zilveruitjes', 'appelmoes', 'zuur'], examples: 'blik en pot, augurken, appelmoes, soep' },
   { id: 'sauzen-olie', name: 'Sauzen en olie', route: 140, words: ['saus', 'sauzen', 'olie', 'mayonaise', 'mayo', 'mosterd', 'azijn', 'dressing', 'ketchup'], examples: 'azijn, mayonaise, olie, pesto' },
-  { id: 'kruiden', name: 'Kruiden en specerijen', route: 150, words: ['kruiden', 'specerijen', 'zout', 'peper', 'bouillon', 'gedroogde kruiden'], examples: 'peper en zout, bouillon, gedroogde kruiden, zaden' },
+  { id: 'kruiden', name: 'Kruiden en specerijen', route: 150, words: ['kruiden', 'specerijen', 'zout', 'peper', 'bouillon', 'gedroogde kruiden', 'mix', 'mixen', 'maaltijdmix', 'ovenmix'], examples: 'peper en zout, bouillon, maaltijdmixen, gedroogde kruiden' },
   { id: 'bakken', name: 'Bakken', route: 160, words: ['bakken', 'meel', 'bloem', 'suiker', 'gist', 'bakpoeder', 'bakmix'], examples: 'meel, suiker, gist, bakmix' },
   { id: 'ontbijt', name: 'Ontbijt', route: 170, words: ['ontbijt', 'muesli', 'cornflakes', 'havermout', 'beschuit', 'crackers', 'ontbijtkoek'], examples: 'muesli, havermout, beschuit, crackers' },
   { id: 'beleg', name: 'Houdbaar beleg', route: 180, words: ['beleg', 'jam', 'pindakaas', 'hagelslag', 'honing', 'chocopasta'], examples: 'jam, pindakaas, hagelslag, honing' },
