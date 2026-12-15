@@ -937,6 +937,7 @@ let impMode = 'import';
 let impFocus = null; // rij waarvan het zoekveld na het tekenen de focus krijgt (Zoeken…)
 let impInfo = null;  // na plakken: { read, found, had, added } voor de teksten
 let impChecked = 0;  // aantal nagekeken kaarten (✓ Klopt) in deze sessie
+let impOpen = {};    // per groep (titel) open of dicht, zoals de gebruiker het zette; per keer openen
 let impCur = 1; // huidige stap (1 Plakken, 2 Nakijken/Nalopen, 3 Klaar)
 const impStep = (n) => {
   impCur = n;
@@ -1001,7 +1002,7 @@ function openImport(text = '') {
 // Categorieën nalopen (Instellingen): al je producten in het Nakijken-venster,
 // met hun huidige stand aan. Er verandert alleen wat de gebruiker zelf aantikt.
 function openReview() {
-  impInfo = null; impChecked = 0;
+  impInfo = null; impChecked = 0; impOpen = {};
   setImpMode('review');
   impRows = m.allProducts(state).map(reviewRow);
   renderImport();
@@ -1012,7 +1013,7 @@ $('#review-open').addEventListener('click', openReview);
 
 // Nakijken (Instellingen): alleen de producten met todo (na plakken).
 function openTodo() {
-  impInfo = null; impChecked = 0;
+  impInfo = null; impChecked = 0; impOpen = {};
   setImpMode('todo');
   impRows = m.todoProducts(state).map(reviewRow);
   renderImport();
@@ -1066,7 +1067,7 @@ $('#import-next').addEventListener('click', () => {
   });
   // Meteen opslaan; de rijen met een nieuw todo-product blijven over om na te kijken.
   impInfo = saveImport(rows);
-  impChecked = 0;
+  impChecked = 0; impOpen = {};
   impRows = rows.filter((r) => r.product?.todo);
   for (const r of impRows) r.start = rowState(r);
   setImpMode('todo');
@@ -1127,15 +1128,23 @@ function renderImport() {
       : 'Alles is nagekeken.';
   }
   impButtons();
-  const group = (title, hint, rows, open, rowFn) => rows.length ? h('details', { class: 'imp-group', open },
+  // Open of dicht: zoals de gebruiker het zette (impOpen), anders de beginstand.
+  const group = (title, hint, rows, open, rowFn) => rows.length ? h('details', {
+    class: 'imp-group', open: impOpen[title] ?? open,
+    ontoggle: (e) => { impOpen[title] = e.currentTarget.open; },
+  },
     h('summary', {}, `${title} `, h('span', { class: 'count' }, `(${rows.length})`)),
     hint ? h('p', { class: 'hint' }, hint) : null,
     h('ul', { class: 'imp-list' }, rows.map(rowFn))) : null;
-  $('#import-review').replaceChildren(...[
+  // Scrollplek bewaren: na ✓ Klopt schuift de volgende kaart op de plek van de vorige.
+  const box = $('#import-review');
+  const scroll = box.scrollTop;
+  box.replaceChildren(...[
     group('Klopt dit?', 'Tik op het product uit mijn ken-ik-al-lijst waar het op lijkt.', choose, true, impRow),
     group('Niet gevonden', 'Zoek in mijn ken-ik-al-lijst waar het op lijkt. Vind je niets, laat het dan leeg: dan leer ik het in de winkel.', none, true, impRow),
     group('Gevonden', null, found, impMode === 'todo', impRow),
   ].filter(Boolean));
+  box.scrollTop = scroll;
 }
 
 // Weghalen = het product meteen verwijderen (rechtsboven op de kaart), ook van

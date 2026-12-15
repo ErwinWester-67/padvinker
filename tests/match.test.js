@@ -119,3 +119,9 @@ test('mix in de naam: "mix voor …" gaat voor ("Bloemkool Maggi oven mix")', ()
   assert.equal(r.options[0].name, 'Mix voor ovenschotel');
   assert.equal(matchRow(m.newState(), 'Groente mix 450 gram').options[0].name, 'Gesneden groente');
 });
+
+test('kwarktaart mix: Kwarktaartmix bij Bakken', () => {
+  const r = matchRow(m.newState(), 'Kwarktaart mix - let op ingrediënten op verpakking');
+  assert.equal(r.options[0].name, 'Kwarktaartmix');
+  assert.equal(r.options[0].cat, 'bakken');
+});

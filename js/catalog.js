@@ -1165,6 +1165,10 @@ broodmix wit
 wafelmix
 poffertjesmix
 oliebollenmix
+kwarktaartmix
+cheesecakemix
+bavaroisemix
+moussemix
 chocoladeblokjes
 pure chocolade bakken
 witte chocolade
