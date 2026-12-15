@@ -141,7 +141,7 @@
       </section>
       </div>
 
-      <!-- Je producten: Nakijken (openTodo), Mijn producten (openProducts) en Categorieën nalopen (openReview), zie app.js. -->
+      <!-- Je producten: Nakijken (openTodo), Jouw producten (openProducts) en Categorieën nalopen (openReview), zie app.js. -->
       <div id="group-products" class="settings-group products" data-key="group-products">
         <h2 class="group-title"><span aria-hidden="true">🧺</span> Producten</h2>
       <!-- Twee onderdelen, elk een eigen paneel met kop: je producten (altijd open)
@@ -153,7 +153,7 @@
         <p class="hint">Zoek, wijzig of verwijder een product. Of loop na waar elk product op lijkt: dan weet ik beter waar het in de winkel ligt.</p>
         <div class="products-actions">
           <button id="todo-open" type="button" class="primary" hidden>Nakijken</button>
-          <button id="products-open" type="button">Mijn producten</button>
+          <button id="products-open" type="button">Jouw producten</button>
           <button id="review-open" type="button">Categorieën nalopen…</button>
         </div>
       </section>
@@ -359,11 +359,11 @@
     </form>
   </dialog>
 
-  <!-- Mijn producten (⚙ → Producten): al je producten A–Z, zoeken, ✎ = Wijzigen
+  <!-- Jouw producten (⚙ → Producten): al je producten A–Z, zoeken, ✎ = Wijzigen
        (daar ook Product verwijderen). Bottom sheet op volle hoogte (app.js). -->
-  <dialog id="products-dialog" class="sheet products-sheet" aria-label="Mijn producten">
+  <dialog id="products-dialog" class="sheet products-sheet" aria-label="Jouw producten">
     <div class="sheet-body">
-      <h2 class="sheet-title">Mijn producten <span id="products-count" class="count"></span></h2>
+      <h2 class="sheet-title">Jouw producten <span id="products-count" class="count"></span></h2>
       <input id="products-q" class="cat-q" type="search" placeholder="Zoek in je producten" autocomplete="off" autocapitalize="off" aria-label="Zoek in je producten">
       <ul id="products-list" class="list products-list"></ul>
       <p id="products-empty" class="hint" hidden>Nog geen producten. Typ iets in de zoekbalk of plak je lijst.</p>
@@ -372,7 +372,7 @@
   </dialog>
 
   <!-- Korte melding onderin met Terugzetten (na verwijderen). Een popover, zodat
-       hij ook boven een open venster (Mijn producten) te zien is. -->
+       hij ook boven een open venster (Jouw producten) te zien is. -->
   <div id="toast" class="toast" role="status" popover="manual"></div>
 
   <!-- Plak je boodschappenlijst: 1 Plakken, 2 Nakijken, 3 Klaar (app.js, match.js).

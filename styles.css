@@ -816,7 +816,7 @@ body.no-store #view-compose > :not(.store-first),
 body.no-store #view-shop > :not(.store-first) { display: none !important; }
 .store-first p { margin: 0; }
 
-/* ---------- v1.5.0: Nakijken, Mijn producten, verwijderen ---------- */
+/* ---------- v1.5.0: Nakijken, Jouw producten, verwijderen ---------- */
 /* ✓ Klopt rechtsonder op een kaart met todo. */
 .imp-ok-row { display: flex; justify-content: flex-end; margin-top: 6px; }
 .imp-ok { font-weight: 600; }
@@ -825,7 +825,7 @@ body.no-store #view-shop > :not(.store-first) { display: none !important; }
 .products-actions [hidden] { display: none; }
 /* Wijzigen: Product verwijderen links, Annuleren en Bewaren rechts. */
 .danger-link { color: var(--danger); margin-right: auto; padding-left: 0; }
-/* Mijn producten: bottom sheet op volle hoogte; de lijst scrolt. */
+/* Jouw producten: bottom sheet op volle hoogte; de lijst scrolt. */
 dialog.products-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-inset-top) - 16px)); }
 .products-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .products-list { overflow-y: auto; min-height: 0; flex: 1; margin: 0; border-top: 1px solid var(--line); }

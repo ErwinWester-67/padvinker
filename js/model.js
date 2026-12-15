@@ -190,7 +190,7 @@ export function todoProducts(state) {
     .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
 }
 
-// Alle levende producten op naam (A–Z), voor Mijn producten.
+// Alle levende producten op naam (A–Z), voor Jouw producten.
 export function allProducts(state) {
   return live(state.products).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
 }

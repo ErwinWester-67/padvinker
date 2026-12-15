@@ -1716,7 +1716,7 @@ $('#product-delete').addEventListener('click', () => {
   deleteWithUndo(ed.id);
 });
 
-// Verwijderen met Terugzetten in de melding (Wijzigen en Mijn producten).
+// Verwijderen met Terugzetten in de melding (Wijzigen en Jouw producten).
 function deleteWithUndo(id) {
   const p = state.products[id];
   if (!p) return;
@@ -1744,7 +1744,7 @@ function hideToast() {
   try { t.hidePopover(); } catch { /* al dicht, of geen popover */ }
 }
 
-// ---------- Mijn producten (⚙ → Producten) ----------
+// ---------- Jouw producten (⚙ → Producten) ----------
 // Al je producten A–Z met zoeken; ✎ opent Wijzigen (daar ook Product verwijderen).
 // Na elke wijziging tekent render() de lijst opnieuw (renderProducts).
 const productsDlg = $('#products-dialog');
@@ -1778,13 +1778,13 @@ function renderProducts() {
 }
 
 // Knoppen in ⚙ → Producten: Nakijken (N) alleen als er iets na te kijken is;
-// Mijn producten met het aantal. Bij elke render bijgewerkt.
+// Jouw producten met het aantal. Bij elke render bijgewerkt.
 function renderProductButtons() {
   const todo = m.todoProducts(state).length;
   const todoBtn = document.getElementById('todo-open');
   todoBtn.hidden = !todo;
   todoBtn.textContent = `Nakijken (${todo})`;
-  document.getElementById('products-open').textContent = `Mijn producten (${liveProductCount()})`;
+  document.getElementById('products-open').textContent = `Jouw producten (${liveProductCount()})`;
   if (document.getElementById('products-dialog').open) renderProducts();
 }
 
