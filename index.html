@@ -15,10 +15,14 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body data-view="compose">
+  <!-- Kopbalk: op Zoeken rechts ⚙ en "🛒 Winkelen (n)" (n = wat nog op de lijst staat);
+       in Winkelen links "‹ Terug" naar Zoeken. Geen tabbalk meer (app.js showView). -->
   <header class="topbar">
+    <button id="shop-back" type="button" class="shop-back" hidden>‹ Terug</button>
     <h1><img class="logo" src="icons/pin.svg" alt="">Padvinker</h1>
     <p class="tagline">je boodschappenlijst, op volgorde van je route</p>
     <button id="settings-open" type="button" class="topbar-btn" aria-label="Instellingen">&#x2699;&#xFE0E;<span id="sync-dot" class="sync-dot" hidden></span><span id="update-badge" class="update-badge" title="Nieuwe versie" hidden>↑</span></button>
+    <button id="shop-open" type="button" class="shop-open" aria-label="Winkelen: je lijst"><span aria-hidden="true">🛒</span> Winkelen <span id="tab-count" class="tab-count"></span></button>
   </header>
 
   <main>
@@ -41,14 +45,14 @@
       <!-- Leeg veld: vaak gekocht en alle categorieën -->
       <div id="search-home" class="search-home">
         <h2 class="home-title" id="often-title">Vaak gekocht</h2>
-        <div id="often" class="chips often"></div>
+        <div id="often" class="tiles often"></div>
         <h2 class="home-title">Categorieën</h2>
         <div id="cat-tiles" class="cat-tiles"></div>
       </div>
       <!-- Na typen of bij bladeren: ▸-regels (categorie/plek zelf) en de treffers -->
       <div id="search-hits" class="search-hits" hidden>
         <ul id="go-rows" class="go-rows"></ul>
-        <ul id="hits" class="list hits"></ul>
+        <div id="hits" class="hits"></div>
       </div>
     </section>
 
@@ -279,16 +283,6 @@
     </section>
   </main>
 
-  <nav class="tabbar" role="tablist">
-    <button class="tab active" data-view="compose" role="tab">
-      <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
-      <span>Zoeken</span>
-    </button>
-    <button class="tab" data-view="shop" role="tab">
-      <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 4h2.3l2.4 10.3a1 1 0 0 0 1 .7h8.7a1 1 0 0 0 1-.8L19.7 8H6"/><circle cx="9" cy="19.2" r="1.4"/><circle cx="17" cy="19.2" r="1.4"/></svg>
-      <span>Winkelen <span id="tab-count" class="tab-count"></span></span>
-    </button>
-  </nav>
 
   <dialog id="product-dialog">
     <form method="dialog" class="dialog-form">
@@ -402,6 +396,20 @@
 
   <!-- Korte melding onderin met Terugzetten (na verwijderen). Een popover, zodat
        hij ook boven een open venster (Jouw producten) te zien is. -->
+  <!-- Hoeveel: vanaf de pil op een producttegel (openQtyDialog in app.js).
+       Suggesties = eigen geschiedenis, dan standaardwaarden (m.qtySuggestions). -->
+  <dialog id="qty-dialog" class="sheet qty-sheet" aria-labelledby="qty-title">
+    <form id="qty-form" class="sheet-body">
+      <h2 id="qty-title" class="sheet-title">Hoeveel?</h2>
+      <input id="qty-input" class="qty" autocomplete="off" enterkeyhint="done" placeholder="bijv. 2, 500 gram, groot pak" aria-label="Hoeveel">
+      <div id="qty-chips" class="qty-chips"></div>
+      <div class="dialog-actions">
+        <button type="button" id="qty-clear">Leegmaken</button>
+        <button class="primary">Klaar</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status" popover="manual"></div>
 
   <!-- Plak je boodschappenlijst: 1 Plakken, 2 Nakijken, 3 Klaar (app.js, match.js).

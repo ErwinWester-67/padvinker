@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as m from '../js/model.js';
+import { CATEGORIES, GROUPS, catColor } from '../js/categories.js';
 import { searchAll, inCategory, atSpot, matchingCategories, filterByCat } from '../js/search.js';
 
 // Kleine voorbeelddata: eigen producten met aantallen, één winkel met plekken.
@@ -89,4 +90,11 @@ test('filterByCat: alleen die categorie, null = alles', () => {
   const all = [...r.own, ...r.catalog];
   assert.equal(filterByCat(all, null).length, all.length);
   assert.ok(filterByCat(all, 'beleg').every((x) => x.cat === 'beleg'));
+});
+
+test('kleurgroepen: elke categorie heeft een groep met een kleur', () => {
+  for (const c of CATEGORIES) assert.ok(GROUPS[c.group]?.color, c.id);
+  assert.equal(catColor('kaas'), catColor('zuivel'));
+  assert.notEqual(catColor('kaas'), catColor('vlees'));
+  assert.equal(catColor('bestaat-niet'), GROUPS['non-food'].color);
 });

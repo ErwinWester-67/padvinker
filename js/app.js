@@ -3,7 +3,7 @@ import { KEY, IS_TEST } from './env.js';
 import { VERSION } from './version.js';
 import * as m from './model.js';
 import { CATALOG, catalogItem, catalogMatch, matchedAlias, catalogCat, searchCatalog, defaultQty, autoCat } from './catalog.js';
-import { category, categoryByText, OTHER, CATEGORIES } from './categories.js';
+import { category, categoryByText, OTHER, CATEGORIES, catColor } from './categories.js';
 import { searchAll, inCategory, atSpot, filterByCat } from './search.js';
 import { pickCategory } from './ui-category.js';
 import { pickLike } from './ui-like.js';
@@ -125,7 +125,9 @@ function showView(name) {
   currentView = name;
   document.body.dataset.view = name; // kleur en tint per scherm (styles.css)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[name] || THEME_COLOR.compose);
-  for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.dataset.view === name);
+  // Kopbalk: Winkelen alleen op Zoeken; ‹ Terug alleen in Winkelen.
+  $('#shop-open').hidden = name !== 'compose';
+  $('#shop-back').hidden = name !== 'shop';
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
   if (name === 'shop') startShopVisit();
   render();
@@ -134,11 +136,8 @@ function showView(name) {
     checkVersion(); // nieuwe versie? dan wordt de pil onderaan groen
   }
 }
-for (const tab of document.querySelectorAll('.tab')) {
-  tab.addEventListener('click', () => {
-    showView(tab.dataset.view);
-  });
-}
+$('#shop-open').addEventListener('click', () => showView('shop'));
+$('#shop-back').addEventListener('click', () => showView('compose'));
 
 const stores = initStores({ getState: () => state, h, changed, getStoreId: () => shopStoreId(), setStoreId: (id) => setStoreId(id) });
 
@@ -649,23 +648,24 @@ function renderShop() {
 }
 
 // ---------- Zoeken (eigen pagina) ----------
-// Eén pagina om producten te vinden en op de lijst te zetten; de lijst zelf staat
-// in Winkelen. Wat past bij de tekst komt uit search.js (searchAll); hier alleen
-// het tekenen en het aantikken.
-// - Leeg veld: "Vaak gekocht" (chips) en alle categorieën (tegels).
-// - Na typen: ▸-regels als het woord op een categorie of plek zelf past, dan
-//   filterchips (in welke categorieën de treffers zitten) en de treffers:
-//   eigen producten (meest gekocht eerst), dan "nog niet gekocht" (ken-ik-al-lijst).
-// - Bladeren (tegel of ▸-regel): alles uit die categorie, of wat op die plek ligt.
-// Tik op een rij = op de lijst (✓); nog eens = eraf (met Terugzetten).
-// Toetsenbord: het veld staat vast bovenaan; scrollen door de treffers sluit het
-// toetsenbord, Enter ook. Toevoegen gaat alleen door aan te tikken.
+// Eén pagina om producten te vinden en op de lijst te zetten. De lijst zelf staat
+// niet in beeld: die zie je in Winkelen (knop rechtsboven, met het aantal).
+// Wat past bij de tekst komt uit search.js (searchAll); hier alleen tekenen en tikken.
+// - Leeg veld: "Vaak gekocht" (producttegels) en alle categorieën (gekleurde tegels).
+// - Na typen alleen wat helpt het product te vinden: filterchips (in welke
+//   categorieën de treffers zitten), ▸-regels als het woord op een categorie of plek
+//   zelf past, en producttegels: eigen producten (meest gekocht eerst), dan "nog
+//   niet gekocht" (ken-ik-al-lijst). Daarna "Bedoelde je …?" en "+ nieuw product".
+// - Bladeren (categorietegel of ▸-regel): alles uit die categorie / op die plek.
+// Producttegel: kleurband = kleurgroep van de categorie (catColor), fotootje als het
+// er is, de naam. Tik = op de lijst (✓, pil "hoeveel?"); nog eens = eraf (Terugzetten).
+// Lang indrukken op een eigen product = Wijzigen.
+// Toetsenbord: het veld staat vast bovenaan; vegen door de tegels of Enter sluit het.
 const q = $('#q');
 const query = () => q.value.trim();
-const MAX_HITS = 80; // meer treffers tekenen maakt typen traag; verfijnen helpt dan
+const MAX_HITS = 80; // meer tegels tekenen maakt typen traag; verfijnen helpt dan
 let filterCat = null; // gekozen filterchip (categorie-id) of null = alles
 let browse = null;    // { kind: 'cat', id } | { kind: 'spot', id }: bladeren, of null
-let openQty = null;   // productId waarvan het hoeveel-veld open staat
 
 // Open lijst-items per product (niet afgevinkt): voor ✓ en de hoeveelheid.
 const openItems = () => new Map(m.listItems(state).filter((i) => !i.checked).map((i) => [i.productId, i]));
@@ -703,8 +703,13 @@ async function askLike(added) {
   }
 }
 
-// Een treffer op de lijst zetten. Het zoekveld blijft staan, zodat je door kunt
-// tikken; het hoeveel-veld gaat open.
+// Melding na toevoegen: "✓ Rucola op je lijst", met een knop naar Winkelen.
+const openCount = () => m.listItems(state).filter((i) => !i.checked).length;
+function toastAdded(name) {
+  showToast(`✓ ${name} op je lijst`, `Winkelen (${openCount()}) ›`, () => showView('shop'));
+}
+
+// Een treffer op de lijst zetten. Het zoekveld blijft staan, zodat je door kunt tikken.
 // x = eigen product ({ id }), artikel uit de ken-ik-al-lijst ({ name, cat }) of
 // getypte tekst (string, nieuw product). Alleen getypte tekst gaat door parseLine:
 // een bestaande naam als "Rucola, 40 gram" mag niet als naam + hoeveelheid gelezen worden.
@@ -712,21 +717,20 @@ function addPicked(x) {
   if (typeof x === 'string') {
     const r = addOne(x);
     if (!r) return;
-    openQty = r.product.id;
     changed();
+    toastAdded(r.product.name);
     askLike([r]);
     return;
   }
   const p = x.id ? x : m.findProductByName(state, x.name) || m.addProduct(state, { name: x.name, cat: x.cat || autoCat(x.name) });
   m.addToList(state, p.id);
-  openQty = p.id;
   changed();
+  toastAdded(p.name);
 }
 
 // Van de lijst halen, met Terugzetten (zelfde hoeveelheid).
 function removeFromList(item) {
   m.removeItem(state, item.id);
-  if (openQty === item.productId) openQty = null;
   changed();
   showToast(`${item.product.name} van de lijst gehaald.`, 'Terugzetten', () => {
     m.addToList(state, item.productId, { qty: item.qty || '' });
@@ -734,55 +738,75 @@ function removeFromList(item) {
   });
 }
 
-// "8×" rechts: zo vaak gekocht (alleen als het er minstens één keer was).
-const timesText = (p) => (p?.useCount ? h('span', { class: 'times', title: 'Zo vaak gekocht' }, `${p.useCount}×`) : null);
-
-// Een treffer. x = eigen product ({ id, name, … }) of artikel uit de ken-ik-al-lijst
-// ({ name, cat, aliases }). Op de lijst: ✓, en een pil met de hoeveelheid
-// ("hoeveel?" zolang die leeg is); de pil opent het hoeveel-veld met suggesties.
-function hitRow(x, on, via = null) {
-  const item = x.id ? on.get(x.id) : null;
-  const toggle = () => (item ? removeFromList(item) : addPicked(x));
-  const qtyPill = item ? h('button', {
-    type: 'button', class: item.qty ? 'pill-sm qty-pill set' : 'pill-sm qty-pill',
-    onclick: (e) => { e.stopPropagation(); openQty = openQty === x.id ? null : x.id; renderSearch(); },
-  }, item.qty || 'hoeveel?') : null;
-  let qtyLine = null;
-  if (item && openQty === x.id) {
-    const [input, chips] = qtyField(item);
-    // Een suggestie gekozen (of Enter in het veld): het hoeveel-veld weer dicht.
-    // (capture: dit loopt vóór de klik van de chip, die opnieuw tekent.)
-    chips.addEventListener('click', () => { openQty = null; }, true);
-    input.addEventListener('change', () => { openQty = null; setTimeout(renderSearch, 0); });
-    qtyLine = h('div', { class: 'qty-line', onclick: (e) => e.stopPropagation() }, input, chips);
-    // Open met suggesties, zonder het toetsenbord te forceren (focus pas bij tikken).
-    setTimeout(() => input.dispatchEvent(new Event('focus')), 0);
-  }
-  return h('li', {
-    class: item ? 'row hit-row on' : 'row hit-row', role: 'button', tabindex: '0',
-    'aria-pressed': String(!!item), 'aria-label': item ? `${x.name} van de lijst halen` : `${x.name} op de lijst zetten`,
-    onpointerdown: (e) => { if (!e.target.closest('input')) e.preventDefault(); }, // toetsenbord blijft open
-    onclick: (e) => { if (!notForRow(e)) toggle(); },
-    onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } },
-  }, h('div', { class: 'row-main' },
-    h('span', { class: 'check', 'aria-hidden': 'true' }, item ? '✓' : ''),
-    x.id ? thumb(x.imageId) : null,
-    h('span', { class: 'name' }, h('span', { class: 'name-text' }, x.name),
-      x.id ? labelLine(spotText(state, shopStoreId(), x.id), via ? `ook: ${via}` : '')
-        : labelLine(category(x.cat).name, via ? `ook: ${via}` : '')),
-    qtyPill,
-    timesText(x),
-    x.id ? editBtn(x.id, x.name) : null),
-  qtyLine);
+// Lang indrukken (500 ms, zonder te bewegen) → onLong; daarna telt de klik niet.
+// Bewegen (vegen door de tegels) breekt het af.
+function longPress(el, onLong) {
+  let timer = null, sx = 0, sy = 0;
+  const stop = () => { clearTimeout(timer); timer = null; };
+  el.addEventListener('pointerdown', (e) => {
+    sx = e.clientX; sy = e.clientY; el.dataset.long = '';
+    timer = setTimeout(() => { timer = null; el.dataset.long = '1'; onLong(); }, 500);
+  });
+  el.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) stop(); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, stop);
+  el.addEventListener('contextmenu', (e) => e.preventDefault()); // geen menu bij lang indrukken
 }
 
-// Tussenregel in de treffers ("nog niet gekocht").
-const sepRow = (text) => h('li', { class: 'aisle-sep' }, h('span', {}, text));
+// Producttegel. x = eigen product ({ id, name, cat, imageId }) of artikel uit de
+// ken-ik-al-lijst ({ name, cat }). Geen plek of aantallen: alleen kleurband, foto
+// en naam. Op de lijst: ✓ en een pil met de hoeveelheid ("hoeveel?" zolang leeg).
+function productTile(x, on) {
+  const item = x.id ? on.get(x.id) : null;
+  const toggle = () => (item ? removeFromList(item) : addPicked(x));
+  const img = h('img', { class: 'tile-photo', alt: '', hidden: true });
+  if (x.imageId) imageUrl(x.imageId).then((url) => { if (url) { img.src = url; img.hidden = false; } });
+  const tile = h('div', {
+    class: item ? 'tile on' : 'tile', role: 'button', tabindex: '0', style: `--cat: ${catColor(x.cat)}`,
+    'aria-pressed': String(!!item), 'aria-label': item ? `${x.name} van de lijst halen` : `${x.name} op de lijst zetten`,
+    onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open: door blijven typen kan
+    onclick: (e) => {
+      if (tile.dataset.long === '1') { tile.dataset.long = ''; return; } // was lang indrukken
+      if (!e.target.closest('.qty-pill')) toggle();
+    },
+    onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } },
+  }, img,
+  h('span', { class: 'tile-text' }, x.name),
+  item ? h('span', { class: 'tile-check', 'aria-hidden': 'true' }, '✓') : null,
+  item ? h('button', {
+    type: 'button', class: item.qty ? 'pill-sm qty-pill set' : 'pill-sm qty-pill',
+    'aria-label': `Hoeveel ${x.name}`,
+    onclick: (e) => { e.stopPropagation(); openQtyDialog(item); },
+  }, item.qty || 'hoeveel?') : null);
+  if (x.id) longPress(tile, () => editProduct(x.id));
+  return tile;
+}
 
-// ▸-regel: naar een categorie of plek om te bladeren.
-function goRow(kind, label, name, n, onGo) {
+// Venster "Hoeveel Rucola?": vrije tekst en suggesties (eigen geschiedenis, dan
+// standaardwaarden). Een suggestie of Klaar/Enter bewaart en sluit.
+const qtyDlg = $('#qty-dialog');
+let qtyItem = null;
+function openQtyDialog(item) {
+  qtyItem = item;
+  $('#qty-title').textContent = `Hoeveel ${item.product.name}?`;
+  const input = $('#qty-input');
+  input.value = item.qty || '';
+  const save = (v) => { m.setQty(state, item.id, v); qtyDlg.close(); changed(); };
+  $('#qty-chips').replaceChildren(...m.qtySuggestions(item.product, defaultQty(item.product)).map((v) =>
+    h('button', { type: 'button', class: v === item.qty ? 'chip on' : 'chip', onclick: () => save(v) }, v)));
+  $('#qty-form').onsubmit = (e) => { e.preventDefault(); save(input.value); };
+  qtyDlg.showModal();
+}
+$('#qty-clear').addEventListener('click', () => { if (qtyItem) { m.setQty(state, qtyItem.id, ''); qtyDlg.close(); changed(); } });
+closeOnBackdrop(qtyDlg);
+
+// Tussenkop tussen tegels ("nog niet gekocht").
+const tilesSep = (text) => h('p', { class: 'tiles-sep' }, h('span', {}, text));
+const tiles = (list, on) => h('div', { class: 'tiles' }, ...list.map((x) => productTile(x, on)));
+
+// ▸-regel: naar een categorie of plek om te bladeren (categorie in zijn kleur).
+function goRow(kind, label, name, n, onGo, color = null) {
   return h('li', {
-    class: `go-row go-${kind}`, role: 'button', tabindex: '0',
+    class: `go-row go-${kind}`, role: 'button', tabindex: '0', style: color ? `--cat: ${color}` : null,
     onpointerdown: (e) => e.preventDefault(),
     onclick: onGo,
     onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onGo(); } },
@@ -806,6 +830,7 @@ function renderFilterChips(cats, total) {
   if (box.hidden) { box.replaceChildren(); return; }
   const chip = (id, label, n) => h('button', {
     type: 'button', class: filterCat === id ? 'chip on' : 'chip', 'aria-pressed': String(filterCat === id),
+    style: id ? `--cat: ${catColor(id)}` : null,
     onpointerdown: (e) => e.preventDefault(),
     onclick: () => { filterCat = id; renderSearch(); },
   }, label, h('span', { class: 'chip-n' }, String(n)));
@@ -813,8 +838,8 @@ function renderFilterChips(cats, total) {
     chip(null, 'Alles', total), ...cats.map((c) => chip(c.id, category(c.id).name, c.n)));
 }
 
-// Begin (leeg veld): vaak gekocht + tegels. Nieuwe gebruiker (weinig gekocht):
-// aangevuld met veelgekochte basisproducten.
+// Begin (leeg veld): vaak gekocht (tegels) + categorietegels. Nieuwe gebruiker
+// (weinig gekocht): aangevuld met veelgekochte basisproducten uit de ken-ik-al-lijst.
 const START_PRODUCTS = ['Melk', 'Brood', 'Eieren', 'Kaas', 'Boter', 'Bananen', 'Appels', 'Tomaten',
   'Komkommer', 'Uien', 'Aardappelen', 'Pasta', 'Rijst', 'Koffie', 'Thee', 'Yoghurt', 'Pindakaas',
   'Wc-papier', 'Afwasmiddel', 'Water'];
@@ -822,23 +847,16 @@ const liveProductCount = () => Object.values(state.products).filter((p) => !p.de
 function renderHome(on) {
   const bought = m.byUseCount(m.searchProducts(state, '').filter((p) => p.useCount > 0)).slice(0, 12);
   const names = new Set(bought.map((p) => m.norm(p.name)));
-  const extra = bought.length >= 6 ? [] : START_PRODUCTS.filter((n) => !names.has(m.norm(n))).slice(0, 12 - bought.length);
+  const extra = bought.length >= 6 ? [] : START_PRODUCTS.filter((n) => !names.has(m.norm(n))).slice(0, 12 - bought.length)
+    .map((n) => m.findProductByName(state, n) || catalogItem(n) || { name: n, cat: autoCat(n) });
   $('#often-title').textContent = bought.length ? 'Vaak gekocht' : 'Veel gekocht';
-  const chip = (name, p) => {
-    const isOn = !!p && on.has(p.id);
-    return h('button', {
-      type: 'button', class: isOn ? 'chip on' : 'chip', 'aria-pressed': String(isOn),
-      onclick: () => (isOn ? removeFromList(on.get(p.id)) : addPicked(p || name)),
-    }, isOn ? `✓ ${name}` : name);
-  };
-  $('#often').replaceChildren(...bought.map((p) => chip(p.name, p)),
-    ...extra.map((n) => chip(n, m.findProductByName(state, n))));
+  $('#often').replaceChildren(...[...bought, ...extra].map((x) => productTile(x, on)));
   $('#cat-tiles').replaceChildren(...CATEGORIES.filter((c) => c.id !== OTHER).sort((a, b) => a.route - b.route).map((c) =>
-    h('button', { type: 'button', class: 'cat-tile', onclick: () => startBrowse('cat', c.id) },
+    h('button', { type: 'button', class: 'cat-tile', style: `--cat: ${catColor(c.id)}`, onclick: () => startBrowse('cat', c.id) },
       h('span', { class: 'tile-name' }, c.name), h('span', { class: 'tile-ex' }, c.examples || ''))));
 }
 
-// Bladeren: kop "‹ Ontbijt (42)" en de producten.
+// Bladeren: kop "‹ Terug  Ontbijt (42)" en de producttegels.
 function renderBrowse(on) {
   const head = $('#browse-head');
   let title, own, catalog = [];
@@ -855,11 +873,12 @@ function renderBrowse(on) {
     type: 'button', class: 'link-btn browse-back',
     onclick: () => { browse = null; renderSearch(); },
   }, '‹ Terug'), h('span', { class: 'browse-title' }, `${title} `, h('span', { class: 'count' }, `(${own.length + catalog.length})`)));
+  head.style.setProperty('--cat', browse.kind === 'cat' ? catColor(browse.id) : 'var(--brand)');
   head.hidden = false;
   $('#filter-chips').hidden = true;
   $('#go-rows').replaceChildren();
-  $('#hits').replaceChildren(...own.map((p) => hitRow(p, on)),
-    ...(catalog.length ? [sepRow('nog niet gekocht'), ...catalog.slice(0, MAX_HITS * 2).map((c) => hitRow(c, on))] : []));
+  $('#hits').replaceChildren(tiles(own, on),
+    ...(catalog.length ? [tilesSep(own.length ? 'nog niet gekocht' : 'uit de ken-ik-al-lijst'), tiles(catalog.slice(0, MAX_HITS * 2), on)] : []));
   return true;
 }
 
@@ -878,38 +897,39 @@ function renderSearch() {
   if (!r) { $('#filter-chips').hidden = true; renderHome(on); return; }
   // ▸-regels: de categorie of plek zelf.
   $('#go-rows').replaceChildren(
-    ...r.catHits.map((c) => goRow('cat', 'Categorie', c.cat.name, c.n, () => startBrowse('cat', c.cat.id))),
+    ...r.catHits.map((c) => goRow('cat', 'Categorie', c.cat.name, c.n, () => startBrowse('cat', c.cat.id), catColor(c.cat.id))),
     ...r.spotHits.map((s) => goRow('spot', 'Plek', s.spot.name, s.n, () => startBrowse('spot', s.spot.id))));
   renderFilterChips(r.cats, r.own.length + r.catalog.length);
   const own = filterByCat(r.own, filterCat).slice(0, MAX_HITS);
   const cat = filterByCat(r.catalog, filterCat).slice(0, Math.max(0, MAX_HITS - own.length));
-  const rows = own.map((p) => hitRow(p, on));
-  if (cat.length) rows.push(sepRow(own.length ? 'nog niet gekocht' : 'uit de ken-ik-al-lijst'), ...cat.map((c) => hitRow(c, on, matchedAlias(c, text))));
+  const parts = [];
+  if (own.length) parts.push(tiles(own, on));
+  if (cat.length) parts.push(tilesSep(own.length ? 'nog niet gekocht' : 'uit de ken-ik-al-lijst'), tiles(cat, on));
   // Tikfout? "Bedoelde je …" zet dat woord in het zoekveld.
   for (const x of r.spelling) {
-    rows.push(h('li', {
-      class: 'row spelling-row', role: 'button', tabindex: '0',
+    parts.push(h('button', {
+      type: 'button', class: 'link-btn spelling-row',
       onpointerdown: (e) => e.preventDefault(),
       onclick: () => { q.value = x.name; filterCat = null; renderSearch(); },
-    }, h('span', { class: 'name' }, `Bedoelde je ${x.name}?`)));
+    }, `Bedoelde je ${x.name}?`));
   }
   // Nieuw product: als de getypte naam nog niet bestaat (eigen of ken-ik-al-lijst).
   const name = m.capFirst(text);
   if (!m.findProductByName(state, name) && !catalogItem(name)) {
-    rows.push(h('li', {
-      class: 'row new-row', role: 'button', tabindex: '0',
+    parts.push(h('button', {
+      type: 'button', class: 'new-row',
       onpointerdown: (e) => e.preventDefault(),
       onclick: () => addPicked(name),
-    }, h('span', { class: 'name' }, `+ "${name}" als nieuw product`,
-      catalogMatch(name) ? null : labelLine('daarna vraag ik waar het op lijkt'))));
+    }, `+ "${name}" als nieuw product`,
+    catalogMatch(name) ? null : h('span', { class: 'new-hint' }, 'daarna vraag ik waar het op lijkt')));
   }
-  $('#hits').replaceChildren(...rows);
+  $('#hits').replaceChildren(...parts);
 }
 
-q.addEventListener('input', () => { filterCat = null; browse = null; openQty = null; renderSearch(); });
+q.addEventListener('input', () => { filterCat = null; browse = null; renderSearch(); });
 // ✕ houdt de focus in het zoekveld (pointerdown), zodat één tik genoeg is.
 $('#q-clear').addEventListener('pointerdown', (e) => e.preventDefault());
-$('#q-clear').addEventListener('click', () => { q.value = ''; filterCat = null; browse = null; openQty = null; renderSearch(); q.focus(); });
+$('#q-clear').addEventListener('click', () => { q.value = ''; filterCat = null; browse = null; renderSearch(); q.focus(); });
 q.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); q.blur(); } // Enter = toetsenbord dicht
   if (e.key === 'Escape') { q.value = ''; filterCat = null; renderSearch(); }
@@ -921,13 +941,13 @@ q.addEventListener('paste', (e) => {
   e.preventDefault();
   openImport(text);
 });
-// Door de treffers vegen: toetsenbord weg, zodat je meer ziet.
+// Door de tegels vegen: toetsenbord weg, zodat je meer ziet.
 for (const sel of ['#search-hits', '#search-home']) {
   $(sel).addEventListener('touchmove', () => { if (document.activeElement === q) q.blur(); }, { passive: true });
 }
 
 // ---------- Toetsenbord meten ----------
-// Tijdens typen (focus in het zoekveld) verdwijnt de tabbalk (body.typing). --kb =
+// Tijdens typen (focus in het zoekveld) staat body.typing. --kb =
 // hoeveel het toetsenbord onderaan bedekt (iOS schuift de pagina niet zelf; Android
 // wel, door interactive-widget=resizes-content in de viewport-meta). Onderaan de
 // pagina komt zoveel extra ruimte, zodat ook de laatste treffer erboven past.
@@ -936,8 +956,6 @@ function placeBar() {
   const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
   document.documentElement.style.setProperty('--kb', `${Math.round(kb)}px`);
   document.documentElement.style.setProperty('--vvh', `${Math.round(vv ? vv.height : window.innerHeight)}px`);
-  const tabbar = document.querySelector('.tabbar');
-  if (tabbar.offsetHeight) document.documentElement.style.setProperty('--tabbar-h', `${tabbar.offsetHeight}px`);
 }
 window.visualViewport?.addEventListener('resize', placeBar);
 window.visualViewport?.addEventListener('scroll', placeBar);
@@ -1560,7 +1578,7 @@ function startWith(kind) {
 // Teller op de tab Winkelen: hoeveel er nog op de lijst staat (niet afgevinkt).
 function renderTabCount() {
   const n = m.listItems(state).filter((i) => !i.checked).length;
-  $('#tab-count').textContent = n ? `(${n})` : '';
+  $('#tab-count').textContent = n ? String(n) : '';
 }
 
 // ---------- Product bewerken (naam, plek, lijkt op, categorie, foto) ----------
