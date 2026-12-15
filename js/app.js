@@ -4,7 +4,7 @@ import { VERSION } from './version.js';
 import * as m from './model.js';
 import { CATALOG, catalogItem, catalogMatch, matchedAlias, catalogCat, searchCatalog, defaultQty, autoCat } from './catalog.js';
 import { category, categoryByText, OTHER, CATEGORIES, GROUPS, catColor } from './categories.js';
-import { searchAll, inCategory, atSpot, filterByCat, groupOf, countGroups, countCats, filterByGroup, inGroup } from './search.js';
+import { searchAll, filterByCat, groupOf, countGroups, countCats, filterByGroup, inGroup } from './search.js';
 import { GROUP_ICONS } from './group-icons.js';
 import { pickCategory } from './ui-category.js';
 import { pickLike } from './ui-like.js';
@@ -630,6 +630,16 @@ function sepRows(groups, row) {
   return out;
 }
 
+// Winkelen → Leegmaken: de hele lijst (ook het mandje) weg, na een vraag, met
+// Terugzetten (zelfde items, hoeveelheden en vinkjes; m.clearList/restoreItems).
+$('#list-clear').addEventListener('click', () => {
+  const n = m.listItems(state).length;
+  if (!n || !confirm(`Alle ${n} ${n === 1 ? 'product' : 'producten'} van de lijst halen? Ook wat in je mandje zit.`)) return;
+  const gone = m.clearList(state);
+  changed();
+  showToast('Lijst leeggemaakt.', 'Terugzetten', () => { m.restoreItems(state, gone); changed(); });
+});
+
 function renderShop() {
   const list = m.listStores(state);
   const storeId = shopStoreId();
@@ -641,6 +651,7 @@ function renderShop() {
   const done = m.sortByName(items.filter((i) => i.checked));
   $('#shop-empty').hidden = !storeId || open.length > 0;
   $('#shop-count').textContent = open.length ? `(${open.length})` : '';
+  $('#list-clear').hidden = items.length === 0; // Leegmaken: alleen als er iets op de lijst staat
   $('#shop-list').replaceChildren(...withAisleSeps(open, storeId, (i) => shopRow(i, storeId)));
   $('#basket').replaceChildren(...done.map((i) => shopRow(i, storeId)));
   renderSpotBar(storeId);
@@ -657,10 +668,9 @@ function renderShop() {
 // - balk onder het zoekveld: de categorieën binnen de groep of de treffers (filterCat).
 // - Leeg veld zonder groep: "Vaak gekocht" (producttegels).
 // - Leeg veld met groep: alles uit die groep (eigen eerst, dan ken-ik-al-lijst).
-// - Na typen alleen wat helpt het product te vinden: ▸-regels als het woord op een
-//   categorie of plek zelf past, en producttegels: eigen producten (meest gekocht
-//   eerst), dan "nog niet gekocht". Daarna "Bedoelde je …?" en "+ nieuw product".
-// - ▸ Categorie kiest groep + categorie; ▸ Plek = bladeren (wat daar ligt).
+// - Na typen alleen wat helpt het product te vinden: producttegels, eigen producten
+//   (meest gekocht eerst), dan "nog niet gekocht". Daarna "Bedoelde je …?" en
+//   "+ nieuw product".
 // Producttegel: kleurband = kleurgroep van de categorie (catColor), fotootje als het
 // er is, de naam. Tik = op de lijst (✓, pil "hoeveel?"); nog eens = eraf (Terugzetten).
 // Lang indrukken op een eigen product = Wijzigen.
@@ -670,7 +680,6 @@ const query = () => q.value.trim();
 const MAX_HITS = 80; // meer tegels tekenen maakt typen traag; verfijnen helpt dan
 let filterGroup = null; // gekozen groep in de strook links (GROUPS-id) of null = alles
 let filterCat = null;   // gekozen categorie in de balk (categorie-id) of null = alles
-let browse = null;      // { kind: 'spot', id }: bladeren door een plek, of null
 
 // Open lijst-items per product (niet afgevinkt): voor ✓ en de hoeveelheid.
 const openItems = () => new Map(m.listItems(state).filter((i) => !i.checked).map((i) => [i.productId, i]));
@@ -808,36 +817,8 @@ closeOnBackdrop(qtyDlg);
 const tilesSep = (text) => h('p', { class: 'tiles-sep' }, h('span', {}, text));
 const tiles = (list, on) => h('div', { class: 'tiles' }, ...list.map((x) => productTile(x, on)));
 
-// ▸-regel: naar een categorie of plek om te bladeren (categorie in zijn kleur).
-function goRow(kind, label, name, n, onGo, color = null) {
-  return h('li', {
-    class: `go-row go-${kind}`, role: 'button', tabindex: '0', style: color ? `--cat: ${color}` : null,
-    onpointerdown: (e) => e.preventDefault(),
-    onclick: onGo,
-    onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onGo(); } },
-  }, h('span', { class: 'go-label' }, label), h('span', { class: 'go-name' }, name),
-  h('span', { class: 'go-n' }, `${kind === 'spot' ? 'wat daar ligt' : 'alles bekijken'} (${n})`), h('span', { class: 'go-arrow', 'aria-hidden': 'true' }, '›'));
-}
 
-// ▸ Categorie: groep en categorie kiezen, zoektekst leeg → alles uit die categorie.
-function selectCat(catId) {
-  filterGroup = groupOf(catId);
-  filterCat = catId;
-  browse = null;
-  q.value = '';
-  q.blur();
-  window.scrollTo(0, 0);
-  renderSearch();
-}
 
-function startBrowse(kind, id) {
-  if (kind === 'cat') { selectCat(id); return; }
-  browse = { kind, id };
-  filterCat = null;
-  q.blur();
-  window.scrollTo(0, 0);
-  renderSearch();
-}
 
 // Filterchips "Alles 9 | Groente en fruit 6 | …" (alleen bij 2+ categorieën).
 function renderFilterChips(cats, total) {
@@ -856,7 +837,7 @@ function renderFilterChips(cats, total) {
 }
 
 // Strook links: "Alles" + de groepen. counts = [{ id, n }] tijdens zoeken (dan een
-// badge, en grijs bij 0), anders null. Tik = filteren op die groep; nog eens = alles.
+// badge; groepen zonder treffers staan er dan niet), anders null. Tik = filteren op die groep; nog eens = alles.
 // Plaatje van een groep (eigen vaste SVG uit group-icons.js, geen invoer van buiten).
 function railIcon(id) {
   const span = h('span', { class: 'rail-icon' });
@@ -869,16 +850,17 @@ function renderRail(counts) {
     const k = n ? (id ? n.get(id) || 0 : counts.reduce((a, c) => a + c.n, 0)) : null;
     const on = filterGroup === id;
     return h('button', {
-      type: 'button', class: ['rail-btn', on ? 'on' : '', k === 0 ? 'empty' : ''].join(' ').trim(),
+      type: 'button', class: on ? 'rail-btn on' : 'rail-btn',
       'aria-pressed': String(on), style: color ? `--cat: ${color}` : null,
       onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open tijdens zoeken
-      onclick: () => { filterGroup = on && id ? null : id; filterCat = null; browse = null; renderSearch(); },
+      onclick: () => { filterGroup = on && id ? null : id; filterCat = null; renderSearch(); },
     }, railIcon(id || 'all'),
     h('span', { class: 'rail-label' }, label),
     k ? h('span', { class: 'rail-n' }, String(k)) : null);
   };
+  // Tijdens zoeken alleen groepen met treffers (lege groepen verwarren).
   $('#group-rail').replaceChildren(btn(null, 'Alles', null),
-    ...Object.entries(GROUPS).map(([id, g]) => btn(id, g.short, g.color)));
+    ...Object.entries(GROUPS).filter(([id]) => !n || n.get(id) > 0).map(([id, g]) => btn(id, g.short, g.color)));
 }
 
 // Begin (leeg veld): vaak gekocht (tegels). Nieuwe gebruiker
@@ -897,34 +879,11 @@ function renderHome(on) {
 }
 
 // Bladeren: kop "‹ Terug  Ontbijt (42)" en de producttegels.
-function renderBrowse(on) {
-  const head = $('#browse-head');
-  const store = state.stores[shopStoreId()];
-  const spot = store?.spots.find((s) => s.id === browse.id);
-  if (!spot) { browse = null; return false; }
-  const own = atSpot(state, store.id, spot.id);
-  head.replaceChildren(h('button', {
-    type: 'button', class: 'link-btn browse-back',
-    onclick: () => { browse = null; renderSearch(); },
-  }, '‹ Terug'), h('span', { class: 'browse-title' }, `${spot.name} (${store.name}) `, h('span', { class: 'count' }, `(${own.length})`)));
-  head.style.setProperty('--cat', 'var(--brand)');
-  head.hidden = false;
-  $('#filter-chips').hidden = true;
-  $('#go-rows').replaceChildren();
-  $('#hits').replaceChildren(tiles(own, on));
-  return true;
-}
 
 function renderSearch() {
   const text = query();
   const on = openItems();
   $('#q-clear').hidden = !q.value;
-  $('#browse-head').hidden = true;
-  if (browse && renderBrowse(on)) {
-    renderRail(null);
-    $('#search-home').hidden = true; $('#search-hits').hidden = false;
-    return;
-  }
   const r = searchAll(state, text, shopStoreId());
   // Leeg veld zonder groep: het begin (vaak gekocht).
   if (!r && !filterGroup) {
@@ -937,14 +896,13 @@ function renderSearch() {
   $('#search-home').hidden = true; $('#search-hits').hidden = false;
   // Treffers: getypt (searchAll) of alles uit de gekozen groep (inGroup).
   const all = r || inGroup(state, filterGroup);
-  renderRail(r ? countGroups([...r.own, ...r.catalog]) : null);
+  const groupCounts = r ? countGroups([...r.own, ...r.catalog]) : null;
+  // De gekozen groep heeft geen treffers (meer) bij deze tekst: terug naar Alles.
+  if (groupCounts && filterGroup && !groupCounts.find((c) => c.id === filterGroup)?.n) filterGroup = null;
+  renderRail(groupCounts);
   const ownG = filterByGroup(all.own, filterGroup);
   const catG = filterByGroup(all.catalog, filterGroup);
   renderFilterChips(countCats([...ownG, ...catG]), ownG.length + catG.length);
-  // ▸-regels: de categorie of plek zelf (alleen bij getypte tekst).
-  $('#go-rows').replaceChildren(...(r ? [
-    ...r.catHits.map((c) => goRow('cat', 'Categorie', c.cat.name, c.n, () => selectCat(c.cat.id), catColor(c.cat.id))),
-    ...r.spotHits.map((s) => goRow('spot', 'Plek', s.spot.name, s.n, () => startBrowse('spot', s.spot.id)))] : []));
   const own = filterByCat(ownG, filterCat).slice(0, MAX_HITS);
   const cat = filterByCat(catG, filterCat).slice(0, Math.max(0, (r ? MAX_HITS : MAX_HITS * 2) - own.length));
   const parts = [];
@@ -976,10 +934,10 @@ function renderSearch() {
 }
 
 // Typen: de gekozen groep blijft staan (strook links); de categorie begint opnieuw.
-q.addEventListener('input', () => { filterCat = null; browse = null; renderSearch(); });
+q.addEventListener('input', () => { filterCat = null; renderSearch(); });
 // ✕ houdt de focus in het zoekveld (pointerdown), zodat één tik genoeg is.
 $('#q-clear').addEventListener('pointerdown', (e) => e.preventDefault());
-$('#q-clear').addEventListener('click', () => { q.value = ''; filterCat = null; browse = null; renderSearch(); q.focus(); }); // groep blijft
+$('#q-clear').addEventListener('click', () => { q.value = ''; filterCat = null; renderSearch(); q.focus(); }); // groep blijft
 q.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); q.blur(); } // Enter = toetsenbord dicht
   if (e.key === 'Escape') { q.value = ''; filterCat = null; renderSearch(); }

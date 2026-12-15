@@ -641,3 +641,23 @@ test('spotOrderGroups: plekken in volgorde van de winkel, dan categorie-gokken, 
   const seq = m.spotOrderGroups(s, st.id, items).map((x) => `${x.label}:${x.item.product.name}`);
   assert.deepEqual(seq, ['Groente:Appels', 'Kaas:Gouda', 'Kaas (gok):Feta kaas blokje', 'Vis (gok):Makreel', 'Zonder plek:Raar ding']);
 });
+
+test('clearList en restoreItems: lijst leeg, Terugzetten geeft dezelfde items', () => {
+  const s = m.newState();
+  const a = m.addProduct(s, { name: 'Melk' });
+  const b = m.addProduct(s, { name: 'Brood' });
+  const ia = m.addToList(s, a.id, { qty: '2' });
+  const ib = m.addToList(s, b.id);
+  m.setChecked(s, ib.id, true);
+  const gone = m.clearList(s, 100);
+  assert.equal(m.listItems(s).length, 0);
+  assert.equal(gone.length, 2);
+  assert.equal(s.list[ia.id].deleted, true, 'zacht verwijderd, voor sync');
+  m.restoreItems(s, gone, 200);
+  const back = m.listItems(s);
+  assert.equal(back.length, 2);
+  assert.equal(back.find((i) => i.id === ia.id).qty, '2');
+  assert.equal(back.find((i) => i.id === ib.id).checked, true);
+  assert.equal(s.list[ia.id].updatedAt, 200);
+  assert.equal(s.products[b.id].useCount, 1, 'leegmaken laat useCount staan');
+});

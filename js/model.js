@@ -527,6 +527,22 @@ export function clearChecked(state, t = Date.now()) {
   for (const i of live(state.list)) if (i.checked) removeItem(state, i.id, t);
 }
 
+// De hele lijst leegmaken (Winkelen → Leegmaken): alle levende items zacht
+// verwijderd (deleted: true, zodat sync het verwijderen doorgeeft). Geeft kopieën
+// van de items terug, voor Terugzetten (restoreItems). useCount blijft staan:
+// leegmaken is niet "niet gekocht".
+export function clearList(state, t = Date.now()) {
+  const gone = live(state.list).map((i) => ({ ...i }));
+  for (const i of gone) removeItem(state, i.id, t);
+  return gone;
+}
+
+// Terugzetten na clearList: dezelfde items (id, hoeveelheid, vinkje) weer levend,
+// met een nieuwe updatedAt zodat sync ze als nieuwste ziet.
+export function restoreItems(state, items, t = Date.now()) {
+  for (const i of items) state.list[i.id] = { ...i, deleted: false, updatedAt: t };
+}
+
 export function listItems(state) {
   return live(state.list)
     .map((i) => ({ ...i, product: state.products[i.productId] }))

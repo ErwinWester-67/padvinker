@@ -15,14 +15,14 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body data-view="compose">
-  <!-- Kopbalk: op Zoeken rechts ⚙ en "🛒 Winkelen (n)" (n = wat nog op de lijst staat);
-       in Winkelen links "‹ Terug" naar Zoeken. Geen tabbalk meer (app.js showView). -->
+  <!-- Kopbalk: Padvinker, direct daarnaast "🛒 Winkelen n" (op Zoeken; n = wat nog op de
+       lijst staat) of "‹ Terug" (in Winkelen), en ⚙ rechts. Geen tabbalk (app.js showView). -->
   <header class="topbar">
-    <button id="shop-back" type="button" class="shop-back" hidden>‹ Terug</button>
     <h1><img class="logo" src="icons/pin.svg" alt="">Padvinker</h1>
+    <button id="shop-open" type="button" class="shop-open" aria-label="Winkelen: je lijst"><span aria-hidden="true">🛒</span> Winkelen <span id="tab-count" class="tab-count"></span></button>
+    <button id="shop-back" type="button" class="shop-back" hidden>‹ Terug</button>
     <p class="tagline">je boodschappenlijst, op volgorde van je route</p>
     <button id="settings-open" type="button" class="topbar-btn" aria-label="Instellingen">&#x2699;&#xFE0E;<span id="sync-dot" class="sync-dot" hidden></span><span id="update-badge" class="update-badge" title="Nieuwe versie" hidden>↑</span></button>
-    <button id="shop-open" type="button" class="shop-open" aria-label="Winkelen: je lijst"><span aria-hidden="true">🛒</span> Winkelen <span id="tab-count" class="tab-count"></span></button>
   </header>
 
   <main>
@@ -37,8 +37,6 @@
           <input id="q" autocapitalize="sentences" type="search" placeholder="Wat heb je nodig?" autocomplete="off" enterkeyhint="search" aria-label="Zoeken">
           <button id="q-clear" type="button" class="search-clear" aria-label="Zoekveld leegmaken" hidden>✕&#xFE0E;</button>
         </div>
-        <!-- Bladeren in een categorie of plek: titel met ‹ terug -->
-        <div id="browse-head" class="browse-head" hidden></div>
         <!-- Categoriebalk: categorieën binnen de gekozen groep of binnen de treffers (met aantallen) -->
         <div id="filter-chips" class="filter-chips" role="group" aria-label="Categorieën" hidden></div>
       </div>
@@ -52,9 +50,8 @@
             <h2 class="home-title" id="often-title">Vaak gekocht</h2>
             <div id="often" class="tiles often"></div>
           </div>
-          <!-- Na typen, met een groep, of bij bladeren: ▸-regels en de tegels -->
+          <!-- Na typen of met een groep: de tegels -->
           <div id="search-hits" class="search-hits" hidden>
-            <ul id="go-rows" class="go-rows"></ul>
             <div id="hits" class="hits"></div>
           </div>
         </div>
@@ -97,7 +94,7 @@
         </div>
       </div>
       <section id="shop-panel" class="panel fixed">
-        <h2 class="panel-title">Nog te halen <span id="shop-count" class="count"></span></h2>
+        <h2 class="panel-title">Nog te halen <span id="shop-count" class="count"></span><button id="list-clear" type="button" class="pill-sm danger list-clear" hidden>Leegmaken</button></h2>
         <p id="shop-empty" class="empty" hidden>Niets meer te halen: je boodschappenlijst is af.</p>
         <ul id="shop-list" class="list"></ul>
       </section>
