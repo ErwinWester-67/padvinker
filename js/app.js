@@ -937,17 +937,44 @@ let impMode = 'import';
 let impFocus = null; // rij waarvan het zoekveld na het tekenen de focus krijgt (Zoeken…)
 let impInfo = null;  // na plakken: { read, found, had, added } voor de teksten
 let impChecked = 0;  // aantal nagekeken kaarten (✓ Klopt) in deze sessie
+let impCur = 1; // huidige stap (1 Plakken, 2 Nakijken/Nalopen, 3 Klaar)
 const impStep = (n) => {
+  impCur = n;
   for (const s of [1, 2, 3]) $(`#import-step${s}`).hidden = n !== s;
   for (const li of impDlg.querySelectorAll('.imp-steps li')) li.classList.toggle('on', Number(li.dataset.s) === n);
+  impButtons();
+};
+
+// Knoppen onderaan, per stap en modus:
+//   stap 1 (plakken)        Annuleren · Verwerken
+//   stap 2, Nakijken        Later verder (alles is al bewaard)
+//   stap 2, Categorieën nalopen, zonder wijzigingen   Sluiten
+//   stap 2, Categorieën nalopen, met wijzigingen      "3 wijzigingen" · Niet opslaan · Opslaan
+//   stap 3                  Klaar
+function impButtons() {
+  const n = impCur;
+  const review = n === 2 && impMode === 'review';
+  const changes = review ? reviewChanges() : 0;
   $('#import-next').hidden = n !== 1;
   $('#import-back').hidden = true; // na Verwerken is alles al bewaard: niet terug
-  $('#import-go').hidden = n !== 2;
-  $('#import-cancel').hidden = n === 3 || (n === 2 && impMode === 'todo');
+  $('#import-cancel').hidden = n !== 1;
   $('#import-later').hidden = !(n === 2 && impMode === 'todo');
+  $('#import-close').hidden = !(review && !changes);
+  $('#import-discard').hidden = !(review && changes);
+  $('#import-go').hidden = !(review && changes);
+  $('#import-changes').hidden = !(review && changes);
+  $('#import-changes').textContent = count(changes, 'wijziging', 'wijzigingen');
   $('#import-finish').hidden = n !== 3;
-};
-closeOnBackdrop(impDlg); // ernaast tikken = Annuleren (bij Nakijken: Later verder)
+}
+// Aantal kaarten bij Categorieën nalopen dat anders is dan de beginstand.
+const reviewChanges = () => impRows.filter((r) => !r.removed && rowState(r) !== r.start).length;
+
+// Ernaast tikken: sluiten. Bij Categorieën nalopen met wijzigingen eerst vragen
+// (zoals bij Wijzigen): OK = opslaan, Annuleren = niet opslaan.
+closeOnBackdrop(impDlg, () => {
+  if (impCur === 2 && impMode === 'review' && reviewChanges() && confirm('Wijzigingen bewaren?\n\nOK = opslaan, Annuleren = niet opslaan.')) { saveReview(); return; }
+  impDlg.close();
+});
 impDlg.addEventListener('close', () => render()); // aantal bij Nakijken (N) bijwerken
 
 // Titel, stappen en knoptekst voor de modus (zie impMode hierboven).
@@ -957,6 +984,8 @@ function setImpMode(mode) {
   $('#import-title').textContent = review ? 'Categorieën nalopen' : mode === 'todo' && !impInfo ? 'Nakijken' : 'Plak je boodschappenlijst';
   impDlg.querySelector('.imp-steps li[data-s="1"]').hidden = mode !== 'import' && !impInfo;
   impDlg.querySelector('.imp-steps li[data-s="2"]').textContent = review ? 'Nalopen' : 'Nakijken';
+  // Categorieën nalopen heeft geen stappen (Opslaan sluit meteen): balk weg.
+  impDlg.querySelector('.imp-steps').style.display = review ? 'none' : '';
   $('#import-go').textContent = 'Opslaan';
 }
 
@@ -1080,22 +1109,24 @@ function importDone(saved = 0) {
 }
 
 function renderImport() {
+  if (impMode === 'todo') autoSaveTodo(); // Nakijken: wijzigingen meteen bewaren
   const found = impRows.filter((r) => r.match.kind === 'found');
   const choose = impRows.filter((r) => r.match.kind === 'choose');
   const none = impRows.filter((r) => r.match.kind === 'none');
   const left = impRows.filter((r) => !r.removed).length;
   if (impMode === 'review') {
     $('#import-summary').textContent = `${impRows.length} producten. ${found.length} staan op mijn ken-ik-al-lijst. ` +
-      'Kijk de rest na: tik aan waar het op lijkt, of laat het zo. Wat aan staat, is hoe het nu is.';
+      'Kijk de rest na: tik aan waar het op lijkt, of laat het zo. Wat aan staat, is hoe het nu is. Wat je verandert, bewaar ik pas bij Opslaan.';
   } else if (impInfo) {
     $('#import-summary').textContent = `${count(impInfo.read, 'product', 'producten')} gelezen en meteen bewaard met mijn beste keuze. ` +
-      `${count(left, 'product', 'producten')} wil ik nog met je nakijken: tik ✓ Klopt, of pas het eerst aan. ` +
+      `${count(left, 'product', 'producten')} wil ik nog met je nakijken: tik ✓ Klopt als het goed is. Wat je aanpast, bewaar ik meteen. ` +
       'Stoppen mag: je gaat later verder bij ⚙ → Producten → Nakijken.';
   } else {
     $('#import-summary').textContent = left
-      ? `${count(left, 'product', 'producten')} om na te kijken. Tik ✓ Klopt, of pas het eerst aan. Stoppen mag: wat je niet nakijkt, blijft hier staan.`
+      ? `${count(left, 'product', 'producten')} om na te kijken. Tik ✓ Klopt als het goed is. Wat je aanpast, bewaar ik meteen. Stoppen mag: wat je niet nakijkt, blijft hier staan.`
       : 'Alles is nagekeken.';
   }
+  impButtons();
   const group = (title, hint, rows, open, rowFn) => rows.length ? h('details', { class: 'imp-group', open },
     h('summary', {}, `${title} `, h('span', { class: 'count' }, `(${rows.length})`)),
     hint ? h('p', { class: 'hint' }, hint) : null,
@@ -1297,9 +1328,23 @@ function saveRow(r, done, kept = []) {
   return true;
 }
 
-// Opslaan (stap 2 → 3): alle kaarten die anders zijn dan hun beginstand. Die
-// zijn daarmee ook nagekeken (todo uit). Weggehaalde kaarten zijn al verwijderd.
-$('#import-go').addEventListener('click', () => {
+// Nakijken: elke wijziging op een kaart meteen bewaren (todo blijft aan tot
+// ✓ Klopt). Aangeroepen na elke keuze (renderImport).
+function autoSaveTodo() {
+  let n = 0;
+  for (const r of impRows) {
+    if (r.removed || rowState(r) === r.start) continue;
+    saveRow(r, false);
+    r.start = rowState(r);
+    n += 1;
+  }
+  if (n) changed();
+}
+
+// Categorieën nalopen → Opslaan: alle kaarten die anders zijn dan hun
+// beginstand (een todo-product is daarmee ook nagekeken). Venster dicht, en
+// onderin kort hoeveel er is aangepast.
+function saveReview() {
   let n = 0;
   const kept = []; // namen die niet konden wijzigen (bestaan al)
   for (const r of impRows) {
@@ -1307,15 +1352,11 @@ $('#import-go').addEventListener('click', () => {
     if (saveRow(r, true, kept)) n += 1;
   }
   if (n) changed();
+  impDlg.close();
   const keptText = kept.length ? ` ${kept.join(', ')} bestond al als product; daarom bleef de eigen naam staan.` : '';
-  if (impMode === 'review') {
-    $('#import-done').textContent = (n ? `${count(n, 'product', 'producten')} aangepast.` : 'Niets veranderd.') + keptText;
-  } else {
-    importDone(n);
-    $('#import-done').textContent += keptText;
-  }
-  impStep(3);
-});
+  showToast((n ? `${count(n, 'product', 'producten')} aangepast.` : 'Niets veranderd.') + keptText);
+}
+$('#import-go').addEventListener('click', saveReview);
 
 // ---------- "Hoeveel": vrije tekst met suggesties ----------
 function qtyField(item) {
@@ -1664,10 +1705,10 @@ let toastTimer = null;
 function showToast(text, action, onAction) {
   const t = $('#toast');
   clearTimeout(toastTimer);
-  t.replaceChildren(h('span', {}, text), action ? h('button', {
+  t.replaceChildren(...[h('span', {}, text), action ? h('button', {
     type: 'button', class: 'link-btn toast-btn',
     onclick: () => { hideToast(); onAction(); },
-  }, action) : null);
+  }, action) : null].filter(Boolean));
   try { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } catch { t.hidden = false; }
   toastTimer = setTimeout(hideToast, 6000);
 }

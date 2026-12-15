@@ -360,13 +360,11 @@
        (daar ook Product verwijderen). Bottom sheet op volle hoogte (app.js). -->
   <dialog id="products-dialog" class="sheet products-sheet" aria-label="Mijn producten">
     <div class="sheet-body">
-      <div class="products-head">
-        <h2 class="sheet-title">Mijn producten <span id="products-count" class="count"></span></h2>
-        <button type="button" id="products-close" class="link-btn">Klaar</button>
-      </div>
+      <h2 class="sheet-title">Mijn producten <span id="products-count" class="count"></span></h2>
       <input id="products-q" class="cat-q" type="search" placeholder="Zoek in je producten" autocomplete="off" autocapitalize="off" aria-label="Zoek in je producten">
       <ul id="products-list" class="list products-list"></ul>
       <p id="products-empty" class="hint" hidden>Nog geen producten. Typ iets in de zoekbalk of plak je lijst.</p>
+      <div class="dialog-actions"><button type="button" id="products-close">Sluiten</button></div>
     </div>
   </dialog>
 
@@ -405,8 +403,12 @@
         <p id="import-done"></p>
       </div>
       <div class="dialog-actions wrap">
+        <!-- Categorieën nalopen: "3 wijzigingen" + Niet opslaan / Opslaan, of alleen Sluiten. -->
+        <span id="import-changes" class="dialog-count" hidden></span>
         <button value="cancel" formnovalidate id="import-cancel">Annuleren</button>
         <button value="later" formnovalidate id="import-later" hidden>Later verder</button>
+        <button value="close" formnovalidate id="import-close" hidden>Sluiten</button>
+        <button value="discard" formnovalidate id="import-discard" hidden>Niet opslaan</button>
         <button type="button" id="import-next" class="primary">Verwerken</button>
         <button type="button" id="import-back" hidden>Terug</button>
         <button type="button" id="import-go" class="primary" hidden>Toevoegen</button>

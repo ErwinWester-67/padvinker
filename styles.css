@@ -839,3 +839,7 @@ dialog.products-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area
 }
 .toast:not(:popover-open) { display: none; }
 .toast .toast-btn { color: #c9f27a; font-weight: 600; }
+/* "3 wijzigingen" links in de knoppenbalk (Categorieën nalopen). */
+.dialog-count { margin-right: auto; align-self: center; font-size: var(--fs-small); color: var(--muted); }
+.dialog-count[hidden] { display: none; }
+.products-sheet .dialog-actions { margin-top: 0; }
