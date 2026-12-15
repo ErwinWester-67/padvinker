@@ -125,3 +125,10 @@ test('kwarktaart mix: Kwarktaartmix bij Bakken', () => {
   assert.equal(r.options[0].name, 'Kwarktaartmix');
   assert.equal(r.options[0].cat, 'bakken');
 });
+
+test('searchKnown met context: wat bij de naam past eerst; zonder max alles', () => {
+  const hits = searchKnown('mix', Infinity, 'Macaroni Stroganoffsaus').map((c) => c.name);
+  assert.deepEqual(hits.slice(0, 2), ['Mix voor macaroni', 'Mix voor stroganoff']);
+  assert.ok(hits.includes('Kruidenmix'));
+  assert.equal(searchKnown('mix', 8).length, 8);
+});

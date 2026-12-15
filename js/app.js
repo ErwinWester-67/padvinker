@@ -1212,7 +1212,7 @@ function impRow(r) {
     impFocus = r;
     renderImport();
   } }, 'Zoeken…'));
-  const search = r.removed || !searchOpen ? null : knownSearch((item) => { r.searching = false; choose(item); }, undefined, setCat);
+  const search = r.removed || !searchOpen ? null : knownSearch((item) => { r.searching = false; choose(item); }, undefined, setCat, r.name);
   // Net op Zoeken… getikt: cursor in het veld, zodra de rij in de pagina staat.
   if (search && impFocus === r) {
     impFocus = null;
@@ -1290,7 +1290,10 @@ const sameName = (a, b) => m.compact(a) === m.compact(b.name);
 // Geen treffers: een tip om een algemener woord te proberen. Met onCat(id):
 // is de zoekterm een categorie of een zoekwoord ervan ("vegetarisch", "zuivel"),
 // dan staat eronder de link "Of kies de categorie …".
-function knownSearch(onPick, placeholder = 'Waar lijkt het op? Bijv. olie, koekjes', onCat = null) {
+// context = naam van het product (de kaart): wat daarbij past komt vooraan
+// (searchKnown). Eerst 6 knopjes; "Meer (n)…" toont de rest.
+const SHOW_HITS = 6;
+function knownSearch(onPick, placeholder = 'Waar lijkt het op? Bijv. olie, koekjes', onCat = null, context = '') {
   const results = h('div', { class: 'chips imp-chips' });
   const catHit = h('div', {});
   const input = h('input', {
@@ -1298,11 +1301,16 @@ function knownSearch(onPick, placeholder = 'Waar lijkt het op? Bijv. olie, koekj
     'aria-label': 'Zoeken in de ken-ik-al-lijst',
     oninput: () => {
       const q = input.value.trim();
-      const hits = q ? searchKnown(q, 6) : [];
+      const hits = q ? searchKnown(q, Infinity, context) : [];
       const cat = onCat && q ? categoryByText(q) : null;
+      const chip = (c) => h('button', { type: 'button', class: 'chip', onclick: () => onPick(c) }, c.name);
+      const more = hits.length > SHOW_HITS ? h('button', {
+        type: 'button', class: 'chip ghost',
+        onclick: (e) => { e.currentTarget.replaceWith(...hits.slice(SHOW_HITS).map(chip)); },
+      }, `Meer (${hits.length - SHOW_HITS})…`) : null;
       results.replaceChildren(...(q && !hits.length && !cat
         ? [h('span', { class: 'hint' }, 'Niets gevonden. Probeer een algemener woord, zoals maaltijd, snack of brood.')]
-        : hits.map((c) => h('button', { type: 'button', class: 'chip', onclick: () => onPick(c) }, c.name))));
+        : [...hits.slice(0, SHOW_HITS).map(chip), more].filter(Boolean)));
       catHit.replaceChildren(...(cat ? [h('button', { type: 'button', class: 'link-btn imp-owncat', onclick: () => onCat(cat.id) },
         'Of kies de categorie ', h('b', {}, cat.name))] : []));
     },

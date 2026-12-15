@@ -152,14 +152,22 @@ export function doubtOf(c, options) {
 // gewoon zoeken, en als dat niets geeft de voorstellen van candidates().
 // Binnen de treffers eerst namen waarvan een woord met de zoekterm begint, dan
 // samenstellingen die erop eindigen ("olie" → Olijfolie), dan de rest.
-export function searchKnown(query, max = 8) {
+// context (optioneel): de naam van het product waarvoor je zoekt ("Macaroni
+// Stroganoffsaus"). Treffers met een woord dat ook in die naam staat, komen
+// vooraan: zoek je daar "mix", dan eerst Mix voor macaroni en Mix voor stroganoff.
+// Een woord telt ook als deel van een samenstelling (stroganoff in stroganoffsaus).
+export function searchKnown(query, max = 8, context = '') {
   const q = fold(query);
+  const ctx = context ? nameWords(context).filter((w) => w.length >= 4) : [];
+  const fits = (c) => ctx.length > 0 && nameWords(c.name)
+    .some((w) => w.length >= 4 && !w.startsWith(q) && ctx.some((cw) => cw.includes(w) || w.includes(cw)));
   const rank = (c) => {
     const ws = fold(c.name).split(' ');
     return ws.some((w) => w.startsWith(q)) ? 0 : ws.some((w) => w.endsWith(q)) ? 1 : 2;
   };
   const hits = rankMatches(CATALOG, query, (c) => c.name, (c) => c.aliases)
-    .map((c, i) => [rank(c), i, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , c]) => c);
+    .map((c, i) => [fits(c) ? 0 : 1, rank(c), i, c])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map((x) => x[3]);
   if (hits.length) return hits.slice(0, max);
   return candidates(query, max).map((x) => x.item);
 }

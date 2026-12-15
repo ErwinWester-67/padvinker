@@ -86,11 +86,18 @@ async function chooseCategory() {
 // ("vegetarisch", "zuivel"), dan staat eronder ook "Of kies de categorie …".
 function renderHits() {
   const q = sheet.input.value.trim();
-  const found = q ? searchKnown(q, 8) : [];
+  // Wat bij de productnaam past eerst (searchKnown met context); eerst 8
+  // knopjes, "Meer (n)…" toont de rest.
+  const found = q ? searchKnown(q, Infinity, sheet.name) : [];
   const cat = q ? categoryByText(q) : null;
+  const SHOW = 8;
+  const more = found.length > SHOW ? el('button', {
+    type: 'button', class: 'chip ghost',
+    onclick: (e) => { e.currentTarget.replaceWith(...found.slice(SHOW).map((c) => chip(c, c.name === sheet.current))); },
+  }, `Meer (${found.length - SHOW})…`) : null;
   sheet.hits.replaceChildren(...(q && !found.length && !cat
     ? [el('span', { class: 'hint' }, 'Niets gevonden. Probeer een algemener woord, zoals maaltijd, snack of brood.')]
-    : found.map((c) => chip(c, c.name === sheet.current))));
+    : [...found.slice(0, SHOW).map((c) => chip(c, c.name === sheet.current)), more].filter(Boolean)));
   sheet.catHit.replaceChildren(...(cat ? [el('button', { type: 'button', class: 'link-btn', onclick: () => finish({ cat: cat.id }) },
     'Of kies de categorie ', el('b', {}, cat.name))] : []));
 }
