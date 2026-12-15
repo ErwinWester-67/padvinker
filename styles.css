@@ -74,7 +74,34 @@ main { max-width: 720px; margin: 0 auto; padding: 12px 12px calc(32px + env(safe
    "Terug naar zoeken" (lichtpaars) staat in Winkelen in een rij direct onder de
    kopbalk (.view-switch), over de volle breedte en rechts onder ⚙ (zelfde 10px
    rand als de kopbalk). Beide met een getekend plaatje (.vs-icon). */
-.view-switch { display: flex; justify-content: flex-end; padding: 10px 10px 0; }
+.view-switch { display: flex; align-items: center; gap: 8px; padding: 10px 10px 0 12px; }
+.view-switch .shop-back { margin-left: auto; } /* altijd rechts, ook zonder winkelknop */
+/* Winkelkeuze (renderStoreBar in app.js): groene knop "Jumbo ▾", even hoog als Terug;
+   een tik opent eronder een lijstje met je winkels (.store-menu, huidige met ✓). */
+.store-pick { position: relative; flex: none; }
+.store-pick[hidden] { display: none; }
+.store-btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px;
+  border: 0; border-radius: 999px; background: var(--shop); color: #fff;
+  font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 2px 6px rgb(0 0 0 / .14);
+}
+.store-btn:active { transform: scale(.97); }
+.store-btn-caret { font-size: 14px; opacity: .9; }
+.store-menu {
+  position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; min-width: 220px; max-height: 60vh; overflow-y: auto;
+  margin: 0; padding: 6px; list-style: none; background: var(--card); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: 0 8px 24px rgb(0 0 0 / .2);
+}
+.store-opt {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px;
+  background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.store-opt.on { font-weight: 700; color: var(--shop-text); }
+.store-opt-check { width: 1.1em; flex: none; color: var(--shop-text); font-weight: 700; }
+@media (hover: hover) {
+  .store-btn:hover { filter: brightness(1.08); }
+  .store-opt:hover { background: var(--tint-shop); }
+}
 .view-switch[hidden] { display: none; }
 .shop-open, .shop-back {
   flex: none; display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0 12px 0 8px;
@@ -618,9 +645,6 @@ body.welcome-open { overflow: hidden; }
 .sync-only { font-weight: 600; }
 
 /* Winkelknopjes bovenaan (winkel, boodschappenlijst bij Gangpad) */
-.store-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; flex-wrap: wrap; }
-.store-bar-label { font-size: var(--fs-small); color: var(--muted); }
-.store-bar .store-chips { margin: 0; }
 
 /* Winkelpaneel: knopjes en daaronder de gekozen winkel, met dezelfde ruimte als een paneel */
 #store-edit:not([hidden]) { display: flex; flex-direction: column; gap: 10px; }
@@ -895,8 +919,8 @@ dialog.like-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-ins
 /* ---------- Categorie nakijken (release 5) ---------- */
 
 /* ---------- Route vastleggen; Verplaatsen ---------- */
-/* Balk bovenaan In de winkel (renderSpotBar in app.js). Scrolt gewoon mee; onderweg
-   staan de plekken in de mini-balk (.spot-mini) bovenin. */
+/* Paneel Route vastleggen bovenaan In de winkel (renderSpotBar in app.js): titel,
+   uitleg en invulveld. Scrolt gewoon mee; de plekken zelf staan in .spot-mini eronder. */
 .spot-bar {
   display: flex; flex-direction: column; gap: 8px;
   margin: 0 0 12px; padding: 10px 12px; border-radius: 14px;
@@ -905,19 +929,12 @@ dialog.like-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-ins
 .route-title { margin: 0; font-size: var(--fs-body); font-weight: 700; }
 .route-step, .spot-bar .hint { margin: 0; font-size: var(--fs-small); }
 .route-step b { font-weight: 700; }
-.route-spots { margin: 0; }
 .spot-bar .inline-form { margin: 0; }
 .spot-bar .inline-form input { background: var(--bg); }
-/* Mini-balk (updateSpotMini in app.js): vast bovenin, schuift in zodra de plekken
-   van de grote balk uit beeld zijn. Even breed als de inhoud (main, 720 px).
-   Alleen transform/opacity animeren: dat loopt soepel, ook op een iPhone. */
-.spot-mini {
-  position: fixed; top: 0; left: 50%; z-index: 6; width: min(720px, 100%);
-  padding: calc(env(safe-area-inset-top) + 6px) 12px 6px;
-  transform: translate(-50%, -110%); opacity: 0; transition: transform .2s ease, opacity .2s ease;
-  pointer-events: none;
-}
-.spot-mini.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+/* Plekkenpaneel: los paneel van één regel onder Route vastleggen (‹ plekken › +).
+   Sticky: blijft bij scrollen bovenaan staan (onder de statusbalk van de iPhone). */
+.spot-mini { position: sticky; top: env(safe-area-inset-top); z-index: 6; margin: 0 0 12px; padding-top: 2px; }
+.spot-mini[hidden] { display: none; }
 .mini-wrap {
   display: flex; align-items: center; gap: 4px; padding: 6px;
   background: var(--card); border: 2px solid var(--shop-text, var(--brand)); border-radius: 14px;
@@ -941,7 +958,6 @@ dialog.like-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-ins
 .route-mini::-webkit-scrollbar { display: none; }
 .route-mini .chip { flex: none; padding: 6px 10px; white-space: nowrap; }
 #mini-add .route-add { font-weight: 700; padding: 6px 12px; white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { .spot-mini { transition: none; } }
 .move-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 .move-hint { flex-basis: 100%; font-size: var(--fs-small); color: var(--muted); }
 .move-bar select { flex: 1; min-width: 0; }

@@ -132,6 +132,7 @@ function showView(name) {
   $('#shop-back').hidden = name !== 'shop';
   $('#view-switch').hidden = name !== 'shop';
   document.body.classList.remove('mini-open'); // ingeschoven minilijst dicht bij elk ander scherm
+  storeMenuOpen = false; // winkellijstje dicht
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
   if (name === 'shop') startShopVisit();
   render();
@@ -286,15 +287,16 @@ function renderSpotBar(storeId) {
   $('#shop-tools').hidden = !storeId;
   $('#spot-mode').textContent = on ? 'Stoppen met route vastleggen' : '📍 Route vastleggen';
   $('#spot-bar').hidden = !on;
+  $('#spot-mini').hidden = !on;
   if (!on) return;
   const spots = state.stores[storeId].spots;
   visit.spotIndex = Math.max(0, Math.min(visit.spotIndex, spots.length - 1));
   const cur = curSpot();
   $('#route-empty').hidden = spots.length > 0;
-  // Dezelfde plekken twee keer: in de grote balk en in de mini-balk (#spot-mini,
-  // bovenin zodra de grote balk uit beeld is). mini = true: "+" zonder tekst, en
-  // een tik die het invulveld opent scrolt eerst terug naar de grote balk.
-  const chipsFor = (mini) => [
+  // De plekken staan in het losse paneel #spot-mini (één regel, blijft bovenaan
+  // bij scrollen). Een tik die het invulveld opent, scrolt zo nodig eerst terug
+  // naar Route vastleggen (openRouteForm).
+  const chips = [
     ...spots.map((sp, i) => h('button', {
       type: 'button', class: i === visit.spotIndex ? 'chip on' : 'chip', 'aria-pressed': String(i === visit.spotIndex),
       title: i === visit.spotIndex ? 'Tik nog eens om de naam aan te passen' : null,
@@ -303,20 +305,18 @@ function renderSpotBar(storeId) {
         if (i === visit.spotIndex) visit.routeForm = visit.routeForm === 'rename' ? null : 'rename';
         else { visit.spotIndex = i; visit.routeForm = null; }
         render();
-        if (visit.routeForm) openRouteForm(mini);
+        if (visit.routeForm) openRouteForm();
       },
     }, sp.name)),
     h('button', { type: 'button', class: 'chip ghost route-add', 'aria-label': 'Nieuwe plek', onclick: () => {
       visit.routeForm = visit.routeForm === 'new' ? null : 'new';
       render();
-      if (visit.routeForm) openRouteForm(mini);
-    } }, mini ? '+' : '+ Nieuwe plek'),
+      if (visit.routeForm) openRouteForm();
+    } }, '+'),
   ];
-  $('#route-spots').replaceChildren(...chipsFor(false));
-  // Mini: "+" niet in de rij die opzij schuift, maar vast rechts (#mini-add).
-  const mini = chipsFor(true);
-  $('#mini-add').replaceChildren(mini.pop());
-  $('#route-mini').replaceChildren(...mini);
+  // "+" niet in de rij die opzij schuift, maar vast rechts (#mini-add).
+  $('#mini-add').replaceChildren(chips.pop());
+  $('#route-mini').replaceChildren(...chips);
   // Invulveld: nieuwe plek (leeg, Toevoegen) of naam aanpassen (ingevuld, Bewaren).
   const form = visit.routeForm;
   $('#route-form').hidden = !form;
@@ -330,31 +330,18 @@ function renderSpotBar(storeId) {
     : []));
   $('#route-here').hidden = !cur;
   for (const el of document.querySelectorAll('#spot-bar .route-more')) el.hidden = visit.assigned.length > 0;
-  updateSpotMini(); // al gescrold bij het tekenen (bijv. na afvinken)
+  showActiveSpot(); // gekozen plek in beeld in de rij, pijltjes bijwerken
 }
 
-// Invulveld openen (nieuwe plek of naam aanpassen). Vanuit de mini-balk eerst
-// rustig terug naar de grote balk scrollen, dan de cursor erin.
-function openRouteForm(fromMini) {
-  if (fromMini) $('#spot-bar').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  $('#route-name').focus({ preventScroll: fromMini });
+// Invulveld openen (nieuwe plek of naam aanpassen). Staat Route vastleggen (met
+// het invulveld) boven uit beeld, dan eerst rustig terugscrollen; daarna de cursor erin.
+function openRouteForm() {
+  const away = $('#spot-bar').getBoundingClientRect().top < 0;
+  if (away) $('#spot-bar').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('#route-name').focus({ preventScroll: away });
 }
 
-// Mini-balk: de grote balk Route vastleggen scrolt gewoon mee (geen krimpen,
-// dus niets verspringt). Zodra de plekken daarin boven uit beeld zijn, schuift
-// bovenin #spot-mini in: alleen de plekken op één regel om te vegen, en "+".
-// Terug bovenaan verdwijnt hij weer. Een passive scroll-listener: goedkoop.
-function updateSpotMini() {
-  const mini = $('#spot-mini');
-  const show = !$('#spot-bar').hidden && $('#route-spots').getBoundingClientRect().bottom < 0;
-  if (show === mini.classList.contains('show')) return;
-  mini.classList.toggle('show', show);
-  mini.inert = !show; // verborgen: geen focus en geen tikken
-  if (show) showActiveSpot();
-}
-window.addEventListener('scroll', updateSpotMini, { passive: true });
-
-// In de mini-balk staan de plekken op één regel: schuif de plek waar je nu
+// In het plekkenpaneel staan de plekken op één regel: schuif de plek waar je nu
 // staat in beeld, zo nodig midden in de rij (alleen zijwaarts, de pagina zelf
 // scrolt niet mee). Daarna de pijltjes bijwerken.
 function showActiveSpot() {
@@ -502,16 +489,36 @@ function renderStoreFirst() {
 }
 
 // Rij winkelknopjes ("Winkel: [AH] [Jumbo]"), zelfde als in Instellingen.
+// Winkelkeuze in Winkelen: één groene knop "Jumbo ▾" in de rij onder de kopbalk.
+// Een tik opent een lijstje met je winkels (de huidige met ✓); kiezen = setStoreId.
+// Tik ernaast, Escape of een ander scherm sluit het lijstje (storeMenuOpen).
+let storeMenuOpen = false;
 function renderStoreBar(el) {
   const list = m.listStores(state);
   const cur = shopStoreId();
+  el.hidden = !list.length;
+  if (!list.length) { storeMenuOpen = false; el.replaceChildren(); return; }
+  const opt = (s) => h('li', {}, h('button', {
+    type: 'button', class: s.id === cur ? 'store-opt on' : 'store-opt', role: 'option', 'aria-selected': String(s.id === cur),
+    onclick: () => { storeMenuOpen = false; setStoreId(s.id); },
+  }, h('span', { class: 'store-opt-check', 'aria-hidden': 'true' }, s.id === cur ? '✓' : ''), s.name));
   el.replaceChildren(
-    h('span', { class: 'store-bar-label' }, 'Winkel:'),
-    h('div', { class: 'chips store-chips', role: 'group', 'aria-label': 'Winkel kiezen' }, ...list.map((s) => h('button', {
-      type: 'button', class: s.id === cur ? 'chip on' : 'chip', 'aria-pressed': String(s.id === cur),
-      onclick: () => setStoreId(s.id),
-    }, s.name))));
+    h('button', {
+      type: 'button', class: 'store-btn', 'aria-haspopup': 'listbox', 'aria-expanded': String(storeMenuOpen),
+      'aria-label': 'Winkel kiezen',
+      onclick: () => { storeMenuOpen = !storeMenuOpen; renderStoreBar(el); },
+    }, h('span', { class: 'store-btn-name' }, list.find((s) => s.id === cur)?.name || 'Winkel'),
+    h('span', { class: 'store-btn-caret', 'aria-hidden': 'true' }, '▾')),
+    storeMenuOpen ? h('ul', { class: 'store-menu', role: 'listbox', 'aria-label': 'Winkel kiezen' }, ...list.map(opt)) : null);
 }
+function closeStoreMenu() {
+  if (!storeMenuOpen) return;
+  storeMenuOpen = false;
+  renderStoreBar($('#shop-stores'));
+}
+// composedPath: de knop is na de tik al opnieuw getekend (losgekoppeld), het pad niet.
+document.addEventListener('click', (e) => { if (!e.composedPath().some((n) => n.id === 'shop-stores')) closeStoreMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeStoreMenu(); });
 
 // Samenvatting van de vastgelegde plekken (#visit-summary in index.html).
 // recs = per product de laatste toewijzing van dit bezoek.
