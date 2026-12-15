@@ -126,9 +126,11 @@ function showView(name) {
   currentView = name;
   document.body.dataset.view = name; // kleur en tint per scherm (styles.css)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[name] || THEME_COLOR.compose);
-  // Kopbalk: Winkelen alleen op Zoeken; ‹ Terug alleen in Winkelen.
+  // Rij onder de kopbalk: Winkelen alleen op Zoeken; Terug alleen in Winkelen.
   $('#shop-open').hidden = name !== 'compose';
   $('#shop-back').hidden = name !== 'shop';
+  $('#view-switch').hidden = name === 'settings';
+  document.body.classList.remove('mini-open'); // ingeschoven minilijst dicht bij elk ander scherm
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
   if (name === 'shop') startShopVisit();
   render();
@@ -618,12 +620,13 @@ function withAisleSeps(items, storeId, row) {
   return sepRows(m.placeGroups(state, storeId, items), row);
 }
 
-// [{ item, label }] → rijen met een tussenregel (.aisle-sep) zodra het label wisselt.
-function sepRows(groups, row) {
+// [{ item, label }] → rijen met een tussenregel zodra het label wisselt.
+// cls = klasse van de tussenregel: .aisle-sep (Winkelen) of .mini-sep (minilijst).
+function sepRows(groups, row, cls = 'aisle-sep') {
   const out = [];
   let prev = null;
   for (const { item, label } of groups) {
-    if (label !== prev) out.push(h('li', { class: 'aisle-sep' }, h('span', {}, label)));
+    if (label !== prev) out.push(h('li', { class: cls }, h('span', {}, label)));
     prev = label;
     out.push(row(item));
   }
@@ -820,20 +823,51 @@ const tiles = (list, on) => h('div', { class: 'tiles' }, ...list.map((x) => prod
 
 
 
+// Categoriebalk soepel van hoogte laten veranderen (1 → meer regels, of weg), zodat
+// de tegels eronder meeschuiven in plaats van te springen. fill(box) vult de balk
+// en geeft terug of hij zichtbaar moet zijn. Hoogte vóór en na meten, dan van oud
+// naar nieuw animeren (180 ms); bij verbergen eerst dichtschuiven, dan pas hidden.
+// bandRun: een nieuwe aanroep tijdens een animatie wint (snel typen).
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let bandRun = 0;
+function animateBand(fill) {
+  const box = $('#filter-chips');
+  const run = ++bandRun;
+  const from = box.hidden ? 0 : box.getBoundingClientRect().height;
+  const fromMargin = box.hidden ? 0 : parseFloat(getComputedStyle(box).marginTop) || 0;
+  const reset = () => Object.assign(box.style, { transition: '', height: '', overflow: '', marginTop: '' });
+  reset();
+  const show = fill(box);
+  box.hidden = !show;
+  const to = show ? box.getBoundingClientRect().height : 0;
+  const toMargin = show ? parseFloat(getComputedStyle(box).marginTop) || 0 : 0;
+  if (Math.abs(from - to) < 1 || reduceMotion.matches || (!show && !from)) return;
+  box.hidden = false; // ook bij verbergen: eerst dichtschuiven
+  Object.assign(box.style, { overflow: 'hidden', height: `${from}px`, marginTop: `${fromMargin}px` });
+  box.getBoundingClientRect(); // reflow: begin bij de oude hoogte
+  Object.assign(box.style, { transition: 'height .18s ease, margin-top .18s ease', height: `${to}px`, marginTop: `${toMargin}px` });
+  setTimeout(() => {
+    if (run !== bandRun) return;
+    reset();
+    if (!show) box.hidden = true;
+  }, 200);
+}
+
 // Filterchips "Alles 9 | Groente en fruit 6 | …" (alleen bij 2+ categorieën).
 function renderFilterChips(cats, total) {
-  const box = $('#filter-chips');
   if (filterCat && !cats.some((c) => c.id === filterCat)) filterCat = null;
-  box.hidden = cats.length < 2;
-  if (box.hidden) { box.replaceChildren(); return; }
-  const chip = (id, label, n) => h('button', {
-    type: 'button', class: filterCat === id ? 'chip on' : 'chip', 'aria-pressed': String(filterCat === id),
-    style: id ? `--cat: ${catColor(id)}` : null,
-    onpointerdown: (e) => e.preventDefault(),
-    onclick: () => { filterCat = id; renderSearch(); },
-  }, label, h('span', { class: 'chip-n' }, String(n)));
-  box.replaceChildren(...[query() ? h('span', { class: 'filter-label' }, 'Treffers in:') : null,
-    chip(null, 'Alles', total), ...cats.map((c) => chip(c.id, category(c.id).name, c.n))].filter(Boolean));
+  animateBand((box) => {
+    if (cats.length < 2) { box.replaceChildren(); return false; }
+    const chip = (id, label, n) => h('button', {
+      type: 'button', class: filterCat === id ? 'chip on' : 'chip', 'aria-pressed': String(filterCat === id),
+      style: id ? `--cat: ${catColor(id)}` : null,
+      onpointerdown: (e) => e.preventDefault(),
+      onclick: () => { filterCat = id; renderSearch(); },
+    }, label, h('span', { class: 'chip-n' }, String(n)));
+    box.replaceChildren(...[query() ? h('span', { class: 'filter-label' }, 'Treffers in:') : null,
+      chip(null, 'Alles', total), ...cats.map((c) => chip(c.id, category(c.id).name, c.n))].filter(Boolean));
+    return true;
+  });
 }
 
 // Strook links: "Alles" + de groepen. counts = [{ id, n }] tijdens zoeken (dan een
@@ -889,7 +923,7 @@ function renderSearch() {
   if (!r && !filterGroup) {
     renderRail(null);
     $('#search-home').hidden = false; $('#search-hits').hidden = true;
-    $('#filter-chips').hidden = true;
+    animateBand((box) => { box.replaceChildren(); return false; });
     renderHome(on);
     return;
   }
@@ -932,6 +966,34 @@ function renderSearch() {
   }
   $('#hits').replaceChildren(...parts);
 }
+
+// Minilijst rechts: wat nog op de lijst staat (niet afgevinkt), op routevolgorde
+// van de gekozen winkel met tussenregels per plek (zoals Winkelen: sortForStore en
+// placeGroups); zonder winkel op naam. Tik op een regel = van de lijst (met
+// Terugzetten). Teller in de kop en op het lipje (telefoon).
+function renderMiniList() {
+  const storeId = shopStoreId();
+  const open = m.listItems(state).filter((i) => !i.checked);
+  const row = (i) => h('li', {}, h('button', {
+    type: 'button', class: 'mini-row', title: 'Tik: van de lijst halen',
+    onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open
+    onclick: () => removeFromList(i),
+  }, h('span', { class: 'mini-name' }, i.product.name),
+  i.qty ? h('span', { class: 'mini-qty' }, i.qty) : null,
+  h('span', { class: 'mini-x', 'aria-hidden': 'true' }, '✕')));
+  const rows = storeId
+    ? sepRows(m.placeGroups(state, storeId, m.sortForStore(state, storeId, open)), row, 'mini-sep')
+    : m.sortByName(open).map(row);
+  $('#mini-items').replaceChildren(...rows);
+  $('#mini-empty').hidden = open.length > 0;
+  $('#mini-n').textContent = open.length ? `(${open.length})` : '';
+  $('#mini-tab-n').textContent = open.length ? String(open.length) : '';
+  const store = m.listStores(state).find((s) => s.id === storeId);
+  $('#mini-route').textContent = store ? `route: ${store.name}` : 'op naam';
+}
+// Telefoon: lipje opent/sluit het paneel; tik ernaast sluit het.
+$('#mini-tab').addEventListener('click', () => document.body.classList.toggle('mini-open'));
+$('#mini-scrim').addEventListener('click', () => document.body.classList.remove('mini-open'));
 
 // Typen: de gekozen groep blijft staan (strook links); de categorie begint opnieuw.
 q.addEventListener('input', () => { filterCat = null; renderSearch(); });
@@ -1572,7 +1634,7 @@ function render() {
   applyCollapsed();
   renderStoreFirst();
   renderProductButtons();
-  if (currentView === 'compose') renderSearch();
+  if (currentView === 'compose') { renderSearch(); renderMiniList(); }
   renderTabCount();
   if (currentView === 'shop') renderShop();
   if (currentView === 'settings') stores.render();

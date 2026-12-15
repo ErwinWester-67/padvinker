@@ -15,17 +15,21 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body data-view="compose">
-  <!-- Kopbalk: Padvinker, direct daarnaast "🛒 Winkelen n" (op Zoeken; n = wat nog op de
-       lijst staat) of "‹ Terug" (in Winkelen), en ⚙ rechts. Geen tabbalk (app.js showView). -->
+  <!-- Kopbalk: Padvinker links, ⚙ rechts. Winkelen/Terug staan in de rij eronder (#view-switch). -->
   <header class="topbar">
     <h1><img class="logo" src="icons/pin.svg" alt="">Padvinker</h1>
-    <button id="shop-open" type="button" class="shop-open" aria-label="Winkelen: je lijst"><span aria-hidden="true">🛒</span> Winkelen <span id="tab-count" class="tab-count"></span></button>
-    <button id="shop-back" type="button" class="shop-back" hidden>‹ Terug</button>
     <p class="tagline">je boodschappenlijst, op volgorde van je route</p>
     <button id="settings-open" type="button" class="topbar-btn" aria-label="Instellingen">&#x2699;&#xFE0E;<span id="sync-dot" class="sync-dot" hidden></span><span id="update-badge" class="update-badge" title="Nieuwe versie" hidden>↑</span></button>
   </header>
 
   <main>
+    <!-- Rij onder de kopbalk, rechts: "Winkelen n" (op Zoeken; n = wat nog op de lijst
+         staat) of "Terug" (in Winkelen). Weg op het instellingenscherm (app.js showView).
+         De plaatjes zijn vaste SVG's in de stijl van de groepsplaatjes (group-icons.js). -->
+    <div id="view-switch" class="view-switch">
+      <button id="shop-open" type="button" class="shop-open" aria-label="Winkelen: je lijst"><svg class="vs-icon" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#3b2f3a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M18 20 q-1-9 5-12 q2 6-1 12z" fill="#3f9b3a"/><path d="M26 20 l3-10 l5 2 l-3 8z" fill="#e5761f"/><path d="M4 9h6l5 22h24l4-15H12" fill="#fff8e6"/><path d="M13 18h28M15 25h25" fill="none"/><circle cx="18" cy="38" r="3.5" fill="#8a8f87"/><circle cx="35" cy="38" r="3.5" fill="#8a8f87"/></g></svg>Winkelen <span id="tab-count" class="tab-count"></span></button>
+      <button id="shop-back" type="button" class="shop-back" hidden><svg class="vs-icon" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#3b2f3a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M29 30l11 11" stroke-width="6"/><path d="M29 30l11 11" stroke="#a0603a" stroke-width="2.5"/><circle cx="20" cy="20" r="13" fill="#d8ecfa"/><path d="M13 17a8 8 0 0 1 6-6" fill="none" stroke="#fff" stroke-width="3"/><path d="M14 27 q4-6 12-3" fill="none" stroke="#3f9b3a"/></g></svg>Terug naar zoeken</button>
+    </div>
     <!-- Zoeken: een hele pagina om producten te vinden en op de lijst te zetten.
          De lijst zelf staat in Winkelen. Getekend door renderSearch in app.js;
          het zoeken zelf (wat past) zit in search.js.
@@ -55,6 +59,17 @@
             <div id="hits" class="hits"></div>
           </div>
         </div>
+        <!-- Minilijst rechts: wat nog op de lijst staat, op routevolgorde van de winkel
+             (renderMiniList in app.js). Alleen kijken; tik op een regel = van de lijst.
+             Breed scherm: vaste kolom. Telefoon: lipje aan de rechterrand, het paneel
+             schuift er van rechts overheen; tik ernaast (#mini-scrim) sluit het. -->
+        <aside id="mini-list" class="mini-list" aria-label="Je lijst">
+          <h2 class="mini-head"><span>Lijst <span id="mini-n" class="mini-n"></span></span><span id="mini-route" class="mini-route"></span></h2>
+          <ul id="mini-items" class="mini-items"></ul>
+          <p id="mini-empty" class="mini-empty">Nog niets op je lijst.</p>
+        </aside>
+        <button id="mini-tab" type="button" class="mini-tab" aria-label="Lijst tonen">Lijst <span id="mini-tab-n"></span></button>
+        <div id="mini-scrim" class="mini-scrim"></div>
       </div>
     </section>
 
