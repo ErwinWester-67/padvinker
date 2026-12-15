@@ -2,7 +2,7 @@
 // 'state' bewaart het hele datamodel onder de sleutel 'main';
 // 'images' bewaart foto's als Blob onder hun imageId.
 
-const DB_NAME = 'padvinker';
+import { DB_NAME } from './env.js'; // 'padvinker', of 'padvinker-test' op de testsite
 const DB_VERSION = 1;
 let dbPromise = null;
 

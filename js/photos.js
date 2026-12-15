@@ -2,10 +2,11 @@
 // Foto's staan altijd lokaal (IndexedDB) en, als het apparaat gekoppeld en
 // ingelogd is, ook in de afgeschermde bucket "fotos" van het Supabase-project.
 // Uploaden en weghalen gaan via een wachtrij, zodat het ook offline werkt.
+import { KEY } from './env.js';
 import { getClient } from './account.js';
 import { getBackend } from './settings.js';
 
-const QUEUE_KEY = 'padvinker.photoQueue';
+const QUEUE_KEY = `${KEY}photoQueue`;
 const RETRY_MISSING_MS = 60000;
 
 function isNetworkError(err) {
@@ -22,7 +23,7 @@ export function createPhotos({ local, remote, storage = localStorage }) {
 
   const readQueue = () => { try { return JSON.parse(storage.getItem(QUEUE_KEY)) || []; } catch { return []; } };
   const writeQueue = (q) => storage.setItem(QUEUE_KEY, JSON.stringify(q));
-  const doneKey = (rid) => `padvinker.photoUploaded.${rid}`;
+  const doneKey = (rid) => `${KEY}photoUploaded.${rid}`;
   const readDone = (rid) => { try { return new Set(JSON.parse(storage.getItem(doneKey(rid))) || []); } catch { return new Set(); } };
   const writeDone = (rid, set) => storage.setItem(doneKey(rid), JSON.stringify([...set]));
 

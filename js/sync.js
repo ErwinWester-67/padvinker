@@ -7,6 +7,7 @@
 //   pull()             -> { state, version }
 //   push(state, ver)   -> { ok: true, version } of { conflict: true }
 //   subscribe(cb)      -> stopfunctie; cb(version) bij een wijziging van een ander
+import { KEY } from './env.js';
 import * as m from './model.js';
 import { catalogCat } from './catalog.js';
 import { getClient, dutch } from './account.js';
@@ -61,7 +62,7 @@ export function createSync({ adapter, getState, setState, onStatus = () => {}, a
   let pollTimer = null;
   let unsubscribe = null;
 
-  const metaKey = () => `padvinker.sync.${id}`;
+  const metaKey = () => `${KEY}sync.${id}`;
   const readMeta = () => { try { return JSON.parse(storage.getItem(metaKey())) || {}; } catch { return {}; } };
   const writeMeta = (meta) => storage.setItem(metaKey(), JSON.stringify(meta));
 

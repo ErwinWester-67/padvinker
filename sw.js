@@ -4,10 +4,18 @@
 // binnen; die gebruik je de eerstvolgende keer dat je de app opent.
 // Overige eigen bestanden: eerst het netwerk, anders de kopie. Verzoeken naar
 // andere sites (Supabase) gaan er ongemoeid langs.
-const CACHE = 'padvinker-v66';
+// Testsite (/padvinker-test/) en echte app staan op hetzelfde domein en delen dus
+// de cache-opslag. Daarom een eigen naamfamilie per site: 'padvinker-vN' of
+// 'padvinker-test-vN'. Bij een release alleen het nummer (VN) ophogen.
+const VN = 66;
+const TEST = self.location.pathname.includes('/padvinker-test/');
+const CACHE = `${TEST ? 'padvinker-test-v' : 'padvinker-v'}${VN}`;
+// Opruimen alleen binnen de eigen familie: de echte app wist nooit de cache van
+// de test, en andersom.
+const MINE = TEST ? /^padvinker-test-v\d+$/ : /^padvinker-v\d+$/;
 const SHELL = [
   './', 'index.html', 'handleiding.html', 'supabase/schema.sql', 'styles.css', 'manifest.webmanifest',
-  'js/app.js', 'js/model.js', 'js/categories.js', 'js/catalog.js', 'js/import.js', 'js/match.js', 'js/ui-stores.js', 'js/ui-labels.js', 'js/ui-category.js', 'js/ui-like.js', 'js/store-local.js', 'js/settings.js', 'js/account.js', 'js/ui-settings.js', 'js/sync.js', 'js/photos.js', 'js/onboarding.js', 'js/version.js', 'js/vendor/supabase.js',
+  'js/app.js', 'js/model.js', 'js/categories.js', 'js/catalog.js', 'js/import.js', 'js/match.js', 'js/ui-stores.js', 'js/ui-labels.js', 'js/ui-category.js', 'js/ui-like.js', 'js/store-local.js', 'js/settings.js', 'js/account.js', 'js/ui-settings.js', 'js/sync.js', 'js/photos.js', 'js/onboarding.js', 'js/version.js', 'js/env.js', 'js/vendor/supabase.js',
   'icons/icon.svg', 'icons/pin.svg', 'icons/bg-boodschappen.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 const NETWORK_TIMEOUT = 3000;
@@ -30,7 +38,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('padvinker-') && k !== CACHE).map((k) => caches.delete(k))))
+    .then((keys) => Promise.all(keys.filter((k) => MINE.test(k) && k !== CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 

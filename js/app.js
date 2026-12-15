@@ -1,4 +1,5 @@
 // Padvinker - schermen. Stap 2: Samenstellen (lokaal opgeslagen).
+import { KEY, IS_TEST } from './env.js';
 import { VERSION } from './version.js';
 import * as m from './model.js';
 import { CATALOG, catalogItem, catalogMatch, matchedAlias, catalogCat, searchCatalog, defaultQty, autoCat } from './catalog.js';
@@ -17,6 +18,13 @@ import { matchRow, searchKnown, candidates, vegaExtra, doubtOf } from './match.j
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
 
 const $ = (sel) => document.querySelector(sel);
+
+// Testsite: oranje strook in de kopbalk, zodat je nooit twijfelt of je in de
+// echte app zit. Op de echte site is IS_TEST false (zie env.js).
+if (IS_TEST) {
+  document.body.classList.add('is-test');
+  document.querySelector('.topbar').append(Object.assign(document.createElement('div'), { className: 'test-strip', textContent: 'TEST – UI volledig anders' }));
+}
 // Opgeslagen data kan van een oudere versie zijn (schema 1): bij het laden omzetten.
 let state = m.normalizeState(await loadState(), catalogCat);
 
@@ -210,7 +218,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sync
 window.addEventListener('online', () => sync.syncNow());
 
 // ---------- Winkel: lijst op routevolgorde ----------
-const STORE_KEY = 'padvinker.storeId';
+const STORE_KEY = `${KEY}storeId`;
 let visit = null;
 
 function shopStoreId() {
@@ -246,8 +254,8 @@ function startShopVisit() {
 // voegt een plek toe direct na de plek waar je stond (m.addSpotAfter); nog eens
 // tikken op de gekozen plek = naam aanpassen. Bij "Klaar met boodschappen" volgt
 // een samenvatting per plek, waarin je kunt uitvinken wat niet klopt.
-const SPOTMODE_KEY = 'padvinker.spotMode.';
-const ASKED_KEY = 'padvinker.askedSpots.';
+const SPOTMODE_KEY = `${KEY}spotMode.`;
+const ASKED_KEY = `${KEY}askedSpots.`;
 const spotMode = () => !!visit && localStorage.getItem(SPOTMODE_KEY + visit.storeId) === '1';
 const curSpot = () => (spotMode() ? state.stores[visit.storeId]?.spots[visit.spotIndex] || null : null);
 
@@ -883,7 +891,7 @@ placeBar();
 // met class "fixed" (Nog te halen). Kop zonder knop? Dan maakt dit hem: de
 // tekst van de kop wordt een knop met pijltje, de rest gaat in .panel-body.
 // Een uitleg (.panel-hint) blijft in de kop; .keep-open blijft altijd zichtbaar.
-const COLLAPSE_KEY = 'padvinker.collapsed.';
+const COLLAPSE_KEY = `${KEY}collapsed.`;
 function makeCollapsible(box) {
   const title = box.querySelector(':scope > .panel-title, :scope > .group-title');
   if (!title || !box.dataset.key) return;
@@ -950,7 +958,7 @@ function pickRow({ productId, name, sub, imageId, extra, onPick }) {
 
 // Sorteren van Jouw producten: Vaak (standaard), A–Z of Plek (per apparaat).
 // Eén instelling voor het paneel én het venster (⚙ → Producten → Jouw producten).
-const HISTORY_SORT_KEY = 'padvinker.historySort';
+const HISTORY_SORT_KEY = `${KEY}historySort`;
 for (const b of document.querySelectorAll('#history-sort button, #products-sort button')) {
   b.addEventListener('click', () => { localStorage.setItem(HISTORY_SORT_KEY, b.dataset.sort); render(); });
 }
@@ -1510,7 +1518,7 @@ function render() {
 
 // ---------- Lijst (Samenstellen: op naam; tijdens zoeken gefilterd) ----------
 // Sorteren van Op de lijst: A–Z of op de gangpaden van de gekozen winkel (per apparaat).
-const SORT_KEY = 'padvinker.composeSort';
+const SORT_KEY = `${KEY}composeSort`;
 for (const b of document.querySelectorAll('#list-sort button')) {
   b.addEventListener('click', () => { localStorage.setItem(SORT_KEY, b.dataset.sort); render(); });
 }
@@ -1963,8 +1971,8 @@ const onboarding = initOnboarding({
   onLinked: () => { adapter.reset(); sync.restart(); if (currentView === 'settings') settings.render(); },
   // Eigenaar: naar Instellingen, bij Waar bewaren we onze lijst → Geavanceerd.
   onOwner: () => {
-    sessionStorage.setItem('padvinker.collapsed.group-family', '0');
-    sessionStorage.setItem('padvinker.collapsed.backend', '0');
+    sessionStorage.setItem(`${KEY}collapsed.group-family`, '0');
+    sessionStorage.setItem(`${KEY}collapsed.backend`, '0');
     viewBeforeSettings = 'compose';
     showView('settings');
     $('#backend-advanced').open = true;
@@ -2004,7 +2012,7 @@ $('#reset-confirm').addEventListener('input', (e) => {
 // Kopie bewaren: de hele state als JSON-bestand (zonder foto's). Vanuit het
 // paneel 💾 Kopie en vanuit Opnieuw beginnen. Het moment komt in localStorage
 // (per apparaat) voor de regel "Laatste kopie: …".
-const LAST_COPY_KEY = 'padvinker.lastCopy';
+const LAST_COPY_KEY = `${KEY}lastCopy`;
 function saveCopy() {
   // backupAt = moment van bewaren; Kopie terugzetten toont die datum.
   const now = Date.now();

@@ -2,12 +2,14 @@
 // van het Supabase-project van het gezin. Wordt alleen op dit apparaat bewaard
 // (localStorage), nooit in de broncode.
 
-const KEY = 'padvinker.backend';
+import { KEY } from './env.js';
+
+const BACKEND_KEY = `${KEY}backend`;
 const LINK_PARAM = 'koppel';
 
 export function getBackend() {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY));
+    const v = JSON.parse(localStorage.getItem(BACKEND_KEY));
     return v && v.url && v.key ? { url: v.url, key: v.key } : null;
   } catch {
     return null;
@@ -16,12 +18,12 @@ export function getBackend() {
 
 export function setBackend(b) {
   const v = validateBackend(b);
-  localStorage.setItem(KEY, JSON.stringify(v));
+  localStorage.setItem(BACKEND_KEY, JSON.stringify(v));
   return v;
 }
 
 export function clearBackend() {
-  localStorage.removeItem(KEY);
+  localStorage.removeItem(BACKEND_KEY);
 }
 
 // Controleer en normaliseer. Gooit een Error met een Nederlandse uitleg.

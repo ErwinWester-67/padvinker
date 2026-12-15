@@ -9,11 +9,12 @@
 //    plakken (import, met de ken-ik-al-lijst) of zelf typen. Gezinsleden slaan dit over:
 //    hun lijst komt van de eigenaar. De eigenaar gaat eerst naar Instellingen en
 //    ziet dezelfde keuzes daarna in de lege lijst (app.js, #start-help).
+import { KEY } from './env.js';
 import { getBackend, setBackend, parseLink } from './settings.js';
 import { resetClient, signUp, signIn, signInWithSecret } from './account.js';
 
 const $ = (sel) => document.querySelector(sel);
-const SEEN_KEY = 'padvinker.welcomeSeen';
+const SEEN_KEY = `${KEY}welcomeSeen`;
 
 // ---------- Omgeving ----------
 export function isStandalone() {

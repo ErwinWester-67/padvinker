@@ -1,6 +1,7 @@
 // Padvinker - account bij het Supabase-project van het gezin:
 // inloggen met e-mail en wachtwoord, account aanmaken (alleen als je
 // uitgenodigd bent), uitloggen en lid worden van het gezin.
+import { KEY } from './env.js';
 import { getBackend } from './settings.js';
 
 let client = null;
@@ -29,7 +30,7 @@ export async function getClient() {
   if (client && clientFor === id) return client;
   const lib = await loadLib();
   client = lib.createClient(b.url, b.key, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'padvinker.auth' },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: `${KEY}auth` },
   });
   clientFor = id;
   return client;
