@@ -706,6 +706,13 @@ function selectQuery(refocus = false) {
   setTimeout(selectAllQuery, 0);
 }
 const MAX_HITS = 80; // meer tegels tekenen maakt typen traag; verfijnen helpt dan
+// Korte zoektekst (1 of 2 letters): het scherm rustig houden. Hooguit 24 eigen
+// producten (op Vaak) en 8 uit de ken-ik-al-lijst (korte, gewone namen eerst), de rest
+// achter "Meer tonen (n)". showAllFor = de zoektekst waarvoor je op Meer tonen tikte;
+// typ je verder, dan geldt de beperking weer.
+const SHORT_OWN = 24;
+const SHORT_CAT = 8;
+let showAllFor = null;
 let filterGroup = null; // gekozen groep in de strook links (GROUPS-id) of null = alles
 // Zoektekst op het moment dat de groep gekozen werd. '' = gekozen bij een leeg veld
 // (bewust bladeren en dan daarin zoeken: de groep blijft). Anders hoorde de groep bij
@@ -987,8 +994,15 @@ function renderSearch() {
   const ownG = filterByGroup(all.own, filterGroup);
   const catG = filterByGroup(all.catalog, filterGroup);
   renderFilterChips(countCats([...ownG, ...catG]), ownG.length + catG.length);
-  const own = filterByCat(ownG, filterCat).slice(0, MAX_HITS);
-  const cat = filterByCat(catG, filterCat).slice(0, Math.max(0, (r ? MAX_HITS : MAX_HITS * 2) - own.length));
+  const ownF = filterByCat(ownG, filterCat);
+  let catF = filterByCat(catG, filterCat);
+  const short = !!r && m.fold(text).replace(/\s/g, '').length <= 2;
+  // Korte tekst: ken-ik-al-lijst op korte (gewone) namen eerst: Kaas vóór Kaasfondue.
+  if (short) catF = [...catF].sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name, 'nl'));
+  const limited = short && showAllFor !== text;
+  const own = ownF.slice(0, limited ? SHORT_OWN : MAX_HITS);
+  const cat = catF.slice(0, limited ? SHORT_CAT : Math.max(0, (r ? MAX_HITS : MAX_HITS * 2) - own.length));
+  const more = limited ? ownF.length - own.length + catF.length - cat.length : 0;
   const parts = [];
   // Vangnet: verbergt de gekozen groep treffers, zeg dat dan boven de tegels, met
   // "Toon alles" (Erwin vond Kwark niet: Houdbaar stond nog aan van een eerdere zoekopdracht).
@@ -1005,6 +1019,15 @@ function renderSearch() {
   }
   if (own.length) parts.push(tiles(own, on));
   if (cat.length) parts.push(tilesSep(own.length ? 'nog niet gekocht' : 'uit de ken-ik-al-lijst'), tiles(cat, on));
+  if (more > 0) {
+    parts.push(h('div', { class: 'more-row' },
+      h('span', { class: 'more-hint' }, 'Typ verder om te verfijnen.'),
+      h('button', {
+        type: 'button', class: 'pill-sm more-btn',
+        onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open
+        onclick: () => { showAllFor = text; renderSearch(); },
+      }, `Meer tonen (${more})`)));
+  }
   if (!r) { $('#hits').replaceChildren(...parts); return; }
   // Tikfout? "Bedoelde je …" zet dat woord in het zoekveld.
   for (const x of r.spelling) {
@@ -1066,6 +1089,7 @@ q.addEventListener('beforeinput', () => {
 });
 q.addEventListener('input', () => {
   selectNext = false; keepSelection = false; filterCat = null;
+  showAllFor = null; // verder getypt: bij 1–2 letters weer beperkt (Meer tonen)
   if (newSearch && filterGroup) filterGroup = null;
   newSearch = false;
   renderSearch();
