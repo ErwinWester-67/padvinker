@@ -555,14 +555,15 @@ function shopRow(item, storeId) {
     editBtn(item.productId, item.product.name)));
 }
 
-// Op routevolgorde, met een scheidingslijn zodra een andere plek (spot) begint.
+// Op routevolgorde, met een scheidingslijn zodra een andere plek begint. De
+// labels en de plaats van gokken komen uit m.placeGroups: "Kaas", "Kaas (gok)"
+// direct onder Kaas, "Vis (gok)" (categorie), en "Zonder plek" onderaan.
 // Opeenvolgend gegroepeerd: de geleerde volgorde kan plekken mengen, dan komt
 // een plek nog eens terug.
 function withAisleSeps(items, storeId, row) {
   const out = [];
   let prev = null;
-  for (const item of items) {
-    const label = m.spotLabel(state, storeId, item.productId) || 'Zonder plek';
+  for (const { item, label } of m.placeGroups(state, storeId, items)) {
     if (label !== prev) out.push(h('li', { class: 'aisle-sep' }, h('span', {}, label)));
     prev = label;
     out.push(row(item));

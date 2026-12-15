@@ -603,3 +603,25 @@ test('mergeProducts + undoMerge: teller opgeteld, lijst en plek over, terugzette
   m.undoMerge(s, rec2);
   assert.equal(s.list[item.id].deleted, undefined);
 });
+
+test('placeGroups: gok via plek onder die plek, gok via categorie "(gok)", onbekend "Zonder plek"', () => {
+  const s = m.newState();
+  const st = m.addStore(s, 'Jumbo');
+  const groente = m.addSpot(s, st.id, 'Groente');
+  const kaas = m.addSpot(s, st.id, 'Kaas');
+  const add = (name, cat, spot) => { const p = m.addProduct(s, { name, cat }); if (spot) m.setProductSpot(s, st.id, p.id, spot.id); return p; };
+  add('Appels', 'groente-fruit', groente);
+  add('Gouda', 'kaas', kaas);
+  add('Brie', 'kaas', kaas);
+  add('Feta kaas blokje', 'kaas');       // lijkt op/zelfde categorie als Gouda → Kaas (gok)
+  add('Makreel', 'vis');                 // geen plek met vis → Vis (gok)
+  add('Raar ding', OTHER);               // niet in te delen → Zonder plek
+  const items = m.allProducts(s).map((p) => ({ productId: p.id, product: p }));
+  const g = m.placeGroups(s, st.id, m.sortForStore(s, st.id, items));
+  const seq = g.map((x) => `${x.label}:${x.item.product.name}`);
+  const iKaas = seq.findLastIndex((x) => x.startsWith('Kaas:'));
+  assert.equal(seq[iKaas + 1], 'Kaas (gok):Feta kaas blokje', seq.join(' / '));
+  assert.ok(seq.includes('Vis (gok):Makreel'), seq.join(' / '));
+  assert.equal(seq.at(-1), 'Zonder plek:Raar ding', seq.join(' / '));
+  assert.ok(seq.indexOf('Groente:Appels') < iKaas);
+});

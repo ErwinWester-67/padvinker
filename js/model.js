@@ -883,6 +883,39 @@ export function sortForStore(state, storeId, items) {
     a.product.name.localeCompare(b.product.name, 'nl'));
 }
 
+// Tussenregels per plek, voor een lijst die al op route staat (sortForStore).
+// Geeft [{ item, label }] in de volgorde om te tonen. Label per product:
+//   eigen of geleerde plek        → "Kaas"
+//   gok via een plek (lijkt op…)  → "Kaas (gok)", direct onder de echte "Kaas"
+//                                   (achter het laatste product met die plek);
+//   gok via de categorie          → "Vis (gok)" (categorienaam), op de gok-plek;
+//   geleerde volgorde zonder plek → ook "Vis (gok)": de volgorde is echt, de plek niet;
+//   niet in te delen ('other')    → "Zonder plek" (staat al onderaan, UNKNOWN_POS).
+export function placeGroups(state, storeId, items) {
+  const known = knownPlaces(state, storeId);
+  const store = state.stores[storeId];
+  const info = items.map((item) => {
+    const r = routeInfo(state, storeId, item.productId, known);
+    const spot = store?.spots.find((x) => x.id === r.spotId) || null;
+    const guess = r.source !== 'learned' && r.source !== 'own';
+    const product = state.products[item.productId];
+    let label = 'Zonder plek';
+    if (spot) label = guess ? `${spot.name} (gok)` : spot.name;
+    else if (r.source !== 'other' && product) label = `${category(product.cat).name} (gok)`;
+    return { item, label, spotId: spot?.id || null, guess };
+  });
+  // Gokken met een plek die ook echte producten heeft: daar direct achter.
+  const hasReal = new Set(info.filter((x) => !x.guess && x.spotId).map((x) => x.spotId));
+  const moving = (x) => x.guess && x.spotId && hasReal.has(x.spotId);
+  const out = info.filter((x) => !moving(x));
+  for (const x of info.filter(moving)) {
+    let at = -1;
+    out.forEach((y, k) => { if (y.spotId === x.spotId) at = k; });
+    out.splice(at + 1, 0, x);
+  }
+  return out.map(({ item, label }) => ({ item, label }));
+}
+
 // ---------- Plekken leren in de winkel (manier B) ----------
 // Je loopt door de winkel en geeft aan bij welke plek je bent; wat je afvinkt,
 // krijgt die plek als eigen plek (ook bij importeren met plek-koppen).
