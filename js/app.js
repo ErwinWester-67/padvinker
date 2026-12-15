@@ -827,6 +827,9 @@ function renderSuggest() {
 }
 
 q.addEventListener('input', renderSuggest);
+// ✕ houdt de focus in het zoekveld: anders verliest het veld bij het indrukken de
+// focus, komt de tabbalk terug en schuift de balk weg vóór de klik (2× klikken).
+$('#q-clear').addEventListener('pointerdown', (e) => e.preventDefault());
 $('#q-clear').addEventListener('click', () => { q.value = ''; renderSuggest(); q.focus(); });
 q.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); addFromField(); }
