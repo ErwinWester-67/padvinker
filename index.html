@@ -47,8 +47,10 @@
           </div>
           <button id="shop-open" type="button" class="shop-open" aria-label="Winkelen: je lijst"><svg class="vs-icon" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#3b2f3a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M18 20 q-1-9 5-12 q2 6-1 12z" fill="#3f9b3a"/><path d="M26 20 l3-10 l5 2 l-3 8z" fill="#e5761f"/><path d="M4 9h6l5 22h24l4-15H12" fill="#fff8e6"/><path d="M13 18h28M15 25h25" fill="none"/><circle cx="18" cy="38" r="3.5" fill="#8a8f87"/><circle cx="35" cy="38" r="3.5" fill="#8a8f87"/></g></svg>Winkelen <span id="tab-count" class="tab-count"></span></button>
         </div>
-        <!-- Categoriebalk: categorieën binnen de gekozen groep of binnen de treffers (met aantallen) -->
-        <div id="filter-chips" class="filter-chips" role="group" aria-label="Categorieën" hidden></div>
+        <!-- Categoriebalk: altijd één regel ("Treffers in:" staat er altijd, zodat het scherm
+             niet verspringt), met de categorieën binnen de gekozen groep of de treffers
+             (met aantallen). Past het niet, dan opzij vegen (renderFilterChips in app.js). -->
+        <div id="filter-chips" class="filter-chips" role="group" aria-label="Categorieën"></div>
       </div>
       <!-- Strook links: de kleurgroepen met plaatjes (renderRail in app.js), plakt
            onder het zoekveld. Rechts het begin (leeg veld) of de tegels. -->
@@ -419,15 +421,22 @@
        hij ook boven een open venster (Jouw producten) te zien is. -->
   <!-- Hoeveel: vanaf de pil op een producttegel (openQtyDialog in app.js).
        Suggesties = eigen geschiedenis, dan standaardwaarden (m.qtySuggestions). -->
-  <dialog id="qty-dialog" class="sheet qty-sheet" aria-labelledby="qty-title">
-    <form id="qty-form" class="sheet-body">
-      <h2 id="qty-title" class="sheet-title">Hoeveel?</h2>
-      <input id="qty-input" class="qty" autocomplete="off" enterkeyhint="done" placeholder="bijv. 2, 500 gram, groot pak" aria-label="Hoeveel">
-      <div id="qty-chips" class="qty-chips"></div>
-      <div class="dialog-actions">
-        <button type="button" id="qty-clear">Leegmaken</button>
-        <button class="primary">Klaar</button>
+  <!-- Hoeveelheid: compacte kaart bovenaan, over het zoekveld heen (openQtyDialog in
+       app.js). Kop: titel, "Leeg" (hoeveelheid wissen) en ✕ (sluiten zonder iets te
+       veranderen). Dan veld + Klaar op één regel, voorstellen op één regel om te vegen.
+       Bovenaan, zodat het toetsenbord van de telefoon de kaart niet bedekt. -->
+  <dialog id="qty-dialog" class="qty-card" aria-labelledby="qty-title">
+    <form id="qty-form" class="qty-card-body">
+      <div class="qty-head">
+        <h2 id="qty-title" class="qty-title">Hoeveel?</h2>
+        <button type="button" id="qty-clear" class="link-btn qty-clear">Leeg</button>
+        <button type="button" id="qty-close" class="qty-x" aria-label="Sluiten">✕&#xFE0E;</button>
       </div>
+      <div class="qty-row">
+        <input id="qty-input" class="qty" autocomplete="off" enterkeyhint="done" placeholder="bijv. 2, 500 gram" aria-label="Hoeveel" autofocus>
+        <button class="primary qty-ok">Klaar</button>
+      </div>
+      <div id="qty-chips" class="qty-chips qty-card-chips"></div>
     </form>
   </dialog>
 

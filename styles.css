@@ -720,10 +720,20 @@ body[data-view="compose"] main { padding-right: 10px; }
 body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px; }
 .search-top .search input { font-size: 20px; min-height: 54px; }  /* groot, niet te groot; >=16px: geen inzoomen op iPhone */
 .search-top .search-clear { top: 9px; }
-.filter-chips { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
-.filter-chips[hidden] { display: none; }
-/* Categoriebalk: alle chips zichtbaar, doorlopend op meer regels (geen vegen nodig). */
-.filter-chips { flex-wrap: wrap; }
+/* Categoriebalk: altijd één regel van vaste hoogte (ook met alleen "Treffers in:"),
+   zodat de tegels nooit verspringen. Past het niet, dan opzij vegen (geen scrollbalk);
+   de rand vervaagt aan de kant waar nog chips staan (fade-l/fade-r, updateBandFade). */
+.filter-chips {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; margin-top: 8px; min-height: 30px;
+  overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+}
+.filter-chips::-webkit-scrollbar { display: none; }
+.filter-chips.fade-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+.filter-chips.fade-r { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
+.filter-chips.fade-l.fade-r {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}
 .filter-chips .chip { flex: none; padding: 4px 9px; font-size: var(--fs-small); white-space: nowrap; }
 .filter-label { flex: none; font-size: var(--fs-small); color: var(--muted); }
 .chip-n { margin-left: 6px; font-weight: 700; opacity: .75; }
@@ -761,8 +771,12 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
   -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
 .tile:active { transform: scale(.98); }
-.tile-photo { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
-.tile-photo[hidden] { display: none; }
+/* Foto onder de naam (.tile-photo-wrap); bij een product op de lijst staat het ✓
+   als rondje rechtsboven óp de foto, zodat de naam de volle breedte houdt. */
+.tile-photo-wrap { position: relative; align-self: flex-start; display: block; }
+.tile-photo-wrap[hidden] { display: none; }
+.tile-photo { display: block; width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
+.tile-photo-wrap .tile-check { top: -6px; right: -8px; width: 22px; height: 22px; font-size: 13px; box-shadow: 0 0 0 2px var(--card); }
 /* Lange woorden afbreken met een koppelteken (Nederlands: html lang="nl"), niet midden
    in een woord zonder teken. Ruimte rechts voor het ✓ alleen als het product op de lijst staat en er geen foto is (dan heeft de tekst de volle breedte). */
 .tile-text { font-weight: 600; line-height: 1.25; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto;
@@ -776,6 +790,12 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
 }
 .tile .qty-pill { align-self: flex-start; margin-top: auto; }
 .qty-pill.set { font-weight: 600; }
+/* Melding boven de tegels als de gekozen groep treffers verbergt ("Toon alles"). */
+.group-note {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 10px; padding: 8px 10px;
+  border-radius: 10px; background: color-mix(in srgb, var(--brand) 10%, var(--card)); font-size: var(--fs-small);
+}
+.group-note-all { font-weight: 700; }
 .tiles-sep { display: flex; align-items: center; gap: 10px; margin: 16px 0 10px; color: var(--muted); font-size: var(--fs-small); }
 .tiles-sep::before, .tiles-sep::after { content: ""; flex: 1; border-top: 1px dotted currentColor; opacity: .5; }
 .hits > .spelling-row { display: block; margin: 12px 0 0; font-style: italic; }
@@ -854,7 +874,31 @@ body.mini-open .mini-scrim { display: block; }
   }
   .mini-tab, .mini-scrim, body.mini-open .mini-scrim { display: none; }
 }
-.qty-sheet .qty { width: 100%; font-size: var(--fs-body); }
+/* Hoeveelheid: compacte kaart bovenaan, over het zoekveld heen (openQtyDialog). */
+dialog.qty-card {
+  position: fixed; inset: calc(env(safe-area-inset-top) + 8px) 0 auto 0; margin: 0 auto;
+  width: min(calc(100vw - 16px), 520px); max-width: none; padding: 0; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text);
+  box-shadow: 0 10px 30px rgb(0 0 0 / .25);
+}
+dialog.qty-card::backdrop { background: rgb(0 0 0 / .25); }
+.qty-card-body { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 10px; }
+.qty-head { display: flex; align-items: center; gap: 8px; }
+.qty-title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-body); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qty-clear { flex: none; padding: 4px 6px; font-size: var(--fs-small); }
+.qty-x {
+  flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--bg); color: var(--muted); font: inherit; font-size: 15px; cursor: pointer;
+}
+.qty-row { display: flex; gap: 8px; }
+.qty-row .qty {
+  flex: 1; min-width: 0; padding: 8px 12px; font: inherit; font-size: max(16px, var(--fs-body)); text-align: left; /* >=16px: geen inzoomen op iPhone */
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text);
+}
+.qty-row .qty-ok { flex: none; padding: 8px 16px; }
+.qty-card-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+.qty-card-chips::-webkit-scrollbar { display: none; }
+.qty-card-chips .chip { flex: none; white-space: nowrap; }
 
 /* ---------- Categorie-chip als knop; categorie-sheet (release 4) ---------- */
 button.cat-chip { font: inherit; font-size: var(--fs-small); cursor: pointer; padding: 0 8px 0 6px; }

@@ -707,6 +707,10 @@ function selectQuery(refocus = false) {
 }
 const MAX_HITS = 80; // meer tegels tekenen maakt typen traag; verfijnen helpt dan
 let filterGroup = null; // gekozen groep in de strook links (GROUPS-id) of null = alles
+// Zoektekst op het moment dat de groep gekozen werd. '' = gekozen bij een leeg veld
+// (bewust bladeren en dan daarin zoeken: de groep blijft). Anders hoorde de groep bij
+// een eerdere zoekopdracht en begint een nieuwe zoekopdracht weer bij Alles.
+let groupSetFor = '';
 let filterCat = null;   // gekozen categorie in de balk (categorie-id) of null = alles
 
 // Open lijst-items per product (niet afgevinkt): voor ✓ en de hoeveelheid.
@@ -802,9 +806,18 @@ function longPress(el, onLong) {
 function productTile(x, on) {
   const item = x.id ? on.get(x.id) : null;
   const toggle = () => (item ? removeFromList(item) : addPicked(x));
-  const img = h('img', { class: 'tile-photo', alt: '', hidden: true });
-  // Foto geladen → .has-photo: het ✓ staat dan naast de foto, de tekst krijgt de volle breedte.
-  if (x.imageId) imageUrl(x.imageId).then((url) => { if (url) { img.src = url; img.hidden = false; tile.classList.add('has-photo'); } });
+  // Volgorde: naam, dan de foto (als die er is), dan het pilletje. Foto geladen →
+  // .has-photo en het ✓ verhuist naar de hoek van de foto: de naam houdt de volle breedte.
+  const img = h('img', { class: 'tile-photo', alt: '' });
+  const photo = h('span', { class: 'tile-photo-wrap', hidden: true }, img);
+  const check = item ? h('span', { class: 'tile-check', 'aria-hidden': 'true' }, '✓') : null;
+  if (x.imageId) {
+    imageUrl(x.imageId).then((url) => {
+      if (!url) return;
+      img.src = url; photo.hidden = false; tile.classList.add('has-photo');
+      if (check) photo.append(check);
+    });
+  }
   const tile = h('div', {
     class: item ? 'tile on' : 'tile', role: 'button', tabindex: '0', style: `--cat: ${catColor(x.cat)}`,
     'aria-pressed': String(!!item), 'aria-label': item ? `${x.name} van de lijst halen` : `${x.name} op de lijst zetten`,
@@ -814,9 +827,9 @@ function productTile(x, on) {
       if (!e.target.closest('.qty-pill')) toggle();
     },
     onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } },
-  }, img,
-  h('span', { class: 'tile-text' }, x.name),
-  item ? h('span', { class: 'tile-check', 'aria-hidden': 'true' }, '✓') : null,
+  }, h('span', { class: 'tile-text' }, x.name),
+  photo,
+  check,
   item ? h('button', {
     type: 'button', class: item.qty ? 'pill-sm qty-pill set' : 'pill-sm qty-pill',
     'aria-label': `Hoeveel ${x.name}`,
@@ -851,6 +864,8 @@ function openQtyDialog(item) {
   qtyDlg.showModal();
 }
 $('#qty-clear').addEventListener('click', () => { if (qtyItem) qtyDone(qtyItem.id, ''); });
+// ✕: sluiten zonder iets te veranderen (net als ernaast tikken of Escape).
+$('#qty-close').addEventListener('click', () => qtyDlg.close());
 closeOnBackdrop(qtyDlg);
 
 // Tussenkop tussen tegels ("nog niet gekocht").
@@ -860,52 +875,50 @@ const tiles = (list, on) => h('div', { class: 'tiles' }, ...list.map((x) => prod
 
 
 
-// Categoriebalk soepel van hoogte laten veranderen (1 → meer regels, of weg), zodat
-// de tegels eronder meeschuiven in plaats van te springen. fill(box) vult de balk
-// en geeft terug of hij zichtbaar moet zijn. Hoogte vóór en na meten, dan van oud
-// naar nieuw animeren (180 ms); bij verbergen eerst dichtschuiven, dan pas hidden.
-// bandRun: een nieuwe aanroep tijdens een animatie wint (snel typen).
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let bandRun = 0;
-function animateBand(fill) {
-  const box = $('#filter-chips');
-  const run = ++bandRun;
-  const from = box.hidden ? 0 : box.getBoundingClientRect().height;
-  const fromMargin = box.hidden ? 0 : parseFloat(getComputedStyle(box).marginTop) || 0;
-  const reset = () => Object.assign(box.style, { transition: '', height: '', overflow: '', marginTop: '' });
-  reset();
-  const show = fill(box);
-  box.hidden = !show;
-  const to = show ? box.getBoundingClientRect().height : 0;
-  const toMargin = show ? parseFloat(getComputedStyle(box).marginTop) || 0 : 0;
-  if (Math.abs(from - to) < 1 || reduceMotion.matches || (!show && !from)) return;
-  box.hidden = false; // ook bij verbergen: eerst dichtschuiven
-  Object.assign(box.style, { overflow: 'hidden', height: `${from}px`, marginTop: `${fromMargin}px` });
-  box.getBoundingClientRect(); // reflow: begin bij de oude hoogte
-  Object.assign(box.style, { transition: 'height .18s ease, margin-top .18s ease', height: `${to}px`, marginTop: `${toMargin}px` });
-  setTimeout(() => {
-    if (run !== bandRun) return;
-    reset();
-    if (!show) box.hidden = true;
-  }, 200);
-}
-
-// Filterchips "Alles 9 | Groente en fruit 6 | …" (alleen bij 2+ categorieën).
+// Categoriebalk: altijd één regel, "Treffers in:" staat er altijd (ook zonder chips),
+// zodat de tegels eronder nooit verspringen. "Alles 9 | Groente en fruit 6 | …" alleen
+// bij 2+ categorieën. Past het niet, dan veeg je opzij; de rand vervaagt aan de kant
+// waar nog chips staan (updateBandFade). Een gekozen chip schuift in beeld.
 function renderFilterChips(cats, total) {
+  const box = $('#filter-chips');
   if (filterCat && !cats.some((c) => c.id === filterCat)) filterCat = null;
-  animateBand((box) => {
-    if (cats.length < 2) { box.replaceChildren(); return false; }
-    const chip = (id, label, n) => h('button', {
-      type: 'button', class: filterCat === id ? 'chip on' : 'chip', 'aria-pressed': String(filterCat === id),
-      style: id ? `--cat: ${catColor(id)}` : null,
-      onpointerdown: (e) => e.preventDefault(),
-      onclick: () => { filterCat = id; renderSearch(); },
-    }, label, h('span', { class: 'chip-n' }, String(n)));
-    box.replaceChildren(...[query() ? h('span', { class: 'filter-label' }, 'Treffers in:') : null,
-      chip(null, 'Alles', total), ...cats.map((c) => chip(c.id, category(c.id).name, c.n))].filter(Boolean));
-    return true;
-  });
+  const chip = (id, label, n) => h('button', {
+    type: 'button', class: filterCat === id ? 'chip on' : 'chip', 'aria-pressed': String(filterCat === id),
+    style: id ? `--cat: ${catColor(id)}` : null,
+    onpointerdown: (e) => e.preventDefault(),
+    onclick: () => { filterCat = id; renderSearch(); showBandChip(); },
+  }, label, h('span', { class: 'chip-n' }, String(n)));
+  box.replaceChildren(h('span', { class: 'filter-label' }, 'Treffers in:'),
+    ...(cats.length < 2 ? [] : [chip(null, 'Alles', total), ...cats.map((c) => chip(c.id, category(c.id).name, c.n))]));
+  updateBandFade();
 }
+// Gekozen chip helemaal in beeld schuiven (alleen opzij; de pagina scrolt niet mee).
+function showBandChip() {
+  const box = $('#filter-chips');
+  const on = box.querySelector('.chip.on');
+  if (on) {
+    const left = on.offsetLeft - box.offsetLeft;
+    if (left < box.scrollLeft) box.scrollLeft = Math.max(0, left - 28);
+    else if (left + on.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = left + on.offsetWidth - box.clientWidth + 28;
+  }
+  updateBandFade();
+}
+// Vervaagde rand links/rechts als daar nog chips staan (zoals de plekkenbalk).
+function updateBandFade() {
+  const box = $('#filter-chips');
+  box.classList.toggle('fade-l', box.scrollLeft > 2);
+  box.classList.toggle('fade-r', box.scrollLeft + box.clientWidth < box.scrollWidth - 2);
+}
+$('#filter-chips').addEventListener('scroll', updateBandFade, { passive: true });
+window.addEventListener('resize', updateBandFade);
+// Muiswiel (pc): op en neer draaien schuift de balk opzij.
+$('#filter-chips').addEventListener('wheel', (e) => {
+  const box = e.currentTarget;
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || box.scrollWidth <= box.clientWidth) return;
+  box.scrollLeft += e.deltaY;
+  e.preventDefault();
+  updateBandFade();
+}, { passive: false });
 
 // Strook links: "Alles" + de groepen. counts = [{ id, n }] tijdens zoeken (dan een
 // badge; groepen zonder treffers staan er dan niet), anders null. Tik = filteren op die groep; nog eens = alles.
@@ -924,7 +937,7 @@ function renderRail(counts) {
       type: 'button', class: on ? 'rail-btn on' : 'rail-btn',
       'aria-pressed': String(on), style: color ? `--cat: ${color}` : null,
       onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open tijdens zoeken
-      onclick: () => { filterGroup = on && id ? null : id; filterCat = null; renderSearch(); },
+      onclick: () => { filterGroup = on && id ? null : id; groupSetFor = query(); filterCat = null; renderSearch(); },
     }, railIcon(id || 'all'),
     h('span', { class: 'rail-label' }, label),
     k ? h('span', { class: 'rail-n' }, String(k)) : null);
@@ -960,7 +973,7 @@ function renderSearch() {
   if (!r && !filterGroup) {
     renderRail(null);
     $('#search-home').hidden = false; $('#search-hits').hidden = true;
-    animateBand((box) => { box.replaceChildren(); return false; });
+    renderFilterChips([], 0); // alleen "Treffers in:" (vaste regel)
     renderHome(on);
     return;
   }
@@ -977,11 +990,21 @@ function renderSearch() {
   const own = filterByCat(ownG, filterCat).slice(0, MAX_HITS);
   const cat = filterByCat(catG, filterCat).slice(0, Math.max(0, (r ? MAX_HITS : MAX_HITS * 2) - own.length));
   const parts = [];
+  // Vangnet: verbergt de gekozen groep treffers, zeg dat dan boven de tegels, met
+  // "Toon alles" (Erwin vond Kwark niet: Houdbaar stond nog aan van een eerdere zoekopdracht).
+  const hidden = groupCounts && filterGroup
+    ? groupCounts.reduce((a, c) => a + c.n, 0) - (groupCounts.find((c) => c.id === filterGroup)?.n || 0) : 0;
+  if (hidden > 0) {
+    parts.push(h('div', { class: 'group-note' },
+      h('span', {}, `Alleen ${GROUPS[filterGroup].short} · nog ${hidden} ${hidden === 1 ? 'treffer' : 'treffers'} in andere groepen`),
+      h('button', {
+        type: 'button', class: 'pill-sm group-note-all',
+        onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open
+        onclick: () => { filterGroup = null; filterCat = null; renderSearch(); },
+      }, 'Toon alles')));
+  }
   if (own.length) parts.push(tiles(own, on));
   if (cat.length) parts.push(tilesSep(own.length ? 'nog niet gekocht' : 'uit de ken-ik-al-lijst'), tiles(cat, on));
-  if (r && !own.length && !cat.length && filterGroup && (r.own.length || r.catalog.length)) {
-    parts.push(h('p', { class: 'hint' }, `Niets in ${GROUPS[filterGroup].name}. Kies Alles links om alle treffers te zien.`));
-  }
   if (!r) { $('#hits').replaceChildren(...parts); return; }
   // Tikfout? "Bedoelde je …" zet dat woord in het zoekveld.
   for (const x of r.spelling) {
@@ -1031,7 +1054,24 @@ $('#mini-tab').addEventListener('click', () => document.body.classList.toggle('m
 $('#mini-scrim').addEventListener('click', () => document.body.classList.remove('mini-open'));
 
 // Typen: de gekozen groep blijft staan (strook links); de categorie begint opnieuw.
-q.addEventListener('input', () => { selectNext = false; keepSelection = false; filterCat = null; renderSearch(); });
+// Nieuwe zoekopdracht = de hele (geselecteerde) tekst overschrijven (na kiezen,
+// selectQuery), of typen in een leeg veld. Dan begint het weer bij Alles. Eén
+// uitzondering: typen in een leeg veld met een groep die je bij een leeg veld koos
+// (groupSetFor ''): bewust bladeren en dan daarin zoeken, de groep blijft.
+// Letters erbij typen = verfijnen: de groep blijft. Bepaald in beforeinput, vóór de tekst verandert.
+let newSearch = false;
+q.addEventListener('beforeinput', () => {
+  const replaceAll = !!q.value && q.selectionStart === 0 && q.selectionEnd === q.value.length;
+  newSearch = replaceAll || (!q.value && !!groupSetFor);
+});
+q.addEventListener('input', () => {
+  selectNext = false; keepSelection = false; filterCat = null;
+  if (newSearch && filterGroup) filterGroup = null;
+  newSearch = false;
+  renderSearch();
+  $('#filter-chips').scrollLeft = 0; // nieuwe treffers: balk weer vanaf links
+  updateBandFade();
+});
 // ✕ houdt de focus in het zoekveld (pointerdown), zodat één tik genoeg is.
 $('#q-clear').addEventListener('pointerdown', (e) => e.preventDefault());
 $('#q-clear').addEventListener('click', () => { q.value = ''; filterCat = null; renderSearch(); q.focus(); }); // groep blijft
