@@ -502,14 +502,16 @@ function renderStoreBar(el) {
     type: 'button', class: s.id === cur ? 'store-opt on' : 'store-opt', role: 'option', 'aria-selected': String(s.id === cur),
     onclick: () => { storeMenuOpen = false; setStoreId(s.id); },
   }, h('span', { class: 'store-opt-check', 'aria-hidden': 'true' }, s.id === cur ? '✓' : ''), s.name));
-  el.replaceChildren(
+  // .filter(Boolean): replaceChildren zou een dicht lijstje (null) als tekst "null" tonen.
+  el.replaceChildren(...[
     h('button', {
       type: 'button', class: 'store-btn', 'aria-haspopup': 'listbox', 'aria-expanded': String(storeMenuOpen),
       'aria-label': 'Winkel kiezen',
       onclick: () => { storeMenuOpen = !storeMenuOpen; renderStoreBar(el); },
     }, h('span', { class: 'store-btn-name' }, list.find((s) => s.id === cur)?.name || 'Winkel'),
     h('span', { class: 'store-btn-caret', 'aria-hidden': 'true' }, '▾')),
-    storeMenuOpen ? h('ul', { class: 'store-menu', role: 'listbox', 'aria-label': 'Winkel kiezen' }, ...list.map(opt)) : null);
+    storeMenuOpen ? h('ul', { class: 'store-menu', role: 'listbox', 'aria-label': 'Winkel kiezen' }, ...list.map(opt)) : null,
+  ].filter(Boolean));
 }
 function closeStoreMenu() {
   if (!storeMenuOpen) return;
@@ -687,6 +689,22 @@ function renderShop() {
 // Toetsenbord: het veld staat vast bovenaan; vegen door de tegels of Enter sluit het.
 const q = $('#q');
 const query = () => q.value.trim();
+
+// Na het kiezen (tegel, nieuw product, hoeveelheid) de hele zoektekst selecteren,
+// zodat wat je daarna typt de oude tekst vervangt (Erwin). Is het toetsenbord nog
+// open (focus in het veld) of refocus = true (na het hoeveelheid-venster), dan
+// meteen; anders bij de volgende tik in het veld (selectNext, zie de focus-listener),
+// zodat het toetsenbord niet vanzelf opengaat. setTimeout: iOS zet de cursor na
+// het focussen soms nog zelf, daarna nog eens selecteren.
+let selectNext = false;
+function selectAllQuery() { if (document.activeElement === q) q.setSelectionRange(0, q.value.length); }
+function selectQuery(refocus = false) {
+  if (!q.value) return;
+  if (document.activeElement !== q && !refocus) { selectNext = true; return; }
+  if (refocus) q.focus({ preventScroll: true });
+  selectAllQuery();
+  setTimeout(selectAllQuery, 0);
+}
 const MAX_HITS = 80; // meer tegels tekenen maakt typen traag; verfijnen helpt dan
 let filterGroup = null; // gekozen groep in de strook links (GROUPS-id) of null = alles
 let filterCat = null;   // gekozen categorie in de balk (categorie-id) of null = alles
@@ -743,6 +761,7 @@ function addPicked(x) {
     if (!r) return;
     changed();
     toastAdded(r.product.name);
+    selectQuery();
     askLike([r]);
     return;
   }
@@ -750,6 +769,7 @@ function addPicked(x) {
   m.addToList(state, p.id);
   changed();
   toastAdded(p.name);
+  selectQuery();
 }
 
 // Van de lijst halen, met Terugzetten (zelfde hoeveelheid).
@@ -810,18 +830,27 @@ function productTile(x, on) {
 // standaardwaarden). Een suggestie of Klaar/Enter bewaart en sluit.
 const qtyDlg = $('#qty-dialog');
 let qtyItem = null;
+let qtyRefocus = false; // stond het toetsenbord open vóór het venster? Dan na afloop terug in het zoekveld.
+// Hoeveelheid bewaren, venster dicht, zoektekst geselecteerd (selectQuery).
+function qtyDone(id, v) {
+  m.setQty(state, id, v);
+  qtyDlg.close();
+  changed();
+  selectQuery(qtyRefocus);
+}
 function openQtyDialog(item) {
   qtyItem = item;
+  qtyRefocus = document.activeElement === q;
   $('#qty-title').textContent = `Hoeveel ${item.product.name}?`;
   const input = $('#qty-input');
   input.value = item.qty || '';
-  const save = (v) => { m.setQty(state, item.id, v); qtyDlg.close(); changed(); };
+  const save = (v) => qtyDone(item.id, v);
   $('#qty-chips').replaceChildren(...m.qtySuggestions(item.product, defaultQty(item.product)).map((v) =>
     h('button', { type: 'button', class: v === item.qty ? 'chip on' : 'chip', onclick: () => save(v) }, v)));
   $('#qty-form').onsubmit = (e) => { e.preventDefault(); save(input.value); };
   qtyDlg.showModal();
 }
-$('#qty-clear').addEventListener('click', () => { if (qtyItem) { m.setQty(state, qtyItem.id, ''); qtyDlg.close(); changed(); } });
+$('#qty-clear').addEventListener('click', () => { if (qtyItem) qtyDone(qtyItem.id, ''); });
 closeOnBackdrop(qtyDlg);
 
 // Tussenkop tussen tegels ("nog niet gekocht").
@@ -1002,7 +1031,7 @@ $('#mini-tab').addEventListener('click', () => document.body.classList.toggle('m
 $('#mini-scrim').addEventListener('click', () => document.body.classList.remove('mini-open'));
 
 // Typen: de gekozen groep blijft staan (strook links); de categorie begint opnieuw.
-q.addEventListener('input', () => { filterCat = null; renderSearch(); });
+q.addEventListener('input', () => { selectNext = false; keepSelection = false; filterCat = null; renderSearch(); });
 // ✕ houdt de focus in het zoekveld (pointerdown), zodat één tik genoeg is.
 $('#q-clear').addEventListener('pointerdown', (e) => e.preventDefault());
 $('#q-clear').addEventListener('click', () => { q.value = ''; filterCat = null; renderSearch(); q.focus(); }); // groep blijft
@@ -1065,7 +1094,16 @@ q.addEventListener('touchend', (e) => {
   keepScroll();
   q.focus({ preventScroll: true });
 });
-q.addEventListener('focus', () => { keepScroll(); document.body.classList.add('typing'); placeBar(); });
+q.addEventListener('focus', () => {
+  keepScroll();
+  document.body.classList.add('typing');
+  placeBar();
+  if (selectNext) { selectNext = false; keepSelection = true; selectAllQuery(); setTimeout(selectAllQuery, 0); } // na kiezen: alles geselecteerd
+});
+// Muis (pc): bij het loslaten van de klik zou de browser de cursor zetten en de
+// selectie opheffen. De eerste mouseup na zo'n focus houdt de selectie vast.
+let keepSelection = false;
+q.addEventListener('mouseup', (e) => { if (keepSelection) { keepSelection = false; e.preventDefault(); selectAllQuery(); } });
 q.addEventListener('blur', () => { keepScroll(); document.body.classList.remove('typing'); placeBar(); });
 placeBar();
 
