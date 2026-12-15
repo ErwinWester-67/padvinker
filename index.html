@@ -87,7 +87,14 @@
       <!-- Mini-balk: bovenin vast zodra de plekken van Route vastleggen uit beeld
            zijn gescrold (updateSpotMini in app.js). Alleen plekken en "+". -->
       <div id="spot-mini" class="spot-mini" inert>
-        <div id="route-mini" class="chips route-mini" role="group" aria-label="Waar sta je nu?"></div>
+        <!-- ‹ plekken (vegen of muiswiel) › en + vast rechts. De pijltjes staan er
+             alleen als er die kant op nog plekken zijn (updateMiniArrows). -->
+        <div class="mini-wrap">
+          <button id="mini-prev" type="button" class="mini-arrow off" aria-label="Vorige plekken">‹</button>
+          <div id="route-mini" class="chips route-mini" role="group" aria-label="Waar sta je nu?"></div>
+          <button id="mini-next" type="button" class="mini-arrow off" aria-label="Meer plekken">›</button>
+          <span id="mini-add"></span>
+        </div>
       </div>
       <section id="shop-panel" class="panel fixed">
         <h2 class="panel-title">Nog te halen <span id="shop-count" class="count"></span></h2>

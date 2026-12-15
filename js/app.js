@@ -301,7 +301,10 @@ function renderSpotBar(storeId) {
     } }, mini ? '+' : '+ Nieuwe plek'),
   ];
   $('#route-spots').replaceChildren(...chipsFor(false));
-  $('#route-mini').replaceChildren(...chipsFor(true));
+  // Mini: "+" niet in de rij die opzij schuift, maar vast rechts (#mini-add).
+  const mini = chipsFor(true);
+  $('#mini-add').replaceChildren(mini.pop());
+  $('#route-mini').replaceChildren(...mini);
   // Invulveld: nieuwe plek (leeg, Toevoegen) of naam aanpassen (ingevuld, Bewaren).
   const form = visit.routeForm;
   $('#route-form').hidden = !form;
@@ -340,16 +343,48 @@ function updateSpotMini() {
 window.addEventListener('scroll', updateSpotMini, { passive: true });
 
 // In de mini-balk staan de plekken op één regel: schuif de plek waar je nu
-// staat in beeld (alleen zijwaarts, de pagina zelf scrolt niet mee).
+// staat in beeld, zo nodig midden in de rij (alleen zijwaarts, de pagina zelf
+// scrolt niet mee). Daarna de pijltjes bijwerken.
 function showActiveSpot() {
   const row = $('#route-mini');
   const on = row.querySelector('.chip.on');
-  if (!on) return;
-  const left = on.offsetLeft - row.offsetLeft;
-  if (left < row.scrollLeft || left + on.offsetWidth > row.scrollLeft + row.clientWidth) {
-    row.scrollLeft = Math.max(0, left - 8);
+  if (on) {
+    const left = on.offsetLeft - row.offsetLeft;
+    if (left < row.scrollLeft || left + on.offsetWidth > row.scrollLeft + row.clientWidth) {
+      row.scrollLeft = Math.max(0, left - (row.clientWidth - on.offsetWidth) / 2);
+    }
   }
+  updateMiniArrows();
 }
+
+// Pijltjes en vervaging in de mini-balk: ‹ alleen als er links nog plekken zijn,
+// › alleen als er rechts nog zijn. De rand van de rij vervaagt aan die kant
+// (fade-l / fade-r, zie styles.css), zodat je ziet dat er meer is.
+function updateMiniArrows() {
+  const row = $('#route-mini');
+  const left = row.scrollLeft > 2;
+  const right = row.scrollLeft + row.clientWidth < row.scrollWidth - 2;
+  $('#mini-prev').classList.toggle('off', !left);
+  $('#mini-next').classList.toggle('off', !right);
+  row.classList.toggle('fade-l', left);
+  row.classList.toggle('fade-r', right);
+}
+// Tik op ‹ of ›: een flink stuk (70% van de rij) opschuiven.
+for (const [id, dir] of [['#mini-prev', -1], ['#mini-next', 1]]) {
+  $(id).addEventListener('click', () => {
+    const row = $('#route-mini');
+    row.scrollBy({ left: dir * row.clientWidth * 0.7, behavior: 'smooth' });
+  });
+}
+$('#route-mini').addEventListener('scroll', updateMiniArrows, { passive: true });
+// Muiswiel (pc): op en neer draaien schuift de rij opzij.
+$('#route-mini').addEventListener('wheel', (e) => {
+  const row = e.currentTarget;
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || row.scrollWidth <= row.clientWidth) return;
+  row.scrollLeft += e.deltaY;
+  e.preventDefault();
+}, { passive: false });
+window.addEventListener('resize', updateMiniArrows);
 $('#spot-mode').addEventListener('click', () => { setSpotMode(!spotMode()); changed(); });
 // Toevoegen: nieuwe plek direct na de huidige (leeg = "Plek N"), en daar sta je
 // dan. Bewaren: de gekozen plek krijgt de nieuwe naam.
