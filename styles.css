@@ -762,10 +762,10 @@ dialog.like-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-ins
 /* ---------- Categorie nakijken (release 5) ---------- */
 
 /* ---------- Route vastleggen; Verplaatsen ---------- */
-/* Balk bovenaan In de winkel (renderSpotBar in app.js): blijft staan tijdens het
-   scrollen, zodat je onderweg altijd een plek kunt aantikken. */
+/* Balk bovenaan In de winkel (renderSpotBar in app.js). Scrolt gewoon mee; onderweg
+   staan de plekken in de mini-balk (.spot-mini) bovenin. */
 .spot-bar {
-  position: sticky; top: 0; z-index: 4; display: flex; flex-direction: column; gap: 8px;
+  display: flex; flex-direction: column; gap: 8px;
   margin: 0 0 12px; padding: 10px 12px; border-radius: 14px;
   background: var(--card); border: 2px solid var(--shop-text, var(--brand)); box-shadow: 0 2px 10px rgb(0 0 0 / .1);
 }
@@ -775,16 +775,25 @@ dialog.like-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-ins
 .route-spots { margin: 0; }
 .spot-bar .inline-form { margin: 0; }
 .spot-bar .inline-form input { background: var(--bg); }
-/* Compact (gescrold, zie IntersectionObserver in app.js): alleen de plekken op
-   één regel om te vegen, en "+" zonder tekst. Een open invulveld blijft staan. */
-#spot-bar-sentinel { height: 1px; }
-.spot-bar.compact { gap: 6px; padding: 6px 8px; }
-.spot-bar.compact .route-title, .spot-bar.compact .route-step, .spot-bar.compact .hint { display: none; }
-.spot-bar.compact .route-spots { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; }
-.spot-bar.compact .route-spots::-webkit-scrollbar { display: none; }
-.spot-bar.compact .route-spots .chip { flex: none; padding: 6px 10px; white-space: nowrap; }
-.spot-bar.compact .chip-text { display: none; }
-.spot-bar.compact .route-add { font-weight: 700; padding: 6px 12px; }
+/* Mini-balk (updateSpotMini in app.js): vast bovenin, schuift in zodra de plekken
+   van de grote balk uit beeld zijn. Even breed als de inhoud (main, 720 px).
+   Alleen transform/opacity animeren: dat loopt soepel, ook op een iPhone. */
+.spot-mini {
+  position: fixed; top: 0; left: 50%; z-index: 6; width: min(720px, 100%);
+  padding: calc(env(safe-area-inset-top) + 6px) 12px 6px;
+  transform: translate(-50%, -110%); opacity: 0; transition: transform .2s ease, opacity .2s ease;
+  pointer-events: none;
+}
+.spot-mini.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.route-mini {
+  margin: 0; padding: 6px 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px;
+  background: var(--card); border: 2px solid var(--shop-text, var(--brand)); border-radius: 14px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / .15);
+}
+.route-mini::-webkit-scrollbar { display: none; }
+.route-mini .chip { flex: none; padding: 6px 10px; white-space: nowrap; }
+.route-mini .route-add { font-weight: 700; padding: 6px 12px; }
+@media (prefers-reduced-motion: reduce) { .spot-mini { transition: none; } }
 .move-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 .move-hint { flex-basis: 100%; font-size: var(--fs-small); color: var(--muted); }
 .move-bar select { flex: 1; min-width: 0; }

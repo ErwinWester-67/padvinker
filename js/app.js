@@ -279,7 +279,10 @@ function renderSpotBar(storeId) {
   visit.spotIndex = Math.max(0, Math.min(visit.spotIndex, spots.length - 1));
   const cur = curSpot();
   $('#route-empty').hidden = spots.length > 0;
-  $('#route-spots').replaceChildren(
+  // Dezelfde plekken twee keer: in de grote balk en in de mini-balk (#spot-mini,
+  // bovenin zodra de grote balk uit beeld is). mini = true: "+" zonder tekst, en
+  // een tik die het invulveld opent scrolt eerst terug naar de grote balk.
+  const chipsFor = (mini) => [
     ...spots.map((sp, i) => h('button', {
       type: 'button', class: i === visit.spotIndex ? 'chip on' : 'chip', 'aria-pressed': String(i === visit.spotIndex),
       title: i === visit.spotIndex ? 'Tik nog eens om de naam aan te passen' : null,
@@ -288,15 +291,17 @@ function renderSpotBar(storeId) {
         if (i === visit.spotIndex) visit.routeForm = visit.routeForm === 'rename' ? null : 'rename';
         else { visit.spotIndex = i; visit.routeForm = null; }
         render();
-        if (visit.routeForm) $('#route-name').focus();
+        if (visit.routeForm) openRouteForm(mini);
       },
     }, sp.name)),
-    // In de compacte balk (gescrold) alleen "+": de tekst zit in .chip-text.
     h('button', { type: 'button', class: 'chip ghost route-add', 'aria-label': 'Nieuwe plek', onclick: () => {
       visit.routeForm = visit.routeForm === 'new' ? null : 'new';
       render();
-      if (visit.routeForm) $('#route-name').focus();
-    } }, '+', h('span', { class: 'chip-text' }, ' Nieuwe plek')));
+      if (visit.routeForm) openRouteForm(mini);
+    } }, mini ? '+' : '+ Nieuwe plek'),
+  ];
+  $('#route-spots').replaceChildren(...chipsFor(false));
+  $('#route-mini').replaceChildren(...chipsFor(true));
   // Invulveld: nieuwe plek (leeg, Toevoegen) of naam aanpassen (ingevuld, Bewaren).
   const form = visit.routeForm;
   $('#route-form').hidden = !form;
@@ -310,31 +315,36 @@ function renderSpotBar(storeId) {
     : []));
   $('#route-here').hidden = !cur;
   for (const el of document.querySelectorAll('#spot-bar .route-more')) el.hidden = visit.assigned.length > 0;
-  updateSpotBarCompact(); // al gescrold bij het tekenen (bijv. na afvinken)
-  showActiveSpot();
+  updateSpotMini(); // al gescrold bij het tekenen (bijv. na afvinken)
 }
 
-// Compacte balk: zodra je naar beneden scrolt (het meetpunt vlak boven de balk is
-// boven uit beeld), krijgt #spot-bar de class compact. Dan staan alleen de plekken
-// er nog, op één regel om te vegen, en "+" zonder tekst (zie styles.css). Zo neemt
-// de balk onderweg weinig ruimte in; bovenaan zie je weer de uitleg.
-// Een gewone scroll-listener (passive): het meetpunt verschuift niet als de balk
-// kleiner wordt, dus geen heen-en-weer springen.
-function updateSpotBarCompact() {
-  const bar = $('#spot-bar');
-  const compact = !bar.hidden && $('#spot-bar-sentinel').getBoundingClientRect().top < 0;
-  if (compact === bar.classList.contains('compact')) return;
-  bar.classList.toggle('compact', compact);
-  showActiveSpot();
+// Invulveld openen (nieuwe plek of naam aanpassen). Vanuit de mini-balk eerst
+// rustig terug naar de grote balk scrollen, dan de cursor erin.
+function openRouteForm(fromMini) {
+  if (fromMini) $('#spot-bar').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('#route-name').focus({ preventScroll: fromMini });
 }
-window.addEventListener('scroll', updateSpotBarCompact, { passive: true });
 
-// In de compacte balk staan de plekken op één regel: schuif de plek waar je nu
+// Mini-balk: de grote balk Route vastleggen scrolt gewoon mee (geen krimpen,
+// dus niets verspringt). Zodra de plekken daarin boven uit beeld zijn, schuift
+// bovenin #spot-mini in: alleen de plekken op één regel om te vegen, en "+".
+// Terug bovenaan verdwijnt hij weer. Een passive scroll-listener: goedkoop.
+function updateSpotMini() {
+  const mini = $('#spot-mini');
+  const show = !$('#spot-bar').hidden && $('#route-spots').getBoundingClientRect().bottom < 0;
+  if (show === mini.classList.contains('show')) return;
+  mini.classList.toggle('show', show);
+  mini.inert = !show; // verborgen: geen focus en geen tikken
+  if (show) showActiveSpot();
+}
+window.addEventListener('scroll', updateSpotMini, { passive: true });
+
+// In de mini-balk staan de plekken op één regel: schuif de plek waar je nu
 // staat in beeld (alleen zijwaarts, de pagina zelf scrolt niet mee).
 function showActiveSpot() {
-  const row = $('#route-spots');
+  const row = $('#route-mini');
   const on = row.querySelector('.chip.on');
-  if (!on || !$('#spot-bar').classList.contains('compact')) return;
+  if (!on) return;
   const left = on.offsetLeft - row.offsetLeft;
   if (left < row.scrollLeft || left + on.offsetWidth > row.scrollLeft + row.clientWidth) {
     row.scrollLeft = Math.max(0, left - 8);

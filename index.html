@@ -70,8 +70,6 @@
         <button id="spot-mode" type="button" class="link-btn">📍 Route vastleggen</button>
         <button type="button" class="link-btn help-btn" data-help aria-label="Hoe werkt de volgorde?" title="Hoe werkt de volgorde?">ⓘ</button>
       </div>
-      <!-- Meetpunt: is dit boven uit beeld gescrold, dan wordt de balk compact (app.js). -->
-      <div id="spot-bar-sentinel" aria-hidden="true"></div>
       <div id="spot-bar" class="spot-bar" hidden>
         <h3 class="route-title">Route vastleggen</h3>
         <p class="route-step route-more">1. Tik aan waar je nu staat, of voeg een nieuwe plek toe.</p>
@@ -85,6 +83,11 @@
         <p id="route-here" class="route-step"></p>
         <p class="route-step route-more">3. Loop je verder, tik dan de volgende plek aan.</p>
         <p class="hint route-more">Bij <i>Klaar met boodschappen</i> zie je per plek wat ik heb onthouden. Klopt er iets niet, vink het daar dan uit.</p>
+      </div>
+      <!-- Mini-balk: bovenin vast zodra de plekken van Route vastleggen uit beeld
+           zijn gescrold (updateSpotMini in app.js). Alleen plekken en "+". -->
+      <div id="spot-mini" class="spot-mini" inert>
+        <div id="route-mini" class="chips route-mini" role="group" aria-label="Waar sta je nu?"></div>
       </div>
       <section id="shop-panel" class="panel fixed">
         <h2 class="panel-title">Nog te halen <span id="shop-count" class="count"></span></h2>
