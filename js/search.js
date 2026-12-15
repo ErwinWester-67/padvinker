@@ -11,13 +11,14 @@
 // - cats:     in welke categorieën de treffers zitten, met aantallen: de filterchips
 //             "Groente 6". Dat is iets anders dan catHits: hier past het woord op een
 //             product ín de categorie, niet op de categorie zelf.
+// - countCats/countGroups: aantallen voor de balk (categorieën) en strook (groepen).
 // - spelling: niets gevonden? Hooguit 3 namen die één letter verschillen ("komkomer").
 //
 // Hergebruikt: rankMatches/searchProducts/byUseCount/spellingMatches/routeInfo
 // (model.js), searchCatalog/brandCat/CATALOG (catalog.js), CATEGORIES (categories.js).
 import * as m from './model.js';
 import { CATALOG, searchCatalog, brandCat } from './catalog.js';
-import { CATEGORIES, OTHER, category } from './categories.js';
+import { CATEGORIES, OTHER, GROUPS, category } from './categories.js';
 
 const REAL_CATS = CATEGORIES.filter((c) => c.id !== OTHER);
 
@@ -51,7 +52,7 @@ export function matchingSpots(state, storeId, text) {
 const ownProducts = (state) => m.searchProducts(state, '');
 
 // Aantallen per categorie over een rij treffers ({ cat }), meeste eerst, dan routevolgorde.
-function countCats(hits) {
+export function countCats(hits) {
   const n = new Map();
   for (const x of hits) { const id = x.cat || OTHER; n.set(id, (n.get(id) || 0) + 1); }
   return [...n].map(([id, count]) => ({ id, n: count }))
@@ -101,4 +102,32 @@ export function atSpot(state, storeId, spotId) {
 // Filteren op een gekozen chip: alleen treffers in die categorie (null = alles).
 export function filterByCat(hits, catId) {
   return catId ? hits.filter((x) => (x.cat || OTHER) === catId) : hits;
+}
+
+// ---------- Kleurgroepen (strook links op de Zoeken-pagina) ----------
+// Elke categorie hoort bij één groep (categories.js, veld group).
+export const groupOf = (catId) => category(catId || OTHER).group;
+
+// Aantallen per groep over een rij treffers ({ cat }), in de volgorde van GROUPS;
+// ook groepen zonder treffers (n = 0), zodat de strook altijd compleet is.
+export function countGroups(hits) {
+  const n = new Map(Object.keys(GROUPS).map((id) => [id, 0]));
+  for (const x of hits) { const g = groupOf(x.cat); n.set(g, (n.get(g) || 0) + 1); }
+  return [...n].map(([id, count]) => ({ id, n: count }));
+}
+
+// Alleen treffers in die groep (null = alles).
+export function filterByGroup(hits, groupId) {
+  return groupId ? hits.filter((x) => groupOf(x.cat) === groupId) : hits;
+}
+
+// Alles uit één groep: eigen producten (meest gekocht eerst), dan de artikelen uit
+// de ken-ik-al-lijst die je nog niet hebt (A–Z). Zelfde opbouw als inCategory.
+export function inGroup(state, groupId) {
+  const all = ownProducts(state);
+  const ownNames = new Set(all.map((p) => m.norm(p.name)));
+  const own = m.byUseCount(all.filter((p) => groupOf(p.cat) === groupId));
+  const catalog = CATALOG.filter((c) => groupOf(c.cat) === groupId && !ownNames.has(m.norm(c.name)))
+    .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+  return { own, catalog, count: own.length + catalog.length };
 }

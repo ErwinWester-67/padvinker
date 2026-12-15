@@ -39,20 +39,25 @@
         </div>
         <!-- Bladeren in een categorie of plek: titel met ‹ terug -->
         <div id="browse-head" class="browse-head" hidden></div>
-        <!-- Filterchips: in welke categorieën de treffers zitten (met aantallen) -->
-        <div id="filter-chips" class="filter-chips" role="group" aria-label="Treffers in" hidden></div>
+        <!-- Categoriebalk: categorieën binnen de gekozen groep of binnen de treffers (met aantallen) -->
+        <div id="filter-chips" class="filter-chips" role="group" aria-label="Categorieën" hidden></div>
       </div>
-      <!-- Leeg veld: vaak gekocht en alle categorieën -->
-      <div id="search-home" class="search-home">
-        <h2 class="home-title" id="often-title">Vaak gekocht</h2>
-        <div id="often" class="tiles often"></div>
-        <h2 class="home-title">Categorieën</h2>
-        <div id="cat-tiles" class="cat-tiles"></div>
-      </div>
-      <!-- Na typen of bij bladeren: ▸-regels (categorie/plek zelf) en de treffers -->
-      <div id="search-hits" class="search-hits" hidden>
-        <ul id="go-rows" class="go-rows"></ul>
-        <div id="hits" class="hits"></div>
+      <!-- Strook links: de kleurgroepen met plaatjes (renderRail in app.js), plakt
+           onder het zoekveld. Rechts het begin (leeg veld) of de tegels. -->
+      <div class="search-body">
+        <nav id="group-rail" class="group-rail" aria-label="Groepen"></nav>
+        <div class="search-main">
+          <!-- Leeg veld zonder groep: vaak gekocht -->
+          <div id="search-home" class="search-home">
+            <h2 class="home-title" id="often-title">Vaak gekocht</h2>
+            <div id="often" class="tiles often"></div>
+          </div>
+          <!-- Na typen, met een groep, of bij bladeren: ▸-regels en de tegels -->
+          <div id="search-hits" class="search-hits" hidden>
+            <ul id="go-rows" class="go-rows"></ul>
+            <div id="hits" class="hits"></div>
+          </div>
+        </div>
       </div>
     </section>
 

@@ -63,18 +63,19 @@ export const CATEGORIES = [
   { id: OTHER, group: 'non-food', name: 'Nog niet ingedeeld', route: 999, words: [] },
 ];
 
-// Kleurgroepen (Zoeken-pagina: kleurband op tegels, tint op categorietegels).
+// Kleurgroepen (Zoeken-pagina: kleurband op tegels, strook links met plaatjes).
+// short = kort woord onder het plaatje in de strook (past in ±64px).
 // Altijd dezelfde kleur per groep; goed van elkaar te onderscheiden.
 export const GROUPS = {
-  vers: { name: 'Vers', color: '#3f9b3a' },
-  'vlees-vis': { name: 'Vlees en vis', color: '#d2453b' },
-  koeling: { name: 'Koeling', color: '#2f74c8' },
-  'brood-ontbijt': { name: 'Brood en ontbijt', color: '#e0a400' },
-  houdbaar: { name: 'Houdbaar', color: '#e5761f' },
-  snoep: { name: 'Snoep en chips', color: '#d0469a' },
-  drank: { name: 'Drank', color: '#14a3a8' },
-  diepvries: { name: 'Diepvries', color: '#7fb6e6' },
-  'non-food': { name: 'Non-food', color: '#8a8f87' },
+  vers: { short: 'Vers', name: 'Vers', color: '#3f9b3a' },
+  'vlees-vis': { short: 'Vlees/vis', name: 'Vlees en vis', color: '#d2453b' },
+  koeling: { short: 'Koeling', name: 'Koeling', color: '#2f74c8' },
+  'brood-ontbijt': { short: 'Brood', name: 'Brood en ontbijt', color: '#e0a400' },
+  houdbaar: { short: 'Houdbaar', name: 'Houdbaar', color: '#e5761f' },
+  snoep: { short: 'Snoep', name: 'Snoep en chips', color: '#d0469a' },
+  drank: { short: 'Drank', name: 'Drank', color: '#14a3a8' },
+  diepvries: { short: 'Diepvries', name: 'Diepvries', color: '#7fb6e6' },
+  'non-food': { short: 'Overig', name: 'Non-food', color: '#8a8f87' },
 };
 
 const fold = (s) => (s || '').trim().toLocaleLowerCase('nl');

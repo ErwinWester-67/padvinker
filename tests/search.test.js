@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as m from '../js/model.js';
 import { CATEGORIES, GROUPS, catColor } from '../js/categories.js';
-import { searchAll, inCategory, atSpot, matchingCategories, filterByCat } from '../js/search.js';
+import { searchAll, inCategory, atSpot, matchingCategories, filterByCat, groupOf, countGroups, filterByGroup, inGroup } from '../js/search.js';
 
 // Kleine voorbeelddata: eigen producten met aantallen, één winkel met plekken.
 function sample() {
@@ -97,4 +97,20 @@ test('kleurgroepen: elke categorie heeft een groep met een kleur', () => {
   assert.equal(catColor('kaas'), catColor('zuivel'));
   assert.notEqual(catColor('kaas'), catColor('vlees'));
   assert.equal(catColor('bestaat-niet'), GROUPS['non-food'].color);
+});
+
+test('groepen: groupOf, countGroups, filterByGroup en inGroup', () => {
+  assert.equal(groupOf('kaas'), 'koeling');
+  assert.equal(groupOf(null), 'non-food');
+  const r = searchAll(sample().s, 'sla');
+  const hits = [...r.own, ...r.catalog];
+  const counts = countGroups(hits);
+  assert.equal(counts.length, Object.keys(GROUPS).length, 'alle groepen, ook zonder treffers');
+  assert.equal(counts.reduce((a, c) => a + c.n, 0), hits.length);
+  assert.ok(counts.find((c) => c.id === 'vers').n >= 2);
+  assert.ok(filterByGroup(hits, 'vers').every((x) => groupOf(x.cat) === 'vers'));
+  assert.equal(filterByGroup(hits, null).length, hits.length);
+  const g = inGroup(sample().s, 'vers');
+  assert.deepEqual(g.own.map((p) => p.name), ['IJsbergsla', 'Rucola', 'Veldsla']);
+  assert.ok(g.catalog.length > 50 && g.catalog.every((c) => c.cat === 'groente-fruit'));
 });
