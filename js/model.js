@@ -883,6 +883,42 @@ export function sortForStore(state, storeId, items) {
     a.product.name.localeCompare(b.product.name, 'nl'));
 }
 
+// Overzichten (paneel Jouw producten en venster Producten, sortering Plek):
+// strikt in de volgorde van de plekken uit Winkels en plekken. Geeft
+// [{ item, label }] om met tussenregels te tonen:
+//   1. per plek in store.spots-volgorde: eerst wat er echt ligt (eigen of
+//      geleerde plek, op geleerde volgorde, dan naam), dan "Kaas (gok)" (gok via
+//      een plek: lijkt op of zelfde categorie);
+//   2. daarna gokken zonder plek per categorie ("Vis (gok)"), in de standaard-
+//      volgorde van de categorieën, binnen een categorie op naam;
+//   3. onderaan "Zonder plek" (niet in te delen), op naam.
+// De lijst en de winkel gebruiken placeGroups (route met gokken ertussen).
+export function spotOrderGroups(state, storeId, items) {
+  const known = knownPlaces(state, storeId);
+  const spots = state.stores[storeId]?.spots || [];
+  const idx = new Map(spots.map((sp, i) => [sp.id, i]));
+  const rows = items.map((item) => {
+    const r = routeInfo(state, storeId, item.productId, known);
+    const product = state.products[item.productId];
+    const name = product?.name || '';
+    const real = r.source === 'learned' || r.source === 'own';
+    if (r.spotId && idx.has(r.spotId)) {
+      const i = idx.get(r.spotId);
+      return { item, name, label: spots[i].name + (real ? '' : ' (gok)'), key: [0, i, real ? 0 : 1, real ? r.pos : 0] };
+    }
+    if (r.source !== 'other' && product && product.cat !== OTHER) {
+      const cat = category(product.cat);
+      return { item, name, label: `${cat.name} (gok)`, key: [1, defaultPos(cat.id) ?? UNKNOWN_POS, 0, 0], cat: cat.id };
+    }
+    return { item, name, label: 'Zonder plek', key: [2, 0, 0, 0] };
+  });
+  rows.sort((a, b) => {
+    for (let k = 0; k < 4; k++) if (a.key[k] !== b.key[k]) return a.key[k] - b.key[k];
+    return (a.cat || '').localeCompare(b.cat || '') || a.name.localeCompare(b.name, 'nl');
+  });
+  return rows.map(({ item, label }) => ({ item, label }));
+}
+
 // Tussenregels per plek, voor een lijst die al op route staat (sortForStore).
 // Geeft [{ item, label }] in de volgorde om te tonen. Label per product:
 //   eigen of geleerde plek        → "Kaas"
@@ -901,7 +937,7 @@ export function placeGroups(state, storeId, items) {
     const product = state.products[item.productId];
     let label = 'Zonder plek';
     if (spot) label = guess ? `${spot.name} (gok)` : spot.name;
-    else if (r.source !== 'other' && product) label = `${category(product.cat).name} (gok)`;
+    else if (r.source !== 'other' && product && product.cat !== OTHER) label = `${category(product.cat).name} (gok)`;
     return { item, label, spotId: spot?.id || null, guess };
   });
   // Gokken met een plek die ook echte producten heeft: daar direct achter.

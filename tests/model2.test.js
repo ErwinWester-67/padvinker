@@ -625,3 +625,19 @@ test('placeGroups: gok via plek onder die plek, gok via categorie "(gok)", onbek
   assert.equal(seq.at(-1), 'Zonder plek:Raar ding', seq.join(' / '));
   assert.ok(seq.indexOf('Groente:Appels') < iKaas);
 });
+
+test('spotOrderGroups: plekken in volgorde van de winkel, dan categorie-gokken, dan Zonder plek', () => {
+  const s = m.newState();
+  const st = m.addStore(s, 'Jumbo');
+  const groente = m.addSpot(s, st.id, 'Groente');
+  const kaas = m.addSpot(s, st.id, 'Kaas');
+  const add = (name, cat, spot) => { const p = m.addProduct(s, { name, cat }); if (spot) m.setProductSpot(s, st.id, p.id, spot.id); return p; };
+  add('Makreel', 'vis');
+  add('Gouda', 'kaas', kaas);
+  add('Feta kaas blokje', 'kaas');
+  add('Appels', 'groente-fruit', groente);
+  add('Raar ding', OTHER);
+  const items = m.allProducts(s).map((p) => ({ productId: p.id, product: p }));
+  const seq = m.spotOrderGroups(s, st.id, items).map((x) => `${x.label}:${x.item.product.name}`);
+  assert.deepEqual(seq, ['Groente:Appels', 'Kaas:Gouda', 'Kaas (gok):Feta kaas blokje', 'Vis (gok):Makreel', 'Zonder plek:Raar ding']);
+});

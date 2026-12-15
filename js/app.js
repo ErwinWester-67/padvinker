@@ -561,9 +561,14 @@ function shopRow(item, storeId) {
 // Opeenvolgend gegroepeerd: de geleerde volgorde kan plekken mengen, dan komt
 // een plek nog eens terug.
 function withAisleSeps(items, storeId, row) {
+  return sepRows(m.placeGroups(state, storeId, items), row);
+}
+
+// [{ item, label }] → rijen met een tussenregel (.aisle-sep) zodra het label wisselt.
+function sepRows(groups, row) {
   const out = [];
   let prev = null;
-  for (const { item, label } of m.placeGroups(state, storeId, items)) {
+  for (const { item, label } of groups) {
     if (label !== prev) out.push(h('li', { class: 'aisle-sep' }, h('span', {}, label)));
     prev = label;
     out.push(row(item));
@@ -919,10 +924,11 @@ function sortChoice(sel, storeId) {
 }
 
 // Producten sorteren en als rijen tekenen: Vaak = vaakst gekocht, dan A–Z
-// (m.byUseCount); A–Z; Plek = routevolgorde met een tussenregel per plek.
+// (m.byUseCount); A–Z; Plek = plekvolgorde uit Winkels en plekken, met tussenregels.
 function sortedRows(products, sort, storeId, row) {
+  // Plek: strikt op de volgorde van Winkels en plekken, gokken erachter (m.spotOrderGroups).
   if (sort === 'aisle') {
-    return withAisleSeps(m.sortForStore(state, storeId, products.map((p) => ({ productId: p.id, product: p }))), storeId, (i) => row(i.product));
+    return sepRows(m.spotOrderGroups(state, storeId, products.map((p) => ({ productId: p.id, product: p }))), (i) => row(i.product));
   }
   const list = sort === 'az' ? [...products].sort((a, b) => a.name.localeCompare(b.name, 'nl')) : m.byUseCount(products);
   return list.map(row);
