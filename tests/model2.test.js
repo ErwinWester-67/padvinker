@@ -229,7 +229,7 @@ test('placeText: tekst per bron uit routeInfo', () => {
   const { s, st, g1, g3, p } = shop();
   const bier = p('Bier', 'alcohol');
   const txt = () => m.placeText(s, st.id, bier.id);
-  assert.deepEqual(txt(), { text: 'nog onbekend', known: false });
+  assert.deepEqual(txt(), { text: 'plek nog onbekend', known: false });
   const wijn = p('Wijn', 'alcohol');
   m.learnCheck(s, m.startVisit(st.id, 1), wijn.id);
   assert.deepEqual(txt(), { text: 'gok', known: true });
@@ -240,7 +240,7 @@ test('placeText: tekst per bron uit routeInfo', () => {
   assert.deepEqual(txt(), { text: 'Gangpad 1 (zoals Witbier)', known: true });
   m.setProductSpot(s, st.id, bier.id, g1.id);
   assert.deepEqual(txt(), { text: 'Gangpad 1', known: true });
-  assert.deepEqual(m.placeText(s, st.id, p('Raar ding').id), { text: 'nog onbekend', known: false });
+  assert.deepEqual(m.placeText(s, st.id, p('Raar ding').id), { text: 'plek nog onbekend', known: false });
 });
 
 // ---------- Release 3: schrijfwijzes 4, 5 en 8 ----------

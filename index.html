@@ -43,7 +43,7 @@
         </div>
       </section>
       <section id="history-wrap" class="panel collapsible" data-key="history" hidden>
-        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Eerder gekocht <span id="history-count" class="count"></span></button><span class="seg" id="history-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="freq" title="Vaakst gekocht eerst">Vaak</button><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle" title="Op volgorde van de plekken in de winkel">Plek</button></span><span class="panel-hint">tik om op de lijst te zetten</span></h2>
+        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Jouw producten <span id="history-count" class="count"></span></button><span class="seg" id="history-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="freq" title="Vaakst gekocht eerst">Vaak</button><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle" title="Op volgorde van de plekken in de winkel">Plek</button></span><span class="panel-hint">tik om op de lijst te zetten</span></h2>
         <div class="panel-body">
           <ul id="history" class="list"></ul>
         </div>
@@ -279,21 +279,12 @@
     <form method="dialog" class="dialog-form">
       <h2>Wijzigen</h2>
       <label>Naam <input name="name" autocapitalize="sentences" required></label>
-      <div id="spot-pickers" class="spot-pickers"></div>
-      <button type="button" class="link-btn help-btn" data-help>ⓘ Hoe werkt de volgorde?</button>
-      <p id="bought-row" class="bought-row" hidden><span id="bought-text"></span>
-        <button type="button" id="bought-reset" class="link-btn">Op 0 zetten</button></p>
-      <div class="photo-edit">
-        <img id="dialog-photo" alt="" hidden>
-        <label class="button">Foto kiezen of maken
-          <input id="photo-input" type="file" accept="image/*" hidden>
-        </label>
-        <button type="button" id="photo-remove" hidden>Foto weghalen</button>
-      </div>
+      <!-- Volgorde: eerst wat het is (Lijkt op, Categorie), dan waar het ligt
+           (plek per winkel), dan de rest (foto, aantal keer gekocht). -->
       <!-- Lijkt op + categorie (app.js, ui-like.js). Hoofdweg: zeggen op welk product
            uit de ken-ik-al-lijst dit lijkt; de categorie komt daarvan. Zelf een
-           categorie kiezen kan ook. Staat de naam zelf op de ken-ik-al-lijst, dan
-           alleen de categorie. -->
+           categorie kiezen kan ook. Lijkt op is altijd te kiezen, ook als de naam
+           zelf op de ken-ik-al-lijst staat. -->
       <div class="cat-field like-field" id="like-field"><span class="field-label">Lijkt op</span>
         <input type="hidden" name="like">
         <div id="dlg-like"></div>
@@ -303,6 +294,18 @@
         <div id="dlg-cat"></div>
       </div>
       <p class="hint cat-why" id="cat-why"></p>
+      <!-- Plek per winkel, met "Ligt volgens mij bij:" eronder (renderSpotPickers). -->
+      <div id="spot-pickers" class="spot-pickers"></div>
+      <button type="button" class="link-btn help-btn" data-help>ⓘ Hoe werkt de volgorde?</button>
+      <div class="photo-edit">
+        <img id="dialog-photo" alt="" hidden>
+        <label class="button">Foto kiezen of maken
+          <input id="photo-input" type="file" accept="image/*" hidden>
+        </label>
+        <button type="button" id="photo-remove" hidden>Foto weghalen</button>
+      </div>
+      <p id="bought-row" class="bought-row" hidden><span id="bought-text"></span>
+        <button type="button" id="bought-reset" class="link-btn">Op 0 zetten</button></p>
       <div class="dialog-actions">
         <button type="button" id="product-delete" class="link-btn danger-link">Product verwijderen</button>
         <button value="cancel" formnovalidate>Annuleren</button>
@@ -541,7 +544,7 @@
           <li><span class="spot-text">Gangpad 4</span> eigen plek, of geleerd van je afvinken</li>
           <li><span class="spot-text">Gangpad 4 (zoals Olijfolie)</span> bij een product dat erop lijkt</li>
           <li><span class="spot-text">Gangpad 4 (gok)</span> waar producten van dezelfde categorie liggen</li>
-          <li><span class="spot-text unknown">nog onbekend</span> standaardvolgorde; Padvinker leert het vanzelf</li>
+          <li><span class="spot-text unknown">plek nog onbekend</span> standaardvolgorde; Padvinker leert het vanzelf</li>
         </ul>
         <p class="hint">Meer in de <a href="handleiding.html#volgorde" target="_blank" rel="noopener">handleiding</a>.</p>
       </div>

@@ -766,7 +766,7 @@ q.addEventListener('paste', (e) => {
   const lines = text.split(/\r?\n/).map(parseLine).filter(Boolean);
   if (lines.length < 2) return;
   e.preventDefault();
-  if (confirm(`${lines.length} regels geplakt.\n\nOK = als lijst importeren: je kijkt ze eerst na, daarna staan ze bij Eerder gekocht.\nAnnuleren = in het zoekveld zetten, met komma's ertussen. Enter zet ze dan op de lijst.`)) {
+  if (confirm(`${lines.length} regels geplakt.\n\nOK = als lijst importeren: je kijkt ze eerst na, daarna staan ze bij Jouw producten.\nAnnuleren = in het zoekveld zetten, met komma's ertussen. Enter zet ze dan op de lijst.`)) {
     q.value = '';
     renderSuggest();
     openImport(text);
@@ -854,7 +854,7 @@ function applyCollapsed() {
   }
 }
 
-// Een rij om aan te tikken (Eerder gekocht, Gangbare artikelen): leeg rondje.
+// Een rij om aan te tikken (Jouw producten, Gangbare artikelen): leeg rondje.
 // sub = element onder de naam (labelLine), of niets.
 function pickRow({ productId, name, sub, imageId, extra, onPick }) {
   return h('li', {
@@ -869,10 +869,10 @@ function pickRow({ productId, name, sub, imageId, extra, onPick }) {
     productId ? editBtn(productId, name) : null));
 }
 
-// ---------- Eerder gekocht: aanvinken zet het op de lijst ----------
+// ---------- Jouw producten: aanvinken zet het op de lijst ----------
 // Altijd de hele lijst: anders sorteert Gangpad maar een deel.
 
-// Sorteren van Eerder gekocht: Vaak (standaard), A–Z of Gangpad (per apparaat).
+// Sorteren van Jouw producten: Vaak (standaard), A–Z of Gangpad (per apparaat).
 const HISTORY_SORT_KEY = 'padvinker.historySort';
 for (const b of document.querySelectorAll('#history-sort button')) {
   b.addEventListener('click', () => { localStorage.setItem(HISTORY_SORT_KEY, b.dataset.sort); render(); });
@@ -907,7 +907,7 @@ function renderHistory() {
 
 // ---------- Plak je boodschappenlijst (importeren) ----------
 // Drie stappen, bovenaan zichtbaar: 1 Plakken, 2 Nakijken, 3 Klaar.
-// Alles komt bij je producten (Eerder gekocht), niets op de lijst. Plekken en
+// Alles komt bij Jouw producten, niets op de lijst. Plekken en
 // winkels horen hier niet bij: die leer je in de winkel of bij Wijzigen.
 // Elke regel wordt opgezocht in de ken-ik-al-lijst (match.js):
 // - Gevonden: staat er precies in (of was al van jou). Niets te doen.
@@ -1102,7 +1102,7 @@ function saveImport(rows) {
 function importDone(saved = 0) {
   const left = m.todoProducts(state).length;
   const parts = [];
-  if (impInfo) parts.push(`${count(impInfo.added, 'product staat', 'producten staan')} nu bij Eerder gekocht` + (impInfo.had ? ` (en ${impInfo.had} had je al)` : '') + '.');
+  if (impInfo) parts.push(`${count(impInfo.added, 'product staat', 'producten staan')} nu bij Jouw producten` + (impInfo.had ? ` (en ${impInfo.had} had je al)` : '') + '.');
   const done = impChecked + saved;
   if (done) parts.push(`${count(done, 'product', 'producten')} nagekeken.`);
   parts.push(left ? `${count(left, 'product kun', 'producten kun')} je later nakijken bij ⚙ → Producten → Nakijken.` : impInfo ? 'Tik er een aan om hem op je lijst te zetten.' : 'Alles is nagekeken.');
@@ -1446,7 +1446,7 @@ function renderCompose() {
 // ---------- Beginnen (release 8) ----------
 // Lege lijst bij een nieuwe gebruiker: dezelfde drie keuzes als de wizardstap
 // (onboarding.js) en startchips. "Nieuw" = minder dan START_MAX artikelen; wie
-// al artikelen heeft, ziet gewoon Eerder gekocht.
+// al artikelen heeft, ziet gewoon Jouw producten.
 const START_MAX = 5;
 const START_PRODUCTS = ['Melk', 'Brood', 'Eieren', 'Kaas', 'Boter', 'Bananen', 'Appels', 'Tomaten',
   'Komkommer', 'Uien', 'Aardappelen', 'Pasta', 'Rijst', 'Koffie', 'Thee', 'Yoghurt', 'Pindakaas',
@@ -1467,7 +1467,7 @@ for (const b of document.querySelectorAll('#start-help [data-start]')) {
 
 function composeRow(item) {
   const [qty, chips] = qtyField(item);
-  // Op de lijst = aangevinkt rondje; vinkje weghalen = terug naar Eerder gekocht.
+  // Op de lijst = aangevinkt rondje; vinkje weghalen = terug naar Jouw producten.
   return h('li', { class: item.checked ? 'row on-list in-basket' : 'row on-list' },
     h('div', { class: 'row-main' },
       h('button', {
@@ -1502,28 +1502,34 @@ const NEW_SPOT = '__new';
 
 function dialogCat() { return form.elements.cat.value; }
 
-// Lijkt op + categorie. Staat de naam zelf op de ken-ik-al-lijst, dan geen
-// "Lijkt op" (de categorie komt dan van dat product).
+// Lijkt op + categorie. Lijkt op is altijd te kiezen, ook als de naam zelf op
+// de ken-ik-al-lijst staat (bijv. gedroogde Cranberries die bij de Rozijnen
+// liggen). Zonder eigen keuze toont de knop dan het product van de lijst zelf.
 function renderDialogCat() {
   const name = form.elements.name.value.trim();
-  const known = !!catalogMatch(name);
+  const own = catalogMatch(name);   // de naam zelf op de ken-ik-al-lijst, of null
+  const known = !!own;
   const like = form.elements.like.value;
-  $('#like-field').hidden = known;
+  const label = like ? `${like} · wijzigen` : own ? `${own.name} (ken-ik-al-lijst) · wijzigen` : 'Kiezen…';
   $('#dlg-like').replaceChildren(h('button', {
-    type: 'button', class: like ? 'chip on' : 'chip ghost',
+    type: 'button', class: like ? 'chip on' : own ? 'chip' : 'chip ghost',
     onclick: async () => {
-      const r = await pickLike({ name, current: like, currentCat: dialogCat() });
-      if (r?.item) { form.elements.like.value = r.item.name; form.elements.cat.value = r.item.cat; }
+      const r = await pickLike({ name, current: like || own?.name || '', currentCat: dialogCat() });
+      // Het product met de eigen naam gekozen: geen aparte "lijkt op" nodig.
+      if (r?.item && own && m.compact(r.item.name) === m.compact(own.name)) { form.elements.like.value = ''; form.elements.cat.value = r.item.cat; }
+      else if (r?.item) { form.elements.like.value = r.item.name; form.elements.cat.value = r.item.cat; }
       else if (r?.cat) { form.elements.like.value = ''; form.elements.cat.value = r.cat; }
       if (r) { renderDialogCat(); renderSpotPickers(); }
     },
-  }, like ? `${like} · wijzigen` : 'Kiezen…'));
+  }, label));
   $('#dlg-cat').replaceChildren(catChip(dialogCat(), async () => {
     const cat = await pickCategory({ name, current: dialogCat() });
     // Zelf een categorie gekozen: die telt, niet meer die van "lijkt op".
     if (cat) { form.elements.cat.value = cat; if (cat !== catalogMatch(like)?.cat) form.elements.like.value = ''; renderDialogCat(); renderSpotPickers(); }
   }));
-  $('#cat-why').textContent = known
+  $('#cat-why').textContent = like
+    ? `Lijkt op ${like}: de categorie heb ik daarvan overgenomen. Die helpt mij bij bepalen waar het ligt.`
+    : known
     ? 'Staat op mijn ken-ik-al-lijst, dus de categorie heb ik daarmee gevonden. Die helpt mij bij bepalen waar het ligt.'
     : 'Zeg op welk product uit mijn ken-ik-al-lijst dit lijkt: dan neem ik de categorie over. Dat helpt mij bij bepalen waar het ligt.';
 }
@@ -1536,7 +1542,7 @@ function spotChoices() {
   }));
 }
 
-// Keuzes toepassen op st (de echte state bij Bewaren, of een kopie voor "Zoekt hier").
+// Keuzes toepassen op st (de echte state bij Bewaren, of een kopie voor "Ligt volgens mij bij").
 function applySpotChoices(st, productId, choices) {
   for (const { storeId, value } of choices) {
     const cur = m.getPlacement(st, storeId, productId)?.spotId || '';
@@ -1574,8 +1580,10 @@ function renderSpotPickers() {
       sel.dataset.last = sel.value;
       renderSpotPickers();
     });
+    // Onbekend: alleen "plek nog onbekend" (zelfde label als in de lijst), zonder voorloper.
+    const pv = spotPreview({ storeId: s.id, value: sel.value });
     return h('div', { class: 'spot-picker', 'data-store': s.id }, h('label', {}, `Plek in ${s.name}`, sel),
-      h('p', { class: 'spot-now' }, 'Zoekt hier: ', spotPreview({ storeId: s.id, value: sel.value })));
+      h('p', { class: 'spot-now' }, pv.classList.contains('unknown') ? null : 'Ligt volgens mij bij: ', pv));
   }));
 }
 
@@ -1687,8 +1695,9 @@ form.addEventListener('submit', async (e) => {
     await photos.add(imageId, ed.newBlob);
   }
   const cat = form.elements.cat.value;
-  // like alleen bij een eigen naam (niet op de ken-ik-al-lijst).
-  const like = catalogMatch(name) ? '' : form.elements.like.value;
+  // Lijkt op blijft, ook als de naam op de ken-ik-al-lijst staat; alleen
+  // "lijkt op zichzelf" is zinloos en wordt leeg.
+  const like = m.compact(form.elements.like.value) === m.compact(name) ? '' : form.elements.like.value;
   const choices = spotChoices();
   m.updateProduct(state, ed.id, { name, cat, like, imageId, ...(ed.resetCount ? { useCount: 0 } : {}) });
   applySpotChoices(state, ed.id, choices);

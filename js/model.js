@@ -741,12 +741,12 @@ function bestLike(product, known) {
 }
 
 // Tekst voor de plek van een product (UI: tekst met een pin), uit routeInfo.
-// known = false bij "nog onbekend", zodat de UI dat minder nadrukkelijk toont.
+// known = false bij "plek nog onbekend", zodat de UI dat minder nadrukkelijk toont.
 //   learned     naam van de eigen plek, anders "geleerd"
 //   own         naam van de eigen plek
 //   like        "Pasta / Kruiden (zoals Olijfolie)", zonder plek "zoals Olijfolie"
 //   catLearned  "Pasta / Kruiden (gok)", zonder plek "gok"
-//   default / other  "nog onbekend"
+//   default / other  "plek nog onbekend"
 export function placeText(state, storeId, productId, known = null) {
   const info = routeInfo(state, storeId, productId, known);
   const name = state.stores[storeId]?.spots.find((x) => x.id === info.spotId)?.name;
@@ -755,7 +755,7 @@ export function placeText(state, storeId, productId, known = null) {
     case 'own': return { text: name, known: true };
     case 'like': return { text: name ? `${name} (zoals ${info.like})` : `zoals ${info.like}`, known: true };
     case 'catLearned': return { text: name ? `${name} (gok)` : 'gok', known: true };
-    default: return { text: 'nog onbekend', known: false };
+    default: return { text: 'plek nog onbekend', known: false };
   }
 }
 
