@@ -581,6 +581,11 @@ body.welcome-open { overflow: hidden; }
 
 /* Paneel "Opnieuw beginnen" in de groep Producten: inklapbaar, rood streepje
    bij de kop (het gevaarlijke deel), knoppen op hun eigen breedte. */
+/* 💾 Kopie: twee knoppen naast elkaar (smal scherm: onder elkaar). */
+.copy-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.copy-actions > button { flex: 1 1 160px; }
+.copy-actions > [hidden] { display: none; }
+.copy-panel #copy-last { margin: 6px 0 0; }
 .reset-panel > .panel-title { border-left-color: var(--danger); }
 .reset-panel > .panel-body { align-items: flex-start; }
 .reset-panel .hint { margin: 0; }

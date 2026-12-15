@@ -399,6 +399,8 @@ export function initSettings({ onBack, expand = () => {} }) {
   let resetFn = () => {};
   function renderReset() {
     $('#reset-box').hidden = !!getBackend() && !isOwner;
+    // Kopie terugzetten vervangt alles, ook bij het gezin: dezelfde regel.
+    $('#restore-open').hidden = !!getBackend() && !isOwner;
   }
   $('#reset-open').addEventListener('click', () => resetFn());
 

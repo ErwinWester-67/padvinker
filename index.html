@@ -170,11 +170,21 @@
           <button id="review-open" type="button">Categorieën nalopen…</button>
         </div>
       </section>
+      <!-- Kopie: bewaren mag iedereen; terugzetten alleen de eigenaar of zonder
+           koppeling (ui-settings.js renderReset). "Laatste kopie" per apparaat (app.js). -->
+      <section id="copy-box" class="panel copy-panel" data-key="copy">
+        <h2 class="panel-title"><span aria-hidden="true">💾</span> Kopie</h2>
+        <p class="hint">Een bestand met je producten, lijst, winkels en plekken (zonder foto's). Bewaar het op je telefoon of computer.</p>
+        <div class="copy-actions">
+          <button id="copy-save" type="button">↓ Kopie bewaren</button>
+          <button id="restore-open" type="button">Kopie terugzetten…</button>
+        </div>
+        <p id="copy-last" class="hint"></p>
+      </section>
       <section id="reset-box" class="panel reset-panel" data-key="reset" hidden>
         <h2 class="panel-title"><span aria-hidden="true">↺</span> Opnieuw beginnen</h2>
         <p class="hint">Wis alles en begin met een lege lijst. Je account blijft.</p>
         <button id="reset-open" type="button" class="danger-btn">Opnieuw beginnen…</button>
-        <button id="restore-open" type="button">Kopie terugzetten…</button>
       </section>
       </div>
 
@@ -335,7 +345,7 @@
         <div class="reset-copy">
           <p><b>Eerst een kopie bewaren?</b> (aanbevolen)</p>
           <p class="hint">Je krijgt een bestand met je producten, lijst, winkels en plekken (zonder foto's). Bewaar het op je telefoon of computer. Met <i>Kopie terugzetten…</i> in Instellingen zet je het later terug.</p>
-          <button type="button" id="reset-backup">↓ Kopie downloaden</button>
+          <button type="button" id="reset-backup">↓ Kopie bewaren</button>
         </div>
         <label>Typ WISSEN om te bevestigen
           <input id="reset-confirm" autocomplete="off" autocapitalize="characters" spellcheck="false">
@@ -354,7 +364,7 @@
     <form method="dialog" class="dialog-form">
       <h2>Kopie terugzetten</h2>
       <div class="dialog-form-body">
-        <p class="hint">Kies het bestand dat je bij <i>Kopie downloaden</i> kreeg, of open het, kopieer de hele inhoud en plak die hieronder.</p>
+        <p class="hint">Kies het bestand dat je bij <i>Kopie bewaren</i> kreeg, of open het, kopieer de hele inhoud en plak die hieronder.</p>
         <p><button type="button" id="restore-file-btn">Bestand kiezen…</button>
           <input type="file" id="restore-file" accept=".json,application/json,text/plain" hidden></p>
         <label>Of plak de inhoud hier

@@ -2001,15 +2001,32 @@ settings.onReset(() => {
 $('#reset-confirm').addEventListener('input', (e) => {
   $('#reset-go').disabled = e.target.value.trim().toUpperCase() !== 'WISSEN';
 });
-// Back-up: de hele state als JSON-bestand (zonder foto's).
-$('#reset-backup').addEventListener('click', () => {
-  // backupAt = moment van downloaden; Kopie terugzetten toont die datum.
-  const blob = new Blob([JSON.stringify({ ...state, backupAt: Date.now() }, null, 2)], { type: 'application/json' });
-  const a = h('a', { href: URL.createObjectURL(blob), download: `padvinker-backup-${new Date().toISOString().slice(0, 10)}.json` });
+// Kopie bewaren: de hele state als JSON-bestand (zonder foto's). Vanuit het
+// paneel 💾 Kopie en vanuit Opnieuw beginnen. Het moment komt in localStorage
+// (per apparaat) voor de regel "Laatste kopie: …".
+const LAST_COPY_KEY = 'padvinker.lastCopy';
+function saveCopy() {
+  // backupAt = moment van bewaren; Kopie terugzetten toont die datum.
+  const now = Date.now();
+  const blob = new Blob([JSON.stringify({ ...state, backupAt: now }, null, 2)], { type: 'application/json' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: `padvinker-backup-${new Date(now).toISOString().slice(0, 10)}.json` });
   document.body.append(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-});
+  localStorage.setItem(LAST_COPY_KEY, String(now));
+  renderCopyLast();
+}
+$('#reset-backup').addEventListener('click', saveCopy);
+$('#copy-save').addEventListener('click', saveCopy);
+
+// "Laatste kopie: 15 dec 2026" of "Nog geen kopie bewaard op dit apparaat."
+function renderCopyLast() {
+  const t = Number(localStorage.getItem(LAST_COPY_KEY)) || 0;
+  $('#copy-last').textContent = t
+    ? `Laatste kopie: ${new Date(t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })}`
+    : 'Nog geen kopie bewaard op dit apparaat.';
+}
+renderCopyLast();
 $('#reset-go').addEventListener('click', async () => {
   if ($('#reset-confirm').value.trim().toUpperCase() !== 'WISSEN') return;
   for (const p of liveOf('products')) if (p.imageId) await photos.remove(p.imageId).catch(() => {});
