@@ -2109,6 +2109,16 @@ const BRANDS = {
   oatly: 'zuivel', alpro: 'zuivel',
 };
 
+// Categorie van een getypte merknaam ("Kellogg's" → ontbijt), of null.
+// Voor de Zoeken-pagina (search.js): een merk is geen product, maar wel een
+// duidelijke categorie om te bekijken. Heel de tekst of één woord eruit.
+export function brandCat(text) {
+  const f = fold(text);
+  if (!f) return null;
+  return BRANDS[f] || BRANDS[f.replace(/ /g, '')] || BRANDS[f.replace(/ /g, '-')]
+    || f.split(' ').map((w) => BRANDS[w]).find(Boolean) || null;
+}
+
 const keyOf = (words) => words.map(stem).join(' ');
 const catalogWords = (s) => fold(s).split(/[^\p{L}-]+/u).filter((w) => w && !STOP.has(w));
 // Eén keer opbouwen: stam-sleutel → artikel (namen en aliassen; de eerste wint).

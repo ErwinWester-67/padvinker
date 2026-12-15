@@ -1,0 +1,104 @@
+// Padvinker - zoeken voor de Zoeken-pagina (puur: geen DOM, testbaar met node --test).
+//
+// De Zoeken-pagina toont na typen:
+// - catHits:  categorieën die zelf passen bij het woord ("ontbijt", "groen", een merk
+//             als "Kellogg's"). Getoond als "▸ Categorie Ontbijt – alles bekijken".
+// - spotHits: plekken in de gekozen winkel die passen ("gangpad 4", "bij het bier").
+//             Getoond als "▸ Plek Gangpad 4 – wat daar ligt".
+// - own:      eigen producten die passen, meest gekocht eerst (dan A–Z).
+// - catalog:  artikelen uit de ken-ik-al-lijst die passen en die je nog niet hebt,
+//             in de volgorde van rankMatches (beste naam-match eerst).
+// - cats:     in welke categorieën de treffers zitten, met aantallen: de filterchips
+//             "Groente 6". Dat is iets anders dan catHits: hier past het woord op een
+//             product ín de categorie, niet op de categorie zelf.
+// - spelling: niets gevonden? Hooguit 3 namen die één letter verschillen ("komkomer").
+//
+// Hergebruikt: rankMatches/searchProducts/byUseCount/spellingMatches/routeInfo
+// (model.js), searchCatalog/brandCat/CATALOG (catalog.js), CATEGORIES (categories.js).
+import * as m from './model.js';
+import { CATALOG, searchCatalog, brandCat } from './catalog.js';
+import { CATEGORIES, OTHER, category } from './categories.js';
+
+const REAL_CATS = CATEGORIES.filter((c) => c.id !== OTHER);
+
+// Categorieën die zelf passen: de naam (of een woord van de naam) begint met de
+// tekst, vanaf 3 letters ("ontb" → Ontbijt, "vlees" → Vlees en Vleeswaren), of de
+// tekst is een merk. Zoekwoorden van een categorie (sla, hagelslag) tellen hier
+// niet: die vind je als product, en de categorie dan via de chips.
+export function matchingCategories(text) {
+  const q = m.fold(text);
+  if (q.length < 3) return [];
+  const starts = (s) => { const f = m.fold(s); return f.startsWith(q) || f.split(' ').some((w) => w.startsWith(q)); };
+  const out = REAL_CATS.filter((c) => starts(c.name));
+  const b = brandCat(text);
+  if (b && !out.some((c) => c.id === b)) out.push(category(b));
+  return out;
+}
+
+// Plekken in de winkel die passen: naam begint met de tekst, of bevat hem (vanaf 3
+// letters). Zonder winkel: geen.
+export function matchingSpots(state, storeId, text) {
+  const store = storeId && state.stores[storeId];
+  const q = m.fold(text);
+  if (!store || !q) return [];
+  return (store.spots || []).filter((sp) => {
+    const f = m.fold(sp.name);
+    return f.startsWith(q) || f.split(' ').some((w) => w.startsWith(q)) || (q.length >= 3 && f.includes(q));
+  });
+}
+
+// Alle eigen (niet verwijderde) producten.
+const ownProducts = (state) => m.searchProducts(state, '');
+
+// Aantallen per categorie over een rij treffers ({ cat }), meeste eerst, dan routevolgorde.
+function countCats(hits) {
+  const n = new Map();
+  for (const x of hits) { const id = x.cat || OTHER; n.set(id, (n.get(id) || 0) + 1); }
+  return [...n].map(([id, count]) => ({ id, n: count }))
+    .sort((a, b) => b.n - a.n || category(a.id).route - category(b.id).route);
+}
+
+// Zoeken op de Zoeken-pagina. Lege tekst → null (de pagina toont dan het begin).
+export function searchAll(state, text, storeId = null) {
+  if (!m.fold(text)) return null;
+  const all = ownProducts(state);
+  const own = m.byUseCount(m.searchProducts(state, text));
+  const ownNames = new Set(all.map((p) => m.norm(p.name)));
+  const catalog = searchCatalog(text, ownNames);
+  const spotHits = matchingSpots(state, storeId, text)
+    .map((spot) => ({ spot, n: atSpot(state, storeId, spot.id).length }));
+  const spelling = own.length || catalog.length ? []
+    : m.spellingMatches([...all, ...CATALOG.filter((c) => !ownNames.has(m.norm(c.name)))], text).slice(0, 3);
+  return {
+    catHits: matchingCategories(text).map((c) => ({ cat: c, n: inCategory(state, c.id).count })),
+    spotHits,
+    own,
+    catalog,
+    cats: countCats([...own, ...catalog]),
+    spelling,
+  };
+}
+
+// Alles uit één categorie: eigen producten (meest gekocht eerst) en de artikelen
+// uit de ken-ik-al-lijst die je nog niet hebt (A–Z).
+export function inCategory(state, catId) {
+  const all = ownProducts(state);
+  const ownNames = new Set(all.map((p) => m.norm(p.name)));
+  const own = m.byUseCount(all.filter((p) => (p.cat || OTHER) === catId));
+  const catalog = CATALOG.filter((c) => c.cat === catId && !ownNames.has(m.norm(c.name)))
+    .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+  return { own, catalog, count: own.length + catalog.length };
+}
+
+// Eigen producten die in de winkel op deze plek liggen (of daar verwacht worden,
+// zelfde bron als de labels: routeInfo), meest gekocht eerst.
+export function atSpot(state, storeId, spotId) {
+  if (!storeId || !spotId) return [];
+  const known = m.knownPlaces(state, storeId);
+  return m.byUseCount(ownProducts(state).filter((p) => m.routeInfo(state, storeId, p.id, known).spotId === spotId));
+}
+
+// Filteren op een gekozen chip: alleen treffers in die categorie (null = alles).
+export function filterByCat(hits, catId) {
+  return catId ? hits.filter((x) => (x.cat || OTHER) === catId) : hits;
+}
