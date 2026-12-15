@@ -63,7 +63,6 @@
 
     <section id="view-shop" class="view" hidden>
       <div id="shop-stores" class="store-bar"></div>
-      <button id="manage-stores" type="button" class="link-btn">Winkels en plekken instellen</button>
       <!-- Route vastleggen (manier B): tik aan waar je staat; wat je afvinkt, krijgt die plek.
            Getekend door renderSpotBar in app.js. De uitleg (.route-more) staat er tot je
            in dit bezoek iets afvinkt; daarna blijven de plekken en stap 2 staan. -->
@@ -71,6 +70,8 @@
         <button id="spot-mode" type="button" class="link-btn">📍 Route vastleggen</button>
         <button type="button" class="link-btn help-btn" data-help aria-label="Hoe werkt de volgorde?" title="Hoe werkt de volgorde?">ⓘ</button>
       </div>
+      <!-- Meetpunt: is dit boven uit beeld gescrold, dan wordt de balk compact (app.js). -->
+      <div id="spot-bar-sentinel" aria-hidden="true"></div>
       <div id="spot-bar" class="spot-bar" hidden>
         <h3 class="route-title">Route vastleggen</h3>
         <p class="route-step route-more">1. Tik aan waar je nu staat, of voeg een nieuwe plek toe.</p>
@@ -141,7 +142,7 @@
       </section>
       </div>
 
-      <!-- Je producten: Nakijken (openTodo), Jouw producten (openProducts) en Categorieën nalopen (openReview), zie app.js. -->
+      <!-- Jouw producten: Dubbele producten (openDups), Nakijken (openTodo), Producten (openProducts) en Categorieën nalopen (openReview), zie app.js. -->
       <div id="group-products" class="settings-group products" data-key="group-products">
         <h2 class="group-title"><span aria-hidden="true">🧺</span> Producten</h2>
       <!-- Twee onderdelen, elk een eigen paneel met kop: je producten (altijd open)
@@ -149,11 +150,13 @@
            zonder koppeling, zie ui-settings.js).
            Nakijken (N): alleen als er producten met todo zijn (na plakken). -->
       <section class="panel fixed" data-key="products">
-        <h2 class="panel-title">Je producten</h2>
+        <h2 class="panel-title">Jouw producten</h2>
         <p class="hint">Zoek, wijzig of verwijder een product. Of loop na waar elk product op lijkt: dan weet ik beter waar het in de winkel ligt.</p>
         <div class="products-actions">
+          <!-- Alleen zichtbaar als er dubbele producten zijn (renderProductButtons). -->
+          <button id="dups-open" type="button" hidden>Dubbele producten</button>
           <button id="todo-open" type="button" class="primary" hidden>Nakijken</button>
-          <button id="products-open" type="button">Jouw producten</button>
+          <button id="products-open" type="button">Producten</button>
           <button id="review-open" type="button">Categorieën nalopen…</button>
         </div>
       </section>
@@ -359,11 +362,25 @@
     </form>
   </dialog>
 
-  <!-- Jouw producten (⚙ → Producten): al je producten A–Z, zoeken, ✎ = Wijzigen
+  <!-- Dubbele producten (⚙ → Producten): per paar een kaart met Houd 1 / Houd 2 /
+       Beide. Een keuze geldt meteen, met Terugzetten in de melding (app.js, openDups). -->
+  <dialog id="dups-dialog" class="sheet products-sheet" aria-label="Dubbele producten">
+    <div class="sheet-body">
+      <h2 class="sheet-title">Dubbele producten <span id="dups-count" class="count"></span></h2>
+      <p class="hint">Deze producten lijken hetzelfde. Kies welke je houdt: de andere gaat erin op (aantal keer gekocht, plekken en foto gaan mee). Zijn het echt twee producten, kies dan <i>Beide</i>; dan vraag ik het niet meer.</p>
+      <ul id="dups-list" class="list products-list dups-list"></ul>
+      <p id="dups-empty" class="hint" hidden>Geen dubbele producten meer.</p>
+      <div class="dialog-actions"><button type="button" id="dups-close">Sluiten</button></div>
+    </div>
+  </dialog>
+
+  <!-- Jouw producten (⚙ → Producten): al je producten (Vaak/A–Z/Plek), zoeken, ✎ = Wijzigen
        (daar ook Product verwijderen). Bottom sheet op volle hoogte (app.js). -->
   <dialog id="products-dialog" class="sheet products-sheet" aria-label="Jouw producten">
     <div class="sheet-body">
       <h2 class="sheet-title">Jouw producten <span id="products-count" class="count"></span></h2>
+      <!-- Zelfde sorteerkeuze als het paneel Jouw producten (één instelling, app.js). -->
+      <div class="products-sort-row"><span class="seg" id="products-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="freq" title="Vaakst gekocht eerst">Vaak</button><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle" title="Op volgorde van de plekken in de winkel">Plek</button></span></div>
       <input id="products-q" class="cat-q" type="search" placeholder="Zoek in je producten" autocomplete="off" autocapitalize="off" aria-label="Zoek in je producten">
       <ul id="products-list" class="list products-list"></ul>
       <p id="products-empty" class="hint" hidden>Nog geen producten. Typ iets in de zoekbalk of plak je lijst.</p>

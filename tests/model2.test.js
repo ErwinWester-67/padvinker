@@ -539,3 +539,67 @@ test('maaltijdmix: mix voor ovenschotel, Kruiden voor zakjes, "Groente mix" blij
   assert.deepEqual(guessCats('Groente mix 450 gram'), ['groente-fruit']);
   assert.equal(searchCategories('mix')[0].id, 'kruiden');
 });
+
+test('byUseCount / previouslyUsed: vaakst gekocht eerst, bij gelijk aantal A–Z', () => {
+  const s = m.newState();
+  const c = m.addProduct(s, { name: 'Citroen' });
+  const a = m.addProduct(s, { name: 'appel' });
+  const b = m.addProduct(s, { name: 'Brood' });
+  const d = m.addProduct(s, { name: 'Dille' });
+  m.updateProduct(s, d.id, { useCount: 3 });
+  // lastUsedAt telt niet meer mee: alleen aantal, dan naam.
+  m.updateProduct(s, c.id, { lastUsedAt: 999 });
+  assert.deepEqual(m.byUseCount([c, a, b, d]).map((p) => p.name), ['Dille', 'Appel', 'Brood', 'Citroen']);
+  m.addToList(s, b.id);
+  assert.deepEqual(m.previouslyUsed(s).map((p) => p.name), ['Dille', 'Appel', 'Citroen']);
+});
+
+test('findDuplicates: zelfde woorden, meervoud of één tikfout; niet als de ene naam in de andere zit', () => {
+  const s = m.newState();
+  const aa = m.addProduct(s, { name: 'AA batterijen' });
+  const ba = m.addProduct(s, { name: 'Batterijen AA' });
+  m.addProduct(s, { name: 'Aarbeien saus voor ijs' });
+  m.addProduct(s, { name: 'Aardbeien saus voor ijs' });
+  m.addProduct(s, { name: 'Uien' });
+  m.addProduct(s, { name: 'Uien (rode)' });
+  m.updateProduct(s, ba.id, { useCount: 2 });
+  const pairs = m.findDuplicates(s).map((d) => `${d.a.name} | ${d.b.name}`);
+  assert.deepEqual(pairs, ['Aarbeien saus voor ijs | Aardbeien saus voor ijs', 'Batterijen AA | AA batterijen']);
+  // Beide houden: komt niet terug; terugzetten: wel weer.
+  m.markNotDuplicate(s, aa.id, ba.id);
+  assert.equal(m.findDuplicates(s).length, 1);
+  m.markNotDuplicate(s, aa.id, ba.id, false);
+  assert.equal(m.findDuplicates(s).length, 2);
+  assert.equal(s.products[aa.id].notDup, undefined, 'geen lege notDup in de data');
+});
+
+test('mergeProducts + undoMerge: teller opgeteld, lijst en plek over, terugzetten', () => {
+  const s = m.newState();
+  const st = m.addStore(s, 'Jumbo');
+  const sp = m.addSpot(s, st.id, 'Groente');
+  const keep = m.addProduct(s, { name: 'Aardbeien saus voor ijs' });
+  const drop = m.addProduct(s, { name: 'Aarbeien saus voor ijs', imageId: 'img1' });
+  m.updateProduct(s, keep.id, { useCount: 2 });
+  m.updateProduct(s, drop.id, { useCount: 3 });
+  m.setProductSpot(s, st.id, drop.id, sp.id);
+  const item = m.addToList(s, drop.id);
+  const rec = m.mergeProducts(s, keep.id, drop.id);
+  assert.equal(s.products[drop.id].deleted, true);
+  assert.equal(s.products[keep.id].useCount, 5);
+  assert.equal(s.products[keep.id].imageId, 'img1');
+  assert.equal(s.list[item.id].productId, keep.id);
+  assert.equal(m.getPlacement(s, st.id, keep.id).spotId, sp.id);
+  m.undoMerge(s, rec);
+  assert.equal(s.products[drop.id].deleted, undefined);
+  assert.equal(s.products[keep.id].useCount, 2);
+  assert.equal(s.products[keep.id].imageId, null);
+  assert.equal(s.list[item.id].productId, drop.id);
+  assert.equal(m.getPlacement(s, st.id, keep.id).spotId, null);
+  // Staat het behouden product al open op de lijst, dan vervalt de regel van de ander.
+  const k2 = m.addToList(s, keep.id);
+  const rec2 = m.mergeProducts(s, keep.id, drop.id);
+  assert.equal(s.list[item.id].deleted, true);
+  assert.equal(s.list[k2.id].deleted, undefined);
+  m.undoMerge(s, rec2);
+  assert.equal(s.list[item.id].deleted, undefined);
+});

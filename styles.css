@@ -66,8 +66,8 @@ main { max-width: 720px; margin: 0 auto; padding: 12px 12px calc(88px + env(safe
 }
 .tagline { margin: 2px 0 0; text-align: center; font-size: var(--fs-small); opacity: .85; }
 .topbar-btn {
-  position: absolute; right: 4px; top: calc(env(safe-area-inset-top) + 2px); width: 48px; height: 48px; padding: 0;
-  border: 0; background: none; color: #fff; font-size: 30px; line-height: 48px; border-radius: 10px;
+  position: absolute; right: 4px; top: calc(env(safe-area-inset-top) + 6px); width: 56px; height: 56px; padding: 0;
+  border: 0; background: none; color: #fff; font-size: 40px; line-height: 56px; border-radius: 12px;
 }
 .topbar-btn:active { background: rgb(255 255 255 / .15); }
 .topbar h1 { margin: 0; font-size: var(--fs-title); display: flex; align-items: center; justify-content: center; gap: 10px; }
@@ -285,22 +285,29 @@ textarea {
 .imp-row .imp-name { font-size: calc(var(--fs-body) + 1px); }
 .imp-row.off .imp-name { color: var(--muted); text-decoration: line-through; }
 .imp-top { display: flex; align-items: center; gap: 8px; }
-/* Overslaan: klein grijs tekstknopje rechtsboven op de kaart (offBtn in app.js). */
-.imp-off { padding: 2px 0; font-size: var(--fs-small); font-weight: 400; color: var(--muted); }
-.imp-row .imp-cat .link-btn { padding: 0 2px; font-size: inherit; }
+/* Weghalen: kleine pil met licht rode rand rechtsboven op de kaart (removeBtn in app.js). */
+.imp-off { flex: none; }
 .imp-name { flex: 1; font-weight: 600; }
-/* Vaste regel onder de naam: "Categorie: Vegetarisch · wijzig" (impRow in app.js). */
-.imp-cat { margin: -4px 0 0; font-size: var(--fs-small); color: var(--muted); }
-.imp-cat b { font-weight: 600; color: var(--text); }
-.imp-cat .link-btn { padding: 0 2px; font-size: inherit; }
+/* Rijen op een kaart (impLine in app.js): label links in een vaste kolom, zodat
+   Categorie / Lijkt op / Naam netjes onder elkaar beginnen; inhoud rechts. */
+.imp-line { display: grid; grid-template-columns: 5.2em 1fr; gap: 8px; align-items: baseline; font-size: var(--fs-small); color: var(--muted); }
+.imp-label { padding-top: 5px; }
+.imp-val { min-width: 0; }
+.imp-val b { font-weight: 600; color: var(--text); }
+.imp-line .chips { gap: 6px; }
+.imp-line .chip { padding: 5px 10px; }
+/* Kleine pil voor klikbare dingen op een kaart (wijzig, Terugzetten, Weghalen). */
+.pill-sm {
+  display: inline-block; padding: 3px 10px; border-radius: 999px; font: inherit; font-size: var(--fs-small);
+  line-height: 1.4; border: 1px solid var(--line); background: var(--card); color: var(--brand-text); cursor: pointer;
+}
+.pill-sm.danger { border-color: #e8a6a2; color: #b3261e; }
+@media (prefers-color-scheme: dark) { .pill-sm.danger { border-color: #8a3b36; color: #f2a19b; } }
 /* Grijze regel "Niets gekozen: …" onder de knopjes (doubtNote in app.js). */
 .imp-doubt { margin: 0; }
 .imp-doubt b { font-weight: 600; }
 .imp-chips { margin: 0; }
 .chip.ghost { border-style: dashed; color: var(--muted); }
-/* Naamregel onder de titel: "Geplakt: … · ⇄ gebruiken" (nameLine in app.js).
-   Zelfde stijl als de categorieregel (.imp-cat); geen eigen marge nodig. */
-.imp-name-line + .imp-cat { margin-top: 0; }
 .imp-search {
   width: 100%; padding: 8px 10px; font: inherit; font-size: var(--fs-body); border-radius: 10px;
   border: 1px solid var(--line); background: var(--bg); color: var(--text); margin-bottom: 6px;
@@ -405,7 +412,6 @@ textarea {
   margin: 2px 4px 12px; font-size: var(--fs-title); font-weight: 700;
   display: flex; align-items: center; gap: 8px;
 }
-#manage-stores { display: block; margin: -4px 0 8px auto; }
 .settings-group.stores .primary { background: var(--shop); border-color: var(--shop); }
 .settings-group.stores .link-btn, #view-shop .link-btn { color: var(--shop-text); }
 
@@ -769,6 +775,16 @@ dialog.like-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-ins
 .route-spots { margin: 0; }
 .spot-bar .inline-form { margin: 0; }
 .spot-bar .inline-form input { background: var(--bg); }
+/* Compact (gescrold, zie IntersectionObserver in app.js): alleen de plekken op
+   één regel om te vegen, en "+" zonder tekst. Een open invulveld blijft staan. */
+#spot-bar-sentinel { height: 1px; }
+.spot-bar.compact { gap: 6px; padding: 6px 8px; }
+.spot-bar.compact .route-title, .spot-bar.compact .route-step, .spot-bar.compact .hint { display: none; }
+.spot-bar.compact .route-spots { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; }
+.spot-bar.compact .route-spots::-webkit-scrollbar { display: none; }
+.spot-bar.compact .route-spots .chip { flex: none; padding: 6px 10px; white-space: nowrap; }
+.spot-bar.compact .chip-text { display: none; }
+.spot-bar.compact .route-add { font-weight: 700; padding: 6px 12px; }
 .move-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 .move-hint { flex-basis: 100%; font-size: var(--fs-small); color: var(--muted); }
 .move-bar select { flex: 1; min-width: 0; }
@@ -830,6 +846,7 @@ dialog.products-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area
 .products-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .products-list { overflow-y: auto; min-height: 0; flex: 1; margin: 0; border-top: 1px solid var(--line); }
 .products-list .product-row { cursor: default; }
+.products-sort-row { display: flex; justify-content: flex-end; margin: 0 0 8px; } /* Vaak | A–Z | Plek rechts boven de lijst */
 /* Melding onderin (popover), boven de tabbalk. */
 .toast {
   position: fixed; inset: auto 12px calc(var(--tabbar-h, 64px) + 12px) 12px; margin: 0 auto; max-width: 520px;
@@ -843,3 +860,15 @@ dialog.products-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area
 .dialog-count { margin-right: auto; align-self: center; font-size: var(--fs-small); color: var(--muted); }
 .dialog-count[hidden] { display: none; }
 .products-sheet .dialog-actions { margin-top: 0; }
+
+/* ---------- Dubbele producten (⚙ → Producten, renderDups in app.js) ---------- */
+/* Kaart per paar: 1 en 2 onder elkaar met een nummerbolletje, pillen eronder. */
+.dups-list { display: flex; flex-direction: column; gap: 10px; padding: 10px 2px; border-top: 1px solid var(--line); }
+.dup-side { display: flex; align-items: flex-start; gap: 10px; }
+.dup-num {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; margin-top: 1px;
+  background: var(--bg); border: 1px solid var(--line); color: var(--muted);
+  font-size: var(--fs-small); font-weight: 700; line-height: 20px; text-align: center;
+}
+.dup-side .name { display: flex; flex-direction: column; min-width: 0; }
+.dup-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 32px; }

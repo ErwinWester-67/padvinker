@@ -19,6 +19,8 @@
 // todo       (optioneel) true = "nog nakijken": bij het plakken toegevoegd met
 //            Padvinkers beste gok (Klopt dit? / Niet gevonden). Weg zodra de
 //            gebruiker het product nakijkt (✓ Klopt of Opslaan). Zie todoProducts().
+// notDup     (optioneel) ids van producten die op dit product lijken maar volgens
+//            de gebruiker geen dubbel zijn ("Beide"). Zie findDuplicates().
 // store      Een winkel: { name, spots }. (catSpot: alleen nog in oude data, zie schema 3.)
 // spot       Een plek in een winkel: een gangpad, maar ook de kassa, de slagerij
 //            of een koelwand. In de UI heet dit "Plek"; de gebruiker kiest de naam
@@ -182,6 +184,112 @@ export function restoreProduct(state, id, itemIds = [], t = Date.now()) {
     if (i) { delete i.deleted; i.updatedAt = t; }
   }
   return p;
+}
+
+// ---------- Dubbele producten (⚙ → Producten → Dubbele producten) ----------
+// Twee producten zijn "dubbel" als hun naam na dupKey gelijk is (dezelfde woorden
+// in een andere volgorde, meervoud of verkleinwoord: "AA batterijen" = "Batterijen
+// AA"), of op één tikfout na gelijk (alleen bij 6+ letters: "Aarbeien saus voor
+// ijs" = "Aardbeien saus voor ijs"). Bewust streng: "Uien" en "Uien (rode)" zijn
+// geen dubbel. Paren die de gebruiker als "Beide" heeft gehouden, staan in
+// product.notDup (lijst met ids van het andere product) en komen niet terug.
+
+// Sleutel om te vergelijken: elk woord gevouwen (fold), verkleinwoord eraf
+// (wordVariants), meervoud eraf (stem), op alfabet en aan elkaar.
+export function dupKey(name) {
+  return fold(name).split(' ').filter(Boolean).map((w) => stem(wordVariants(w).at(-1))).sort().join('');
+}
+
+const isNotDup = (a, b) => (a.notDup || []).includes(b.id) || (b.notDup || []).includes(a.id);
+
+// Alle dubbele paren [{ a, b }]: a = het product dat het vaakst gekocht is (bij
+// gelijk aantal de eerste op naam), zodat "Houd 1" meestal de goede keus is.
+// Gesorteerd op de naam van a.
+export function findDuplicates(state) {
+  const ps = live(state.products).map((p) => ({ p, k: dupKey(p.name) }));
+  const out = [];
+  for (let i = 0; i < ps.length; i++) {
+    for (let j = i + 1; j < ps.length; j++) {
+      const x = ps[i], y = ps[j];
+      const same = x.k === y.k || (Math.min(x.k.length, y.k.length) >= 6 && oneEditApart(x.k, y.k));
+      if (!same || isNotDup(x.p, y.p)) continue;
+      const [a, b] = byUseCount([x.p, y.p]);
+      out.push({ a, b });
+    }
+  }
+  return out.sort((u, v) => u.a.name.localeCompare(v.a.name, 'nl'));
+}
+
+// Samenvoegen: keepId blijft (met zijn naam, categorie en lijkt op), dropId
+// verdwijnt. Wat dropId had, gaat over naar keepId:
+// - useCount ("× gekocht") wordt opgeteld;
+// - foto: alleen als keepId er nog geen heeft;
+// - lijstregels: verhuizen naar keepId; staat keepId al open op de lijst, dan
+//   vervalt de open regel van dropId (anders twee keer hetzelfde op de lijst);
+// - plekken per winkel: alleen voor winkels waar keepId nog geen plek heeft.
+// Geeft een record terug voor undoMerge (Terugzetten), of null.
+export function mergeProducts(state, keepId, dropId, t = Date.now()) {
+  const keep = state.products[keepId];
+  const drop = state.products[dropId];
+  if (!keep || !drop || keepId === dropId) return null;
+  const rec = { keepId, dropId, keepBefore: { useCount: keep.useCount || 0, imageId: keep.imageId ?? null }, list: [], placements: [] };
+  const keepOpen = live(state.list).some((i) => i.productId === keepId && !i.checked);
+  for (const i of live(state.list)) {
+    if (i.productId !== dropId) continue;
+    if (keepOpen && !i.checked) {
+      rec.list.push({ id: i.id, how: 'deleted' });
+      Object.assign(i, { deleted: true, updatedAt: t });
+    } else {
+      rec.list.push({ id: i.id, how: 'moved' });
+      Object.assign(i, { productId: keepId, updatedAt: t });
+    }
+  }
+  for (const pl of Object.values(state.placement)) {
+    if (pl.productId !== dropId) continue;
+    const k = pkey(pl.storeId, keepId);
+    const cur = state.placement[k];
+    if (cur && (cur.spotId || cur.pos != null)) continue; // keepId heeft hier al een plek
+    rec.placements.push({ k, before: cur ? { ...cur } : null });
+    state.placement[k] = { storeId: pl.storeId, productId: keepId, spotId: pl.spotId ?? null, pos: pl.pos ?? null, updatedAt: t };
+  }
+  updateProduct(state, keepId, {
+    useCount: (keep.useCount || 0) + (drop.useCount || 0),
+    imageId: keep.imageId || drop.imageId || null,
+  }, t);
+  deleteProduct(state, dropId, t);
+  return rec;
+}
+
+// Terugzetten na mergeProducts: beide producten weer zoals ze waren.
+// Een plek die erbij kwam, wordt weer leeg (spotId en pos null): een leeg record
+// in plaats van weggooien, zodat de sync het ook op andere telefoons ziet.
+export function undoMerge(state, rec, t = Date.now()) {
+  if (!rec) return;
+  updateProduct(state, rec.keepId, rec.keepBefore, t);
+  for (const { id, how } of rec.list) {
+    const i = state.list[id];
+    if (!i) continue;
+    if (how === 'deleted') delete i.deleted;
+    else i.productId = rec.dropId;
+    i.updatedAt = t;
+  }
+  for (const { k, before } of rec.placements) {
+    state.placement[k] = before ? { ...before, updatedAt: t } : { ...state.placement[k], spotId: null, pos: null, updatedAt: t };
+  }
+  restoreProduct(state, rec.dropId, [], t);
+}
+
+// "Beide" houden: onthouden dat a en b geen dubbel zijn (bij allebei, zodat het
+// ook na een sync klopt). on = false haalt het weer weg (Terugzetten).
+export function markNotDuplicate(state, aId, bId, on = true, t = Date.now()) {
+  for (const [x, y] of [[aId, bId], [bId, aId]]) {
+    const p = state.products[x];
+    if (!p) continue;
+    const set = new Set(p.notDup || []);
+    if (on) set.add(y); else set.delete(y);
+    updateProduct(state, x, { notDup: [...set] }, t);
+    if (!p.notDup.length) delete p.notDup;
+  }
 }
 
 // Producten die nog nagekeken moeten worden (todo), op naam (A–Z).
@@ -379,14 +487,18 @@ export function qtySuggestions(product, defaults = [], max = 8) {
   }).slice(0, max);
 }
 
+// Sortering "Vaak": eerst wat je het vaakst kocht (useCount), bij gelijk aantal
+// A–Z. Zo is een verse import (alles 0× of 1×) gewoon alfabetisch. Nieuwe array.
+export function byUseCount(products) {
+  return [...products].sort((a, b) =>
+    (b.useCount || 0) - (a.useCount || 0) || a.name.localeCompare(b.name, 'nl'));
+}
+
 // Je eigen artikelen die nu niet op de lijst staan (ook niet in het mandje),
-// vaakst gebruikt eerst; ook geïmporteerde artikelen die nog nooit op de lijst stonden.
+// op "Vaak" (byUseCount); ook geïmporteerde artikelen die nog nooit op de lijst stonden.
 export function previouslyUsed(state) {
   const onList = new Set(live(state.list).map((i) => i.productId));
-  return live(state.products)
-    .filter((p) => !onList.has(p.id))
-    .sort((a, b) => (b.useCount || 0) - (a.useCount || 0) ||
-      (b.lastUsedAt || 0) - (a.lastUsedAt || 0) || a.name.localeCompare(b.name, 'nl'));
+  return byUseCount(live(state.products).filter((p) => !onList.has(p.id)));
 }
 
 export function updateItem(state, id, changes, t = Date.now()) {

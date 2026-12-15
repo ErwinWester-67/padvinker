@@ -291,11 +291,12 @@ function renderSpotBar(storeId) {
         if (visit.routeForm) $('#route-name').focus();
       },
     }, sp.name)),
-    h('button', { type: 'button', class: 'chip ghost', onclick: () => {
+    // In de compacte balk (gescrold) alleen "+": de tekst zit in .chip-text.
+    h('button', { type: 'button', class: 'chip ghost route-add', 'aria-label': 'Nieuwe plek', onclick: () => {
       visit.routeForm = visit.routeForm === 'new' ? null : 'new';
       render();
       if (visit.routeForm) $('#route-name').focus();
-    } }, '+ Nieuwe plek'));
+    } }, '+', h('span', { class: 'chip-text' }, ' Nieuwe plek')));
   // Invulveld: nieuwe plek (leeg, Toevoegen) of naam aanpassen (ingevuld, Bewaren).
   const form = visit.routeForm;
   $('#route-form').hidden = !form;
@@ -309,6 +310,35 @@ function renderSpotBar(storeId) {
     : []));
   $('#route-here').hidden = !cur;
   for (const el of document.querySelectorAll('#spot-bar .route-more')) el.hidden = visit.assigned.length > 0;
+  updateSpotBarCompact(); // al gescrold bij het tekenen (bijv. na afvinken)
+  showActiveSpot();
+}
+
+// Compacte balk: zodra je naar beneden scrolt (het meetpunt vlak boven de balk is
+// boven uit beeld), krijgt #spot-bar de class compact. Dan staan alleen de plekken
+// er nog, op één regel om te vegen, en "+" zonder tekst (zie styles.css). Zo neemt
+// de balk onderweg weinig ruimte in; bovenaan zie je weer de uitleg.
+// Een gewone scroll-listener (passive): het meetpunt verschuift niet als de balk
+// kleiner wordt, dus geen heen-en-weer springen.
+function updateSpotBarCompact() {
+  const bar = $('#spot-bar');
+  const compact = !bar.hidden && $('#spot-bar-sentinel').getBoundingClientRect().top < 0;
+  if (compact === bar.classList.contains('compact')) return;
+  bar.classList.toggle('compact', compact);
+  showActiveSpot();
+}
+window.addEventListener('scroll', updateSpotBarCompact, { passive: true });
+
+// In de compacte balk staan de plekken op één regel: schuif de plek waar je nu
+// staat in beeld (alleen zijwaarts, de pagina zelf scrolt niet mee).
+function showActiveSpot() {
+  const row = $('#route-spots');
+  const on = row.querySelector('.chip.on');
+  if (!on || !$('#spot-bar').classList.contains('compact')) return;
+  const left = on.offsetLeft - row.offsetLeft;
+  if (left < row.scrollLeft || left + on.offsetWidth > row.scrollLeft + row.clientWidth) {
+    row.scrollLeft = Math.max(0, left - 8);
+  }
 }
 $('#spot-mode').addEventListener('click', () => { setSpotMode(!spotMode()); changed(); });
 // Toevoegen: nieuwe plek direct na de huidige (leeg = "Plek N"), en daar sta je
@@ -425,14 +455,6 @@ function renderStoreBar(el) {
       onclick: () => setStoreId(s.id),
     }, s.name))));
 }
-// Winkels en gangpaden stel je in bij Instellingen; terug brengt je naar de winkel.
-$('#manage-stores').addEventListener('click', () => {
-  openBox('#group-stores');
-  stores.open();
-  viewBeforeSettings = 'shop';
-  showView('settings');
-  window.scrollTo(0, 0);
-});
 
 // Samenvatting van de vastgelegde plekken (#visit-summary in index.html).
 // recs = per product de laatste toewijzing van dit bezoek.
@@ -872,17 +894,19 @@ function pickRow({ productId, name, sub, imageId, extra, onPick }) {
 // ---------- Jouw producten: aanvinken zet het op de lijst ----------
 // Altijd de hele lijst: anders sorteert Gangpad maar een deel.
 
-// Sorteren van Jouw producten: Vaak (standaard), A–Z of Gangpad (per apparaat).
+// Sorteren van Jouw producten: Vaak (standaard), A–Z of Plek (per apparaat).
+// Eén instelling voor het paneel én het venster (⚙ → Producten → Jouw producten).
 const HISTORY_SORT_KEY = 'padvinker.historySort';
-for (const b of document.querySelectorAll('#history-sort button')) {
+for (const b of document.querySelectorAll('#history-sort button, #products-sort button')) {
   b.addEventListener('click', () => { localStorage.setItem(HISTORY_SORT_KEY, b.dataset.sort); render(); });
 }
 
-function renderHistory() {
-  const storeId = shopStoreId();
+// Welke sortering geldt nu ('freq' | 'az' | 'aisle'), en zet de knoppen in groep
+// sel goed (aan/uit; Plek kan pas als er een winkel is).
+function sortChoice(sel, storeId) {
   let sort = localStorage.getItem(HISTORY_SORT_KEY) || 'freq';
   if (sort === 'aisle' && !storeId) sort = 'freq';
-  for (const b of document.querySelectorAll('#history-sort button')) {
+  for (const b of document.querySelectorAll(`${sel} button`)) {
     b.classList.toggle('on', b.dataset.sort === sort);
     b.setAttribute('aria-pressed', String(b.dataset.sort === sort));
     if (b.dataset.sort === 'aisle') {
@@ -890,19 +914,34 @@ function renderHistory() {
       b.title = storeId ? `Op volgorde van de plekken in ${state.stores[storeId].name}` : 'Maak eerst een winkel aan (Instellingen)';
     }
   }
-  let all = m.previouslyUsed(state);
-  if (sort === 'az') all = [...all].sort((a, b) => a.name.localeCompare(b.name, 'nl'));
-  const prev = all;
+  return sort;
+}
+
+// Producten sorteren en als rijen tekenen: Vaak = vaakst gekocht, dan A–Z
+// (m.byUseCount); A–Z; Plek = routevolgorde met een tussenregel per plek.
+function sortedRows(products, sort, storeId, row) {
+  if (sort === 'aisle') {
+    return withAisleSeps(m.sortForStore(state, storeId, products.map((p) => ({ productId: p.id, product: p }))), storeId, (i) => row(i.product));
+  }
+  const list = sort === 'az' ? [...products].sort((a, b) => a.name.localeCompare(b.name, 'nl')) : m.byUseCount(products);
+  return list.map(row);
+}
+
+// "3× gekocht" rechts in een rij (alleen als het er minstens één keer was).
+const boughtText = (p) => (p.useCount ? h('span', { class: 'qty-text', title: 'Zo vaak afgevinkt in de winkel' }, `${p.useCount}× gekocht`) : null);
+
+function renderHistory() {
+  const storeId = shopStoreId();
+  const sort = sortChoice('#history-sort', storeId);
+  const prev = m.previouslyUsed(state);
   $('#history-wrap').hidden = prev.length === 0;
   $('#history-count').textContent = prev.length ? `(${prev.length})` : '';
   const row = (p) => pickRow({
     productId: p.id, name: p.name, sub: labelLine(spotText(state, storeId, p.id)), imageId: p.imageId,
-    extra: p.useCount ? h('span', { class: 'qty-text', title: 'Zo vaak afgevinkt in de winkel' }, `${p.useCount}× gekocht`) : null,
+    extra: boughtText(p),
     onPick: () => { m.addToList(state, p.id); changed(); },
   });
-  $('#history').replaceChildren(...(sort === 'aisle'
-    ? withAisleSeps(m.sortForStore(state, storeId, prev.map((p) => ({ productId: p.id, product: p }))), storeId, (i) => row(i.product))
-    : prev.map(row)));
+  $('#history').replaceChildren(...sortedRows(prev, sort, storeId, row));
 }
 
 // ---------- Plak je boodschappenlijst (importeren) ----------
@@ -1153,16 +1192,16 @@ function renderImport() {
 function removeBtn(r) {
   if (r.removed || !r.product) return null;
   return h('button', {
-    type: 'button', class: 'link-btn imp-off', 'aria-label': `${r.product.name} weghalen`,
+    type: 'button', class: 'pill-sm danger imp-off', 'aria-label': `${r.product.name} weghalen`,
     onclick: () => { r.removed = m.removeProduct(state, r.product.id); changed(); renderImport(); },
   }, 'Weghalen');
 }
 function removedLine(r) {
   if (!r.removed) return null;
-  return h('p', { class: 'imp-cat' }, 'Weggehaald · ', h('button', {
-    type: 'button', class: 'link-btn', 'aria-label': `${r.product.name} terugzetten`,
+  return h('div', { class: 'imp-line' }, h('span', { class: 'imp-label' }, 'Weggehaald'), h('span', { class: 'imp-val' }, h('button', {
+    type: 'button', class: 'pill-sm', 'aria-label': `${r.product.name} terugzetten`,
     onclick: () => { m.restoreProduct(state, r.product.id, r.removed); r.removed = null; changed(); renderImport(); },
-  }, 'Terugzetten'));
+  }, 'Terugzetten')));
 }
 
 // ✓ Klopt (rechtsonder op een kaart met todo): deze ene kaart opslaan zoals hij
@@ -1184,9 +1223,12 @@ function okBtn(r) {
   }, '✓ Klopt'));
 }
 
-// Eén rij bij Klopt dit? / Niet gevonden: titel = de naam die het product krijgt
-// (finalName), eronder de andere naam om te wisselen (nameLine), de categorie,
-// voorstellen als knopjes en zoeken.
+// Eén kaart bij Klopt dit? / Niet gevonden. Titel = de naam die het product
+// krijgt (finalName), met Weghalen. Daaronder rijen met een label ervoor
+// (.imp-line, labels lijnen uit) en kleine pillen voor wat klikbaar is:
+//   Categorie  de categorie die het krijgt (wijzig)
+//   Lijkt op   voorstellen uit de ken-ik-al-lijst als knopjes, en Zoeken…
+//   Naam       alleen als het gekozen voorstel anders heet: beide namen als pil (nameLine)
 function impRow(r) {
   const choose = (item) => { r.pick = r.pick === item ? null : item; r.cat = null; r.own = !sameName(r.name, item); renderImport(); };
   // Zelf een categorie (r.cat). Dan geen product uit de lijst (dat brengt zijn
@@ -1223,14 +1265,19 @@ function impRow(r) {
     // Titel = de naam in je lijst (finalName); weggehaald: de naam van het product.
     h('div', { class: 'imp-top' }, h('span', { class: 'imp-name' }, r.removed ? r.product.name : finalName(r)), removeBtn(r)),
     removedLine(r),
+    // Belangrijkste eerst: welke categorie het product krijgt, en wijzig.
+    r.removed ? null : impLine('Categorie', h('b', {}, c.name), c.guess ? ' (gok)' : '', ' ',
+      h('button', { type: 'button', class: 'pill-sm', onclick: chooseCat, 'aria-label': `Categorie van ${r.name} wijzigen` }, 'wijzig')),
+    // Lijkt op: de voorstellen, en het zoekveld als dat open is (bij Niet gevonden meteen).
+    r.removed ? null : impLine('Lijkt op', chips.length ? h('div', { class: 'chips imp-chips' }, chips) : null, search),
     nameLine(r),
-    // Vaste regel onder de naam: welke categorie het product krijgt, en wijzig.
-    r.removed ? null : h('p', { class: 'imp-cat' }, 'Categorie: ', h('b', {}, c.name), c.guess ? ' (gok)' : '', ' · ',
-      h('button', { type: 'button', class: 'link-btn', onclick: chooseCat, 'aria-label': `Categorie van ${r.name} wijzigen` }, 'wijzig')),
-    r.removed ? null : h('div', { class: 'chips imp-chips' }, chips),
     r.removed || r.pick || r.catChosen || searchOpen ? null : doubtNote(r, c),
-    search,
     okBtn(r));
+}
+
+// Eén rij op een kaart: label links (vaste breedte), inhoud rechts.
+function impLine(label, ...content) {
+  return h('div', { class: 'imp-line' }, h('span', { class: 'imp-label' }, label), h('span', { class: 'imp-val' }, ...content));
 }
 
 // Grijze regel "Niets gekozen" als er voorstellen zijn maar niets aan staat:
@@ -1269,20 +1316,19 @@ function rowCat(r) {
 // als die gekozen is en r.own uit staat, anders de geplakte (of huidige) naam.
 const finalName = (r) => (r.pick && !r.own ? r.pick.name : r.name);
 
-// Grijze regel onder de titel, alleen als er een product gekozen is met een andere
-// naam: de andere naam, met "⇄ gebruiken" om te wisselen (r.own omdraaien).
-//   naam uit de lijst gekozen: "Geplakt: …" (anders "Nu: …");
-//   eigen naam gekozen: "Ken-ik-al-lijst: …".
+// Rij "Naam", alleen als er een voorstel gekozen is met een andere naam: beide
+// namen als pil, de naam die het product krijgt staat aan (= de titel).
+//   eigen (geplakte of huidige) naam → r.own = true;
+//   naam uit de ken-ik-al-lijst → r.own = false.
 // Zo blijft de geplakte naam altijd zichtbaar en met één tik terug te kiezen.
 function nameLine(r) {
   if (r.removed || !r.pick || sameName(r.name, r.pick)) return null;
-  const label = r.own ? 'Ken-ik-al-lijst: ' : r.pasted ? 'Geplakt: ' : 'Nu: ';
-  const other = r.own ? r.pick.name : r.name;
-  return h('p', { class: 'imp-cat imp-name-line' }, label, h('b', {}, other), ' · ',
-    h('button', {
-      type: 'button', class: 'link-btn', 'aria-label': `${other} gebruiken voor ${r.name}`,
-      onclick: () => { r.own = !r.own; renderImport(); },
-    }, '⇄ gebruiken'));
+  const pill = (name, own) => h('button', {
+    type: 'button', class: r.own === own ? 'chip on' : 'chip', 'aria-pressed': String(r.own === own),
+    'aria-label': `Naam ${name} gebruiken`,
+    onclick: () => { if (r.own !== own) { r.own = own; renderImport(); } },
+  }, name);
+  return impLine('Naam', h('div', { class: 'chips imp-chips' }, pill(r.name, true), pill(r.pick.name, false)));
 }
 const sameName = (a, b) => m.compact(a) === m.compact(b.name);
 
@@ -1745,7 +1791,7 @@ function hideToast() {
 }
 
 // ---------- Jouw producten (⚙ → Producten) ----------
-// Al je producten A–Z met zoeken; ✎ opent Wijzigen (daar ook Product verwijderen).
+// Al je producten (Vaak, A–Z of Plek, zoals het paneel) met zoeken; ✎ opent Wijzigen (daar ook Product verwijderen).
 // Na elke wijziging tekent render() de lijst opnieuw (renderProducts).
 const productsDlg = $('#products-dialog');
 const productsQ = $('#products-q');
@@ -1766,26 +1812,88 @@ function renderProducts() {
   const q = m.fold(productsQ.value);
   const shown = q ? all.filter((p) => m.fold(p.name).includes(q) || m.fold(p.like || '').includes(q)) : all;
   const on = onListIds();
+  // Zelfde sorteerkeuze als het paneel (sortChoice); eerst zoeken, dan sorteren.
+  const storeId = shopStoreId();
+  const sort = sortChoice('#products-sort', storeId);
+  const row = (p) => h('li', { class: 'row product-row' }, h('div', { class: 'row-main' },
+    p.imageId ? thumb(p.imageId) : null,
+    h('span', { class: 'name' }, h('span', { class: 'name-text' }, p.name),
+      labelLine(category(p.cat).name, on.has(p.id) ? 'op je lijstje' : '', p.todo ? 'nog nakijken' : '')),
+    sort === 'freq' ? boughtText(p) : null,
+    editBtn(p.id, p.name)));
   $('#products-count').textContent = `(${all.length})`;
   $('#products-empty').hidden = all.length > 0;
   $('#products-list').replaceChildren(...(all.length && !shown.length
     ? [h('li', { class: 'cat-empty' }, `Geen product gevonden met "${productsQ.value.trim()}".`)]
-    : shown.map((p) => h('li', { class: 'row product-row' }, h('div', { class: 'row-main' },
-      p.imageId ? thumb(p.imageId) : null,
-      h('span', { class: 'name' }, h('span', { class: 'name-text' }, p.name),
-        labelLine(category(p.cat).name, on.has(p.id) ? 'op je lijstje' : '', p.todo ? 'nog nakijken' : '')),
-      editBtn(p.id, p.name))))));
+    : sortedRows(shown, sort, storeId, row)));
 }
 
-// Knoppen in ⚙ → Producten: Nakijken (N) alleen als er iets na te kijken is;
-// Jouw producten met het aantal. Bij elke render bijgewerkt.
+// Knoppen in ⚙ → Producten: Dubbele producten (N) en Nakijken (N) alleen als er
+// iets te doen is; Producten met het aantal. Bij elke render bijgewerkt.
 function renderProductButtons() {
   const todo = m.todoProducts(state).length;
   const todoBtn = document.getElementById('todo-open');
   todoBtn.hidden = !todo;
   todoBtn.textContent = `Nakijken (${todo})`;
-  document.getElementById('products-open').textContent = `Jouw producten (${liveProductCount()})`;
+  const dups = duplicates().length;
+  const dupsBtn = document.getElementById('dups-open');
+  dupsBtn.hidden = !dups;
+  dupsBtn.textContent = `Dubbele producten (${dups})`;
+  document.getElementById('products-open').textContent = `Producten (${liveProductCount()})`;
   if (document.getElementById('products-dialog').open) renderProducts();
+  if (dupsDlg.open) renderDups();
+}
+
+// ---------- Dubbele producten (⚙ → Producten) ----------
+// m.findDuplicates vergelijkt elk paar producten (bij 400 producten ~80.000
+// paren). Daarom onthouden zolang de producten niet veranderen: de sleutel is
+// het aantal records plus de laatste updatedAt.
+let dupCache = { key: '', list: [] };
+function duplicates() {
+  const ps = Object.values(state.products);
+  const key = `${ps.length}|${Math.max(0, ...ps.map((p) => p.updatedAt || 0))}`;
+  if (dupCache.key !== key) dupCache = { key, list: m.findDuplicates(state) };
+  return dupCache.list;
+}
+
+const dupsDlg = $('#dups-dialog');
+function openDups() {
+  renderDups();
+  dupsDlg.showModal();
+  dupsDlg.querySelector('.dups-list').scrollTop = 0;
+}
+$('#dups-open').addEventListener('click', openDups);
+$('#dups-close').addEventListener('click', () => dupsDlg.close());
+closeOnBackdrop(dupsDlg);
+
+// Per paar een kaart: 1 en 2 met categorie, × gekocht en "op je lijstje", en
+// de pillen Houd 1 / Houd 2 / Beide. Een keuze geldt meteen (changed) en de
+// melding onderin heeft Terugzetten (undoMerge / markNotDuplicate uit).
+function renderDups() {
+  const list = duplicates();
+  const on = onListIds();
+  $('#dups-count').textContent = list.length ? `(${list.length})` : '';
+  $('#dups-empty').hidden = list.length > 0;
+  const side = (p, n) => h('div', { class: 'dup-side' }, h('span', { class: 'dup-num', 'aria-hidden': 'true' }, n),
+    h('span', { class: 'name' }, h('span', { class: 'name-text' }, p.name),
+      labelLine(category(p.cat).name, `${p.useCount || 0}× gekocht`, on.has(p.id) ? 'op je lijstje' : '')));
+  const keep = (p, other) => {
+    const rec = m.mergeProducts(state, p.id, other.id);
+    changed();
+    showToast(`Samengevoegd: ${p.name}.`, 'Terugzetten', () => { m.undoMerge(state, rec); changed(); });
+  };
+  const both = (a, b) => {
+    m.markNotDuplicate(state, a.id, b.id);
+    changed();
+    showToast('Allebei gehouden.', 'Terugzetten', () => { m.markNotDuplicate(state, a.id, b.id, false); changed(); });
+  };
+  const pill = (text, label, onclick) => h('button', { type: 'button', class: 'pill-sm', 'aria-label': label, onclick }, text);
+  $('#dups-list').replaceChildren(...list.map(({ a, b }) => h('li', { class: 'imp-row dup-row' },
+    side(a, '1'), side(b, '2'),
+    h('div', { class: 'dup-actions' },
+      pill('Houd 1', `${a.name} houden`, () => keep(a, b)),
+      pill('Houd 2', `${b.name} houden`, () => keep(b, a)),
+      pill('Beide', `${a.name} en ${b.name} allebei houden`, () => both(a, b))))));
 }
 
 render();
