@@ -22,42 +22,33 @@
   </header>
 
   <main>
+    <!-- Zoeken: een hele pagina om producten te vinden en op de lijst te zetten.
+         De lijst zelf staat in Winkelen. Getekend door renderSearch in app.js;
+         het zoeken zelf (wat past) zit in search.js.
+         Toetsenbord: het veld en de filterchips staan vast bovenaan (#search-top),
+         zodat het toetsenbord onderaan ze nooit bedekt. -->
     <section id="view-compose" class="view">
-      <!-- Winkel voor de gangpadvolgorde (alleen zichtbaar bij sorteren op Plek) -->
-      <div id="compose-stores" class="store-bar" hidden></div>
-      <section id="list-panel" class="panel collapsible" data-key="list">
-        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Op de lijst <span id="list-count" class="count"></span></button><span class="seg" id="list-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle" title="Op volgorde van de plekken in de winkel">Plek</button></span></h2>
-        <div class="panel-body">
-          <p id="empty" class="empty" hidden>Nog niets op je boodschappenlijst. Typ onderaan wat je nodig hebt, of tik op iets dat je eerder kocht.</p>
-          <!-- Nieuwe gebruiker (bijna geen artikelen): dezelfde keuzes als de wizardstap, plus startchips -->
-          <div id="start-help" class="start-help" hidden>
-            <p class="empty">Je lijst is nog leeg. Hoe wil je beginnen?</p>
-            <div class="start-choices">
-              <button type="button" class="choice" data-start="paste">Ik plak mijn lijst<span>ik zoek elk product op in mijn ken-ik-al-lijst</span></button>
-              <button type="button" class="choice" data-start="type">Ik begin met typen<span>kies uit mijn ken-ik-al-lijst, dat gaat snel</span></button>
-            </div>
-            <p class="hint">Of tik op wat je vaak koopt:</p>
-            <div id="start-chips" class="start-chips"></div>
-          </div>
-          <ul id="list" class="list"></ul>
-        </div>
-      </section>
-      <section id="history-wrap" class="panel collapsible" data-key="history" hidden>
-        <h2 class="panel-title"><button type="button" class="panel-toggle" aria-expanded="true"><span class="chev" aria-hidden="true"></span>Jouw producten <span id="history-count" class="count"></span></button><span class="seg" id="history-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="freq" title="Vaakst gekocht eerst">Vaak</button><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle" title="Op volgorde van de plekken in de winkel">Plek</button></span><span class="panel-hint">tik om op de lijst te zetten</span></h2>
-        <div class="panel-body">
-          <ul id="history" class="list"></ul>
-        </div>
-      </section>
-      <button id="import-open" type="button" class="link-btn">Lijst plakken…</button>
-      <!-- Zoek- en toevoegbalk: vast onderaan, boven de tabbalk; tijdens typen boven
-           het toetsenbord. Treffers en de melding "toegevoegd" staan er direct boven. -->
-      <div id="addbar" class="addbar">
-        <ul id="suggest" class="suggest" hidden aria-label="Treffers"></ul>
-        <div id="added" class="added" role="status" hidden></div>
+      <div id="search-top" class="search-top">
         <div class="search">
-          <input id="q" autocapitalize="sentences" type="search" placeholder="Typ wat je nodig hebt" autocomplete="off" enterkeyhint="done" aria-label="Zoeken of toevoegen">
+          <input id="q" autocapitalize="sentences" type="search" placeholder="Wat heb je nodig?" autocomplete="off" enterkeyhint="search" aria-label="Zoeken">
           <button id="q-clear" type="button" class="search-clear" aria-label="Zoekveld leegmaken" hidden>✕&#xFE0E;</button>
         </div>
+        <!-- Bladeren in een categorie of plek: titel met ‹ terug -->
+        <div id="browse-head" class="browse-head" hidden></div>
+        <!-- Filterchips: in welke categorieën de treffers zitten (met aantallen) -->
+        <div id="filter-chips" class="filter-chips" role="group" aria-label="Treffers in" hidden></div>
+      </div>
+      <!-- Leeg veld: vaak gekocht en alle categorieën -->
+      <div id="search-home" class="search-home">
+        <h2 class="home-title" id="often-title">Vaak gekocht</h2>
+        <div id="often" class="chips often"></div>
+        <h2 class="home-title">Categorieën</h2>
+        <div id="cat-tiles" class="cat-tiles"></div>
+      </div>
+      <!-- Na typen of bij bladeren: ▸-regels (categorie/plek zelf) en de treffers -->
+      <div id="search-hits" class="search-hits" hidden>
+        <ul id="go-rows" class="go-rows"></ul>
+        <ul id="hits" class="list hits"></ul>
       </div>
     </section>
 
@@ -168,6 +159,7 @@
           <button id="todo-open" type="button" class="primary" hidden>Nakijken</button>
           <button id="products-open" type="button">Producten</button>
           <button id="review-open" type="button">Categorieën nalopen…</button>
+          <button id="import-open" type="button">Lijst plakken…</button>
         </div>
       </section>
       <!-- Kopie: bewaren mag iedereen; terugzetten alleen de eigenaar of zonder
@@ -289,12 +281,12 @@
 
   <nav class="tabbar" role="tablist">
     <button class="tab active" data-view="compose" role="tab">
-      <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
-      <span>Boodschappenlijst</span>
+      <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+      <span>Zoeken</span>
     </button>
     <button class="tab" data-view="shop" role="tab">
       <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 4h2.3l2.4 10.3a1 1 0 0 0 1 .7h8.7a1 1 0 0 0 1-.8L19.7 8H6"/><circle cx="9" cy="19.2" r="1.4"/><circle cx="17" cy="19.2" r="1.4"/></svg>
-      <span>In de winkel</span>
+      <span>Winkelen <span id="tab-count" class="tab-count"></span></span>
     </button>
   </nav>
 

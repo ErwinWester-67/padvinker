@@ -665,45 +665,65 @@ body.welcome-open { overflow: hidden; }
 .check-help { color: var(--brand-text); font-weight: 600; white-space: nowrap; }
 .check-summary { margin: 8px 0 0; font-size: var(--fs-small); font-weight: 600; }
 
-/* ---------- Zoek- en toevoegbalk onderaan (release 3) ----------
-   Vast boven de tabbalk (--tabbar-h, gemeten in app.js). Tijdens typen
-   (body.typing) is de tabbalk weg en staat de balk op het toetsenbord (--kb:
-   hoeveel het toetsenbord bedekt; op Android 0, daar krimpt de pagina zelf). */
-body[data-view="compose"] main { padding-bottom: calc(var(--tabbar-h, 70px) + 96px); }
-.addbar {
-  position: fixed; left: 0; right: 0; bottom: var(--tabbar-h, 70px); z-index: 9;
-  max-width: 720px; margin: 0 auto; padding: 14px 12px 8px;
-  background: linear-gradient(to bottom, transparent, var(--tint) 14px);
-}
+/* ---------- Zoeken (eigen pagina) ----------
+   Het veld en de filterchips staan vast bovenaan (sticky), zodat het toetsenbord
+   onderaan ze nooit bedekt. Tijdens typen (body.typing) is de tabbalk weg en
+   krijgt de pagina onderaan extra ruimte (--kb: wat het toetsenbord bedekt, uit
+   placeBar in app.js), zodat ook de laatste treffer erboven te zien is. */
+body[data-view="compose"] .tagline { display: none; }
 body.typing .tabbar { display: none; }
-body.typing .addbar { bottom: var(--kb, 0px); }
-.addbar .search { margin: 0; }
-.suggest {
-  list-style: none; margin: 0 0 8px; padding: 0; overflow-y: auto;
-  max-height: min(60vh, calc(var(--vvh, 100vh) - 170px));
-  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-  box-shadow: 0 -4px 20px rgb(0 0 0 / .15);
+body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
+.search-top {
+  position: sticky; top: 0; z-index: 8; margin: -12px -12px 8px; padding: 10px 12px 6px;
+  background: var(--tint); box-shadow: 0 6px 10px -8px rgb(0 0 0 / .25);
 }
-.suggest-row { padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.suggest-row:first-child { border-top: 0; }
-.suggest-row:active { background: var(--bg); }
-.suggest-row .name { display: block; }
-.suggest-row.on-list .name { color: var(--muted); }
-.suggest-row.spelling .name { font-style: italic; }
-.suggest-row.enter { color: var(--brand-text); font-weight: 600; background: var(--bg); }
-/* De treffer die Enter toevoegt: lichte achtergrond en rechts "↵ Enter". */
-.suggest-row.enter-hit { display: flex; align-items: center; gap: 8px; background: var(--bg); }
-.suggest-row.enter-hit .name { flex: 1; min-width: 0; }
-.suggest-row .enter-key { flex: none; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
-.suggest-row.new-row { color: var(--brand-text); }
-.suggest-hint { padding: 6px 14px; font-size: var(--fs-small); color: var(--muted); }
-.added {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 8px; padding: 8px 12px;
-  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-  box-shadow: 0 -2px 12px rgb(0 0 0 / .12); font-size: var(--fs-small);
+.search-top .search { margin: 0; }
+.search-top .search input { font-size: 20px; min-height: 54px; }  /* groot, niet te groot; >=16px: geen inzoomen op iPhone */
+.search-top .search-clear { top: 9px; }
+.filter-chips, .browse-head { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.filter-chips[hidden], .browse-head[hidden] { display: none; }
+/* Filterchips op één regel, horizontaal te vegen. */
+.filter-chips { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; padding-bottom: 2px; }
+.filter-chips::-webkit-scrollbar { display: none; }
+.filter-chips .chip { flex: none; padding: 5px 10px; font-size: var(--fs-small); white-space: nowrap; }
+.filter-label { flex: none; font-size: var(--fs-small); color: var(--muted); }
+.chip-n { margin-left: 6px; font-weight: 700; opacity: .75; }
+.browse-head .browse-back { padding: 4px 6px; }
+.browse-title { font-weight: 700; font-size: var(--fs-head); }
+/* Begin: vaak gekocht en categorietegels */
+.home-title { font-size: var(--fs-head); margin: 14px 0 8px; color: var(--view-text); }
+.often .chip.on { background: var(--brand); color: #fff; }
+.cat-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cat-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  padding: 10px 12px; min-height: 64px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card); color: var(--text); font: inherit; cursor: pointer;
 }
-.added-name { font-weight: 600; }
-.added .added-edit { padding: 0; margin-left: auto; font-size: var(--fs-small); }
+.cat-tile:active { background: var(--bg); }
+.tile-name { font-weight: 700; }
+.tile-ex { font-size: 12px; color: var(--muted); line-height: 1.3; }
+/* ▸-regels: de categorie of plek zelf */
+.go-rows { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.go-rows:empty { display: none; }
+.go-row {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; padding: 10px 12px;
+  background: var(--card); border: 2px solid var(--brand); border-radius: 12px; cursor: pointer;
+}
+.go-label { font-size: var(--fs-small); color: var(--muted); }
+.go-name { font-weight: 700; color: var(--brand-text); }
+.go-n { font-size: var(--fs-small); color: var(--muted); margin-left: auto; }
+.go-arrow { font-size: 20px; color: var(--brand-text); line-height: 1; }
+/* Treffers */
+.hit-row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hit-row.on .check { background: var(--brand); border-color: var(--brand); color: #fff; }
+.hit-row .times { flex: none; font-size: var(--fs-small); color: var(--muted); }
+.qty-pill { flex: none; }
+.qty-pill.set { background: var(--tint); font-weight: 600; }
+.qty-line { padding: 4px 0 2px 38px; }
+.qty-line .qty { width: 100%; }
+.spelling-row .name { font-style: italic; color: var(--brand-text); cursor: pointer; padding: 6px 0; }
+.new-row .name { color: var(--brand-text); font-weight: 600; cursor: pointer; padding: 6px 0; }
+.tab-count { font-weight: 700; }
 
 /* ---------- Categorie-chip als knop; categorie-sheet (release 4) ---------- */
 button.cat-chip { font: inherit; font-size: var(--fs-small); cursor: pointer; padding: 0 8px 0 6px; }
