@@ -70,9 +70,11 @@ main { max-width: 720px; margin: 0 auto; padding: 12px 12px calc(32px + env(safe
   border: 0; background: none; color: #fff; font-size: 34px; line-height: 48px; border-radius: 12px;
 }
 .topbar-btn:active { background: rgb(255 255 255 / .15); }
-/* Rij net onder de kopbalk, rechts uitgelijnd: "Winkelen n" (lichtgroen) op Zoeken,
-   "Terug naar zoeken" (lichtpaars) in Winkelen. Met een getekend plaatje (.vs-icon). */
-.view-switch { display: flex; justify-content: flex-end; margin: -2px -2px 10px; }
+/* "Winkelen n" (lichtgroen) staat op Zoeken naast het zoekveld (.search-row);
+   "Terug naar zoeken" (lichtpaars) staat in Winkelen in een rij direct onder de
+   kopbalk (.view-switch), over de volle breedte en rechts onder ⚙ (zelfde 10px
+   rand als de kopbalk). Beide met een getekend plaatje (.vs-icon). */
+.view-switch { display: flex; justify-content: flex-end; padding: 10px 10px 0; }
 .view-switch[hidden] { display: none; }
 .shop-open, .shop-back {
   flex: none; display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0 12px 0 8px;
@@ -680,6 +682,18 @@ body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
   background: var(--tint); box-shadow: 0 6px 10px -8px rgb(0 0 0 / .25);
 }
 .search-top .search { margin: 0; }
+/* Zoekveld + Winkelen in één rij, even hoog (54px). Het veld krijgt de rest van de breedte. */
+.search-row { display: flex; gap: 8px; align-items: stretch; }
+.search-row .search { flex: 1; min-width: 0; }
+.search-row .shop-open { height: auto; min-height: 54px; border-radius: 14px; }
+/* Smalle telefoon: knop compacter, zodat het veld zo breed mogelijk blijft. */
+@media (max-width: 420px) {
+  .search-row .shop-open { gap: 4px; padding: 0 8px 0 6px; font-size: 15px; }
+  .search-row .vs-icon { width: 28px; height: 28px; }
+}
+/* Zoeken: rechterrand gelijk aan die van de kopbalk (10px), zodat Winkelen recht onder ⚙ eindigt. */
+body[data-view="compose"] main { padding-right: 10px; }
+body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px; }
 .search-top .search input { font-size: 20px; min-height: 54px; }  /* groot, niet te groot; >=16px: geen inzoomen op iPhone */
 .search-top .search-clear { top: 9px; }
 .filter-chips { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
@@ -726,10 +740,10 @@ body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
 .tile-photo { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
 .tile-photo[hidden] { display: none; }
 /* Lange woorden afbreken met een koppelteken (Nederlands: html lang="nl"), niet midden
-   in een woord zonder teken. Ruimte rechts alleen voor het ✓ als het product op de lijst staat. */
+   in een woord zonder teken. Ruimte rechts voor het ✓ alleen als het product op de lijst staat en er geen foto is (dan heeft de tekst de volle breedte). */
 .tile-text { font-weight: 600; line-height: 1.25; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.tile.on .tile-text { padding-right: 22px; }
+.tile.on:not(.has-photo) .tile-text { padding-right: 22px; } /* met foto staat ✓ naast de foto */
 /* Op de lijst: tint in de categoriekleur, ✓ rechtsboven, hoeveel-pil onderaan. */
 .tile.on { background: color-mix(in srgb, var(--cat) 18%, var(--card)); border-color: var(--cat); }
 .tile-check {
@@ -785,8 +799,6 @@ body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
 .mini-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mini-qty { flex: none; font-size: var(--fs-small); color: var(--muted); }
 .mini-x { flex: none; font-size: 12px; color: var(--muted); opacity: 0; }
-.mini-sep { height: 28px; padding-left: 32px; line-height: 28px; font-size: 12px; font-style: italic; color: var(--muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini-empty { margin: 0; padding: 0 8px 28px 32px; line-height: 28px; color: var(--muted); font-style: italic; }
 .mini-empty[hidden] { display: none; }
 /* Telefoon: paneel buiten beeld rechts; body.mini-open schuift het erin. Lipje aan de rechterrand. */
@@ -808,7 +820,7 @@ body.mini-open .mini-scrim { display: block; }
 /* Breed scherm (700px+): de minilijst is een vaste kolom rechts, plakt onder het
    zoekveld zoals de strook links. Geen lipje. De pagina mag dan breder. */
 @media (min-width: 700px) {
-  body[data-view="compose"] main { max-width: 1100px; }
+  body[data-view="compose"] main { max-width: none; } /* volle breedte: Winkelen helemaal rechts */
   .search-body { grid-template-columns: 64px minmax(0, 1fr) 260px; }
   .mini-list {
     position: sticky; z-index: auto; top: calc(var(--st-h, 120px) + 4px); bottom: auto; right: auto; width: auto;

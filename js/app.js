@@ -126,10 +126,11 @@ function showView(name) {
   currentView = name;
   document.body.dataset.view = name; // kleur en tint per scherm (styles.css)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[name] || THEME_COLOR.compose);
-  // Rij onder de kopbalk: Winkelen alleen op Zoeken; Terug alleen in Winkelen.
+  // Winkelen staat naast het zoekveld (alleen op Zoeken); Terug in de rij onder de
+  // kopbalk, die alleen in Winkelen zichtbaar is.
   $('#shop-open').hidden = name !== 'compose';
   $('#shop-back').hidden = name !== 'shop';
-  $('#view-switch').hidden = name === 'settings';
+  $('#view-switch').hidden = name !== 'shop';
   document.body.classList.remove('mini-open'); // ingeschoven minilijst dicht bij elk ander scherm
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
   if (name === 'shop') startShopVisit();
@@ -620,13 +621,12 @@ function withAisleSeps(items, storeId, row) {
   return sepRows(m.placeGroups(state, storeId, items), row);
 }
 
-// [{ item, label }] → rijen met een tussenregel zodra het label wisselt.
-// cls = klasse van de tussenregel: .aisle-sep (Winkelen) of .mini-sep (minilijst).
-function sepRows(groups, row, cls = 'aisle-sep') {
+// [{ item, label }] → rijen met een tussenregel (.aisle-sep) zodra het label wisselt.
+function sepRows(groups, row) {
   const out = [];
   let prev = null;
   for (const { item, label } of groups) {
-    if (label !== prev) out.push(h('li', { class: cls }, h('span', {}, label)));
+    if (label !== prev) out.push(h('li', { class: 'aisle-sep' }, h('span', {}, label)));
     prev = label;
     out.push(row(item));
   }
@@ -776,7 +776,8 @@ function productTile(x, on) {
   const item = x.id ? on.get(x.id) : null;
   const toggle = () => (item ? removeFromList(item) : addPicked(x));
   const img = h('img', { class: 'tile-photo', alt: '', hidden: true });
-  if (x.imageId) imageUrl(x.imageId).then((url) => { if (url) { img.src = url; img.hidden = false; } });
+  // Foto geladen → .has-photo: het ✓ staat dan naast de foto, de tekst krijgt de volle breedte.
+  if (x.imageId) imageUrl(x.imageId).then((url) => { if (url) { img.src = url; img.hidden = false; tile.classList.add('has-photo'); } });
   const tile = h('div', {
     class: item ? 'tile on' : 'tile', role: 'button', tabindex: '0', style: `--cat: ${catColor(x.cat)}`,
     'aria-pressed': String(!!item), 'aria-label': item ? `${x.name} van de lijst halen` : `${x.name} op de lijst zetten`,
@@ -968,8 +969,8 @@ function renderSearch() {
 }
 
 // Minilijst rechts: wat nog op de lijst staat (niet afgevinkt), op routevolgorde
-// van de gekozen winkel met tussenregels per plek (zoals Winkelen: sortForStore en
-// placeGroups); zonder winkel op naam. Tik op een regel = van de lijst (met
+// van de gekozen winkel (m.sortForStore, zoals Winkelen), zonder tussenregels
+// (Erwin: rustiger); zonder winkel op naam. Tik op een regel = van de lijst (met
 // Terugzetten). Teller in de kop en op het lipje (telefoon).
 function renderMiniList() {
   const storeId = shopStoreId();
@@ -981,9 +982,7 @@ function renderMiniList() {
   }, h('span', { class: 'mini-name' }, i.product.name),
   i.qty ? h('span', { class: 'mini-qty' }, i.qty) : null,
   h('span', { class: 'mini-x', 'aria-hidden': 'true' }, '✕')));
-  const rows = storeId
-    ? sepRows(m.placeGroups(state, storeId, m.sortForStore(state, storeId, open)), row, 'mini-sep')
-    : m.sortByName(open).map(row);
+  const rows = (storeId ? m.sortForStore(state, storeId, open) : m.sortByName(open)).map(row);
   $('#mini-items').replaceChildren(...rows);
   $('#mini-empty').hidden = open.length > 0;
   $('#mini-n').textContent = open.length ? `(${open.length})` : '';
@@ -1032,8 +1031,35 @@ function placeBar() {
 window.visualViewport?.addEventListener('resize', placeBar);
 window.visualViewport?.addEventListener('scroll', placeBar);
 window.addEventListener('resize', placeBar);
-q.addEventListener('focus', () => { document.body.classList.add('typing'); placeBar(); });
-q.addEventListener('blur', () => { document.body.classList.remove('typing'); placeBar(); });
+// Pagina stil houden bij het openen en sluiten van het toetsenbord (Erwin: het
+// op- en neerschuiven is storend). iOS schuift de pagina omhoog om het getikte veld
+// "in beeld" te brengen, en bij verlaten weer terug. Daarom:
+// - tik op het zoekveld: zelf focussen met preventScroll (geen eigen schuifbeweging);
+// - vangnet: de scrollpositie van vóór focus/blur na 0, 100 en 300 ms terugzetten
+//   als de browser hem toch verzet heeft. Zodra je de pagina aanraakt (zelf scrollen,
+//   of vegen door de tegels, wat het toetsenbord sluit) stopt het vangnet.
+let movedAt = 0; // laatste vegen/scrollen met de vinger
+document.addEventListener('touchmove', () => { movedAt = Date.now(); }, { passive: true, capture: true });
+function keepScroll() {
+  const t0 = Date.now();
+  if (t0 - movedAt < 150) return; // je veegt: dan schuift de pagina omdat jij dat doet
+  const y = window.scrollY;
+  for (const ms of [0, 100, 300]) {
+    setTimeout(() => {
+      if (movedAt > t0) return; // inmiddels zelf aan het scrollen
+      if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+    }, ms);
+  }
+}
+q.addEventListener('touchend', (e) => {
+  if (document.activeElement === q) return; // al aan het typen: cursor gewoon laten zetten
+  if (Date.now() - movedAt < 300) return; // dit was vegen, geen tik
+  e.preventDefault();
+  keepScroll();
+  q.focus({ preventScroll: true });
+});
+q.addEventListener('focus', () => { keepScroll(); document.body.classList.add('typing'); placeBar(); });
+q.addEventListener('blur', () => { keepScroll(); document.body.classList.remove('typing'); placeBar(); });
 placeBar();
 
 // ---------- Inklapbare panelen (per apparaat onthouden; open tijdens zoeken) ----------
