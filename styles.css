@@ -796,7 +796,7 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
   border-radius: 10px; background: color-mix(in srgb, var(--brand) 10%, var(--card)); font-size: var(--fs-small);
 }
 .group-note-all { font-weight: 700; }
-/* Bij 1–2 letters: "Typ verder om te verfijnen." + Meer tonen (n) onder de tegels. */
+/* Onder 4 letters: "Niet gevonden? Typ verder om te verfijnen." + Meer tonen (n) onder de tegels. */
 .more-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 14px 0 0; }
 .more-hint { font-size: var(--fs-small); color: var(--muted); }
 .more-btn { font-weight: 700; }

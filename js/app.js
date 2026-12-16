@@ -706,13 +706,37 @@ function selectQuery(refocus = false) {
   setTimeout(selectAllQuery, 0);
 }
 const MAX_HITS = 80; // meer tegels tekenen maakt typen traag; verfijnen helpt dan
-// Korte zoektekst (1 of 2 letters): het scherm rustig houden. Hooguit 24 eigen
-// producten (op Vaak) en 8 uit de ken-ik-al-lijst (korte, gewone namen eerst), de rest
-// achter "Meer tonen (n)". showAllFor = de zoektekst waarvoor je op Meer tonen tikte;
-// typ je verder, dan geldt de beperking weer.
-const SHORT_OWN = 24;
-const SHORT_CAT = 8;
+// Korte zoektekst (minder dan 4 letters): niet meer tegels dan op één scherm passen
+// (Erwin: niet veel scrollen). Eerst eigen producten (Vaak), dan een exacte treffer
+// uit de ken-ik-al-lijst (Sla bij "sla"), dan aangevuld met gewone namen uit die lijst
+// (kort eerst). De rest achter "Meer tonen (n)". showAllFor = de zoektekst waarvoor je
+// op Meer tonen tikte; typ je verder, dan geldt de grens weer.
 let showAllFor = null;
+// Hoeveel tegels passen op één scherm onder het zoekveld: kolommen zoals het
+// tegelraster (.tiles: minmax(130px, 1fr), gap 8px) en rijen van ~104px in de
+// hoogte van het scherm zonder toetsenbord (innerHeight; anders verspringt het
+// aantal als het toetsenbord opent), min ~80px voor de melding en de knop. Minstens 2 rijen.
+// Geeft { cols, rows }.
+function screenGrid() {
+  const main = $('.search-main');
+  const cols = Math.max(1, Math.floor((main.clientWidth + 8) / 138));
+  const top = main.getBoundingClientRect().top + window.scrollY;
+  const rows = Math.max(2, Math.floor((window.innerHeight - top - 80) / 104));
+  return { cols, rows };
+}
+// Hoeveel eigen (o) en ken-ik-al-tegels (c) passen samen in het scherm. Elk blok
+// begint op een nieuwe rij, en de tussenregel "nog niet gekocht" telt als een rij.
+// Eerst krijgen de exacte treffers (nExact) een plek, dan de eigen producten, dan
+// wordt aangevuld uit de lijst.
+function fitTiles(nOwn, nCat, nExact) {
+  const { cols, rows } = screenGrid();
+  const fits = (o, c) => Math.ceil(o / cols) + Math.ceil(c / cols) + (c ? 1 : 0) <= rows;
+  let c = Math.min(nExact, nCat);
+  let o = nOwn;
+  while (o > 0 && !fits(o, c)) o--;
+  while (c < nCat && fits(o, c + 1)) c++;
+  return { o, c };
+}
 let filterGroup = null; // gekozen groep in de strook links (GROUPS-id) of null = alles
 // Zoektekst op het moment dat de groep gekozen werd. '' = gekozen bij een leeg veld
 // (bewust bladeren en dan daarin zoeken: de groep blijft). Anders hoorde de groep bij
@@ -996,12 +1020,24 @@ function renderSearch() {
   renderFilterChips(countCats([...ownG, ...catG]), ownG.length + catG.length);
   const ownF = filterByCat(ownG, filterCat);
   let catF = filterByCat(catG, filterCat);
-  const short = !!r && m.fold(text).replace(/\s/g, '').length <= 2;
-  // Korte tekst: ken-ik-al-lijst op korte (gewone) namen eerst: Kaas vóór Kaasfondue.
-  if (short) catF = [...catF].sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name, 'nl'));
+  const f = m.fold(text);
+  const short = !!r && f.replace(/\s/g, '').length < 4;
+  // Korte tekst: ken-ik-al-lijst met de exacte treffer eerst (naam of ander woord gelijk
+  // aan wat je typte: Sla, Eieren bij "ei"), dan korte (gewone) namen: Kaas vóór Kaasfondue.
+  const exact = (c) => m.fold(c.name) === f || (c.aliases || []).some((a) => m.fold(a) === f);
+  if (short) {
+    catF = [...catF].sort((a, b) => exact(b) - exact(a) || a.name.length - b.name.length || a.name.localeCompare(b.name, 'nl'));
+  }
   const limited = short && showAllFor !== text;
-  const own = ownF.slice(0, limited ? SHORT_OWN : MAX_HITS);
-  const cat = catF.slice(0, limited ? SHORT_CAT : Math.max(0, (r ? MAX_HITS : MAX_HITS * 2) - own.length));
+  let own, cat;
+  if (limited) {
+    const fit = fitTiles(ownF.length, catF.length, catF.filter(exact).length); // exacte treffer houdt altijd een plek
+    own = ownF.slice(0, fit.o);
+    cat = catF.slice(0, fit.c);
+  } else {
+    own = ownF.slice(0, MAX_HITS);
+    cat = catF.slice(0, Math.max(0, (r ? MAX_HITS : MAX_HITS * 2) - own.length));
+  }
   const more = limited ? ownF.length - own.length + catF.length - cat.length : 0;
   const parts = [];
   // Vangnet: verbergt de gekozen groep treffers, zeg dat dan boven de tegels, met
@@ -1021,7 +1057,7 @@ function renderSearch() {
   if (cat.length) parts.push(tilesSep(own.length ? 'nog niet gekocht' : 'uit de ken-ik-al-lijst'), tiles(cat, on));
   if (more > 0) {
     parts.push(h('div', { class: 'more-row' },
-      h('span', { class: 'more-hint' }, 'Typ verder om te verfijnen.'),
+      h('span', { class: 'more-hint' }, 'Niet gevonden? Typ verder om te verfijnen.'),
       h('button', {
         type: 'button', class: 'pill-sm more-btn',
         onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open
@@ -1089,7 +1125,7 @@ q.addEventListener('beforeinput', () => {
 });
 q.addEventListener('input', () => {
   selectNext = false; keepSelection = false; filterCat = null;
-  showAllFor = null; // verder getypt: bij 1–2 letters weer beperkt (Meer tonen)
+  showAllFor = null; // verder getypt: onder 4 letters weer beperkt (Meer tonen)
   if (newSearch && filterGroup) filterGroup = null;
   newSearch = false;
   renderSearch();
