@@ -56,8 +56,13 @@ body {
 main { max-width: 720px; margin: 0 auto; padding: 12px 12px calc(32px + env(safe-area-inset-bottom)); }
 
 /* Kopbalk: één rij, titel links en ⚙ rechts. Winkelen/Terug staan in .view-switch eronder. */
+/* De paarse (in Winkelen groene) kopbalk blijft altijd bovenaan staan (Erwin).
+   Zijn hoogte (--tb-h, gemeten in app.js, inclusief de statusbalk van de iPhone)
+   is de bovenkant voor alles wat eronder plakt: zoekveld, strook, minilijst en
+   plekkenbalk. scroll-padding: naar iets scrollen (ankers, scrollIntoView) stopt onder de balk. */
+html { scroll-padding-top: calc(var(--tb-h, 64px) + 8px); }
 .topbar {
-  position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px;
+  position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px;
   background: var(--topbar);
   color: #fff;
   padding: calc(env(safe-area-inset-top) + 8px) 10px 8px 14px;
@@ -702,7 +707,7 @@ body.welcome-open { overflow: hidden; }
 body[data-view="compose"] .tagline { display: none; }
 body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
 .search-top {
-  position: sticky; top: 0; z-index: 8; margin: 0 -12px 8px; padding: 10px 12px 6px;
+  position: sticky; top: var(--tb-h, 64px); z-index: 8; margin: 0 -12px 8px; padding: 10px 12px 6px;
   background: var(--tint); box-shadow: 0 6px 10px -8px rgb(0 0 0 / .25);
 }
 .search-top .search { margin: 0; }
@@ -747,8 +752,8 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
    bovenstuk (--st-h, gemeten in app.js) en scrolt zelf als hij niet past (toetsenbord). */
 .search-body { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: start; }
 .group-rail {
-  position: sticky; top: calc(var(--st-h, 120px) + 4px); display: flex; flex-direction: column; gap: 4px;
-  max-height: calc(var(--vvh, 100vh) - var(--st-h, 120px) - 8px); overflow-y: auto; scrollbar-width: none; padding-bottom: 8px;
+  position: sticky; top: calc(var(--tb-h, 64px) + var(--st-h, 120px) + 4px); display: flex; flex-direction: column; gap: 4px;
+  max-height: calc(var(--vvh, 100vh) - var(--tb-h, 64px) - var(--st-h, 120px) - 8px); overflow-y: auto; scrollbar-width: none; padding-bottom: 8px;
 }
 .group-rail::-webkit-scrollbar { display: none; }
 .rail-btn {
@@ -872,8 +877,8 @@ body.mini-open .mini-scrim { display: block; }
   body[data-view="compose"] main { max-width: none; } /* volle breedte: Winkelen helemaal rechts */
   .search-body { grid-template-columns: 64px minmax(0, 1fr) 260px; }
   .mini-list {
-    position: sticky; z-index: auto; top: calc(var(--st-h, 120px) + 4px); bottom: auto; right: auto; width: auto;
-    max-height: calc(var(--vvh, 100vh) - var(--st-h, 120px) - 16px); border-radius: 12px;
+    position: sticky; z-index: auto; top: calc(var(--tb-h, 64px) + var(--st-h, 120px) + 4px); bottom: auto; right: auto; width: auto;
+    max-height: calc(var(--vvh, 100vh) - var(--tb-h, 64px) - var(--st-h, 120px) - 16px); border-radius: 12px;
     transform: none; visibility: visible; transition: none;
   }
   .mini-tab, .mini-scrim, body.mini-open .mini-scrim { display: none; }
@@ -982,7 +987,7 @@ dialog.like-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-ins
 .spot-bar .inline-form input { background: var(--bg); }
 /* Plekkenpaneel: los paneel van één regel onder Route vastleggen (‹ plekken › +).
    Sticky: blijft bij scrollen bovenaan staan (onder de statusbalk van de iPhone). */
-.spot-mini { position: sticky; top: env(safe-area-inset-top); z-index: 6; margin: 0 0 12px; padding-top: 2px; }
+.spot-mini { position: sticky; top: var(--tb-h, 64px); z-index: 6; margin: 0 0 12px; padding-top: 2px; }
 .spot-mini[hidden] { display: none; }
 .mini-wrap {
   display: flex; align-items: center; gap: 4px; padding: 6px;

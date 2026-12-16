@@ -336,7 +336,7 @@ function renderSpotBar(storeId) {
 // Invulveld openen (nieuwe plek of naam aanpassen). Staat Route vastleggen (met
 // het invulveld) boven uit beeld, dan eerst rustig terugscrollen; daarna de cursor erin.
 function openRouteForm() {
-  const away = $('#spot-bar').getBoundingClientRect().top < 0;
+  const away = $('#spot-bar').getBoundingClientRect().top < $('.topbar').offsetHeight; // onder de vaste kopbalk = uit beeld
   if (away) $('#spot-bar').scrollIntoView({ behavior: 'smooth', block: 'start' });
   $('#route-name').focus({ preventScroll: away });
 }
@@ -1148,6 +1148,8 @@ q.addEventListener('paste', (e) => {
 });
 // Hoogte van het vaste bovenstuk (veld + balk) → --st-h: daar plakt de strook links onder.
 new ResizeObserver(() => document.documentElement.style.setProperty('--st-h', `${$('#search-top').offsetHeight}px`)).observe($('#search-top'));
+// Hoogte van de kopbalk (blijft altijd bovenaan) → --tb-h: daaronder plakt de rest (styles.css).
+new ResizeObserver(() => document.documentElement.style.setProperty('--tb-h', `${$('.topbar').offsetHeight}px`)).observe($('.topbar'));
 // Door de tegels vegen: toetsenbord weg, zodat je meer ziet.
 for (const sel of ['#search-hits', '#search-home']) {
   $(sel).addEventListener('touchmove', () => { if (document.activeElement === q) q.blur(); }, { passive: true });
