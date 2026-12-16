@@ -1135,7 +1135,7 @@ dialog.edit-card {
 .like-chip::after { content: '▾'; font-size: 10px; margin-left: 4px; opacity: .7; }
 .edit-i { margin-left: auto; padding: 2px 6px; font-size: 18px; line-height: 1; }
 .edit-card .cat-why { margin-top: -4px; }
-/* Plek per winkel: chips om te vegen, zoals de groepen op Zoeken */
+/* Plek per winkel: chips (sinds 1.6.5.4 over meerdere regels, zie onderaan) */
 .edit-card .spot-pickers { gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .edit-card .spot-picker { gap: 4px; }
 .edit-sub { display: flex; align-items: center; gap: 6px; }
@@ -1246,3 +1246,8 @@ body[data-view="settings"]::before {
 .settings-group.copy { background: var(--tint-settings); }
 /* Tandwiel rechtsboven: SVG (wit), even groot in elk scherm */
 .gear-icon { display: block; width: 32px; height: 32px; margin: auto; }
+/* Plek nog onbekend (categorie) en Zonder plek: kopje in grijs met "?" (1.6.5.4) */
+.shop-place.unsure { color: var(--muted); font-weight: 500; }
+.shop-place.unsure .place-pin { font-weight: 700; font-size: 12px; }
+/* Wijzigen: alle plekken in beeld, over meerdere regels (1.6.5.4) */
+.edit-card .edit-spots { flex-wrap: wrap; overflow: visible; }

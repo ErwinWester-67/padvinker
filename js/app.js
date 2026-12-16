@@ -660,17 +660,21 @@ function shopRow(item, guess = false) {
   return tile;
 }
 
-// Winkelen: een blok per plek (1.6.5.3). Op routevolgorde; m.placeGroups geeft
-// per product de plek en of het een gok is, m.shopBlocks maakt er blokken van:
-// een rustig kopje "📍 Kaas" (geen tegel) met daaronder de tegels van die plek.
-// Gokken hebben geen eigen kopje: ze staan bij de plek ervoor in de route, met een
-// lichtere kleurband (shopRow guess). Gokken vóór de eerste plek: blok zonder kopje.
+// Winkelen: een blok per plek. Op routevolgorde; m.placeGroups geeft per product
+// de plek en of het een gok is, m.shopBlocks maakt er blokken van:
+// - echte plek: rustig kopje "📍 Kaas" (geen tegel) met de tegels eronder;
+// - plek nog onbekend: grijs kopje "? Pasta en rijst" (de categorie), op zijn plek
+//   in de route (1.6.5.4, Erwin: er moet een lijn komen);
+// - gok via een plek: bij die plek; staat die plek er niet direct voor, dan een
+//   grijs kopje "? Kaas".
+// Elke gok heeft een lichtere kleurband (shopRow guess).
 // Opeenvolgend gegroepeerd: de geleerde volgorde kan plekken mengen, dan komt een
 // plek nog eens terug.
 function shopBlocksEl(items, storeId) {
-  return m.shopBlocks(m.placeGroups(state, storeId, items)).map(({ label, items: its }) =>
+  return m.shopBlocks(m.placeGroups(state, storeId, items)).map(({ label, kind, items: its }) =>
     h('section', { class: 'shop-block' },
-      label ? h('h3', { class: 'shop-place' }, h('span', { class: 'place-pin', 'aria-hidden': 'true' }, '📍'), h('span', {}, label)) : null,
+      label ? h('h3', { class: kind === 'spot' ? 'shop-place' : 'shop-place unsure' },
+        h('span', { class: 'place-pin', 'aria-hidden': 'true' }, kind === 'spot' ? '📍' : '?'), h('span', {}, label)) : null,
       h('ul', { class: 'list tiles shop-tiles' }, its.map(({ item, guess }) => shopRow(item, guess)))));
 }
 
@@ -1958,17 +1962,15 @@ function applySpotChoices(st, productId, choices) {
   }
 }
 
-// Per winkel een rij chips om te vegen (zoals de groepen op Zoeken):
+// Per winkel chips over meerdere regels, zodat alle plekken in beeld zijn (1.6.5.4):
 // Automatisch, de plekken van de winkel, nieuwe plekken uit dit venster en "+ Nieuw".
 // De gekozen waarde staat in data-value van .spot-picker (spotChoices leest hem).
-// Bij opnieuw tekenen blijft de veeg-positie staan; de eerste keer schuift de
-// gekozen chip in beeld. Onder de eerste winkel staat ⓘ (Hoe werkt de volgorde?).
+// Bij de eerste winkel staat ⓘ (Hoe werkt de volgorde?).
 function renderSpotPickers() {
   if (!editing) return;
   const id = editing.id;
   const box = $('#spot-pickers');
   const prev = new Map(spotChoices().map((c) => [c.storeId, c]));
-  const scrolls = new Map([...box.querySelectorAll('.spot-picker')].map((p) => [p.dataset.store, p.querySelector('.edit-spots').scrollLeft]));
   box.replaceChildren(...m.listStores(state).map((s, i) => {
     const saved = m.getPlacement(state, s.id, id)?.spotId || '';
     const value = prev.get(s.id)?.value ?? saved;
@@ -2001,14 +2003,6 @@ function renderSpotPickers() {
       h('p', { class: 'spot-now' }, pv.classList.contains('unknown') ? null : 'Ligt volgens mij bij: ', pv));
     return picker;
   }));
-  // Veeg-positie terug, of (eerste keer) de gekozen chip in beeld.
-  requestAnimationFrame(() => {
-    for (const p of box.querySelectorAll('.spot-picker')) {
-      const band = p.querySelector('.edit-spots');
-      if (scrolls.has(p.dataset.store)) band.scrollLeft = scrolls.get(p.dataset.store);
-      else { const on = band.querySelector('.chip.on'); if (on) band.scrollLeft = Math.max(0, on.offsetLeft - band.offsetLeft - 40); }
-    }
-  });
 }
 
 // Waar Padvinker het product zoekt na Bewaren, uit routeInfo op een kopie.

@@ -966,30 +966,34 @@ export function placeGroups(state, storeId, items) {
     out.splice(at + 1, 0, x);
   }
   // guess: true als het label geen zekere plek is (gok, of geleerde volgorde zonder plek).
-  return out.map(({ item, label, guess, spotId }) => ({ item, label, guess: guess || !spotId }));
+  // spotId: de (gegokte) plek, of null (dan is het een categorie-gok of Zonder plek).
+  return out.map(({ item, label, guess, spotId }) => ({ item, label, guess: guess || !spotId, spotId }));
 }
 
-// Blokken voor Winkelen (1.6.5.3): één blok per echte plek, met de gokken erbij.
-// groups = uitvoer van placeGroups ([{ item, label, guess }], op route).
-// - Een echte plek (eigen of geleerd) begint een blok met die naam als kopje.
-// - Een gok (via plek of categorie) krijgt geen eigen kopje: hij hoort bij het blok
-//   ervoor in de route (guess: true, dan tekent de app een lichtere kleurband).
-//   Gokken vóór de eerste echte plek komen in een blok zonder kopje (label null).
-// - "Zonder plek" blijft een eigen blok, onderaan (zo staat het al in groups).
-// Geeft [{ label: string|null, items: [{ item, guess }] }].
+// Blokken voor Winkelen (1.6.5.4): één blok per plek, op route.
+// groups = uitvoer van placeGroups ([{ item, label, guess, spotId }]).
+// - Echte plek (eigen of geleerd): blok met die plek als kopje (kind 'spot').
+// - Gok via een plek (lijkt op…): bij het blok van die plek als dat er direct voor
+//   staat (placeGroups zet hem achter de echte producten van die plek); anders een
+//   eigen blok met de plek als rustig kopje (kind 'guess', "? Kaas").
+//   guess: true → lichtere kleurband.
+// - Plek nog onbekend (gok via de categorie): eigen blok met de categorienaam
+//   als rustig kopje (kind 'cat', label zonder "(gok)"), op zijn plek in de route.
+// - "Zonder plek": eigen blok (kind 'none'), staat al onderaan.
+// Geeft [{ label, kind: 'spot'|'guess'|'cat'|'none', spotId, items: [{ item, guess }] }].
 export function shopBlocks(groups) {
   const blocks = [];
   let cur = null;
-  for (const { item, label, guess } of groups) {
-    const unplaced = label === 'Zonder plek';
-    const real = !guess && !unplaced;
-    if (unplaced ? cur?.label !== label : real ? cur?.label !== label || cur?.unplaced : !cur || cur.unplaced) {
-      cur = { label: real || unplaced ? label : null, unplaced, items: [] };
-      blocks.push(cur);
-    }
-    cur.items.push({ item, guess: !real && !unplaced });
+  const start = (label, kind, spotId = null) => { cur = { label, kind, spotId, items: [] }; blocks.push(cur); };
+  const bare = (label) => label.replace(/ \(gok\)$/, '');
+  for (const { item, label, guess, spotId } of groups) {
+    if (label === 'Zonder plek') { if (cur?.kind !== 'none') start(label, 'none'); }
+    else if (!guess) { if (cur?.kind !== 'spot' || cur.spotId !== spotId) start(label, 'spot', spotId); }
+    else if (spotId) { if (cur?.spotId !== spotId) start(bare(label), 'guess', spotId); }
+    else if (cur?.kind !== 'cat' || cur.label !== bare(label)) start(bare(label), 'cat');
+    cur.items.push({ item, guess: !!guess && label !== 'Zonder plek' });
   }
-  return blocks.map(({ label, items }) => ({ label, items }));
+  return blocks;
 }
 
 // ---------- Plekken leren in de winkel (manier B) ----------
