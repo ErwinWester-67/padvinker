@@ -706,12 +706,16 @@ function selectQuery(refocus = false) {
   setTimeout(selectAllQuery, 0);
 }
 const MAX_HITS = 80; // meer tegels tekenen maakt typen traag; verfijnen helpt dan
-// Korte zoektekst (minder dan 4 letters): niet meer tegels dan op één scherm passen
-// (Erwin: niet veel scrollen). Eerst eigen producten (Vaak), dan een exacte treffer
-// uit de ken-ik-al-lijst (Sla bij "sla"), dan aangevuld met gewone namen uit die lijst
-// (kort eerst). De rest achter "Meer tonen (n)". showAllFor = de zoektekst waarvoor je
-// op Meer tonen tikte; typ je verder, dan geldt de grens weer.
+// Niet meer tegels dan op één scherm passen (Erwin: niet scrollen), bij zoeken en
+// bladeren; Vaak gekocht ook. Eerst eigen producten (Vaak), dan een exacte treffer uit
+// de ken-ik-al-lijst (Sla bij "sla"), dan aangevuld uit die lijst (onder 4 letters
+// korte, gewone namen eerst). De rest achter "Meer tonen (n)". showAllFor = tekst +
+// groep + categorie waarvoor je op Meer tonen tikte; typ je verder, dan geldt de grens weer.
 let showAllFor = null;
+// Producten die je tijdens deze zoekopdracht aantikte (productId's). Die houden altijd
+// een plek binnen de grens: anders verdwijnt een tegel uit de ken-ik-al-lijst zodra je
+// hem kiest (hij wordt een eigen product met 0× gekocht, achteraan). Leeg bij typen.
+const pickedNow = new Set();
 // Hoeveel tegels passen op één scherm onder het zoekveld: kolommen zoals het
 // tegelraster (.tiles: minmax(130px, 1fr), gap 8px) en rijen van ~104px in de
 // hoogte van het scherm zonder toetsenbord (innerHeight; anders verspringt het
@@ -728,12 +732,13 @@ function screenGrid() {
 // begint op een nieuwe rij, en de tussenregel "nog niet gekocht" telt als een rij.
 // Eerst krijgen de exacte treffers (nExact) een plek, dan de eigen producten, dan
 // wordt aangevuld uit de lijst.
-function fitTiles(nOwn, nCat, nExact) {
+// minOwn: zoveel eigen tegels moeten er minstens bij (net aangetikt, of precies de naam).
+function fitTiles(nOwn, nCat, nExact, minOwn = 0) {
   const { cols, rows } = screenGrid();
   const fits = (o, c) => Math.ceil(o / cols) + Math.ceil(c / cols) + (c ? 1 : 0) <= rows;
   let c = Math.min(nExact, nCat);
   let o = nOwn;
-  while (o > 0 && !fits(o, c)) o--;
+  while (o > minOwn && !fits(o, c)) o--;
   while (c < nCat && fits(o, c + 1)) c++;
   return { o, c };
 }
@@ -794,6 +799,7 @@ function addPicked(x) {
   if (typeof x === 'string') {
     const r = addOne(x);
     if (!r) return;
+    pickedNow.add(r.product.id);
     changed();
     toastAdded(r.product.name);
     selectQuery();
@@ -802,6 +808,7 @@ function addPicked(x) {
   }
   const p = x.id ? x : m.findProductByName(state, x.name) || m.addProduct(state, { name: x.name, cat: x.cat || autoCat(x.name) });
   m.addToList(state, p.id);
+  pickedNow.add(p.id);
   changed();
   toastAdded(p.name);
   selectQuery();
@@ -990,7 +997,9 @@ function renderHome(on) {
   const extra = bought.length >= 6 ? [] : START_PRODUCTS.filter((n) => !names.has(m.norm(n))).slice(0, 12 - bought.length)
     .map((n) => m.findProductByName(state, n) || catalogItem(n) || { name: n, cat: autoCat(n) });
   $('#often-title').textContent = bought.length ? 'Vaak gekocht' : 'Veel gekocht';
-  $('#often').replaceChildren(...[...bought, ...extra].map((x) => productTile(x, on)));
+  // Niet meer dan op één scherm past (zonder melding of knop: dit is een snelkeuze).
+  const all = [...bought, ...extra];
+  $('#often').replaceChildren(...all.slice(0, fitTiles(all.length, 0, 0).o).map((x) => productTile(x, on)));
 }
 
 // Bladeren: kop "‹ Terug  Ontbijt (42)" en de producttegels.
@@ -1028,11 +1037,19 @@ function renderSearch() {
   if (short) {
     catF = [...catF].sort((a, b) => exact(b) - exact(a) || a.name.length - b.name.length || a.name.localeCompare(b.name, 'nl'));
   }
-  const limited = short && showAllFor !== text;
+  // Altijd niet meer tegels dan op één scherm passen (Erwin), bij zoeken én bij bladeren
+  // in een groep of categorie. Meer tonen geldt voor deze tekst + groep + categorie.
+  const showKey = `${text}|${filterGroup}|${filterCat}`;
+  const limited = showAllFor !== showKey;
   let own, cat;
   if (limited) {
-    const fit = fitTiles(ownF.length, catF.length, catF.filter(exact).length); // exacte treffer houdt altijd een plek
-    own = ownF.slice(0, fit.o);
+    // Moeten erbij: net aangetikt (pickedNow) of eigen product met precies de getypte naam.
+    const must = (p) => pickedNow.has(p.id) || (r && m.fold(p.name) === f);
+    const nMust = ownF.filter(must).length;
+    const fit = fitTiles(ownF.length, catF.length, r ? catF.filter(exact).length : 0, nMust); // exacte treffer houdt altijd een plek
+    // De eerste fit.o eigen producten, waarbij de verplichte er altijd in zitten (volgorde blijft Vaak).
+    let room = fit.o - nMust;
+    own = ownF.filter((p) => must(p) || room-- > 0);
     cat = catF.slice(0, fit.c);
   } else {
     own = ownF.slice(0, MAX_HITS);
@@ -1057,11 +1074,11 @@ function renderSearch() {
   if (cat.length) parts.push(tilesSep(own.length ? 'nog niet gekocht' : 'uit de ken-ik-al-lijst'), tiles(cat, on));
   if (more > 0) {
     parts.push(h('div', { class: 'more-row' },
-      h('span', { class: 'more-hint' }, 'Niet gevonden? Typ verder om te verfijnen.'),
+      h('span', { class: 'more-hint' }, r ? 'Niet gevonden? Typ verder om te verfijnen.' : 'Niet gevonden? Typ een naam of kies een categorie.'),
       h('button', {
         type: 'button', class: 'pill-sm more-btn',
         onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open
-        onclick: () => { showAllFor = text; renderSearch(); },
+        onclick: () => { showAllFor = showKey; renderSearch(); },
       }, `Meer tonen (${more})`)));
   }
   if (!r) { $('#hits').replaceChildren(...parts); return; }
@@ -1125,7 +1142,8 @@ q.addEventListener('beforeinput', () => {
 });
 q.addEventListener('input', () => {
   selectNext = false; keepSelection = false; filterCat = null;
-  showAllFor = null; // verder getypt: onder 4 letters weer beperkt (Meer tonen)
+  showAllFor = null; // verder getypt: weer beperkt tot één scherm (Meer tonen)
+  pickedNow.clear();
   if (newSearch && filterGroup) filterGroup = null;
   newSearch = false;
   renderSearch();
