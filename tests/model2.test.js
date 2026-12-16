@@ -661,3 +661,19 @@ test('clearList en restoreItems: lijst leeg, Terugzetten geeft dezelfde items', 
   assert.equal(s.list[ia.id].updatedAt, 200);
   assert.equal(s.products[b.id].useCount, 1, 'leegmaken laat useCount staan');
 });
+
+test('shopBlocks: één blok per echte plek; gokken bij de plek ervoor; Zonder plek apart', () => {
+  const it = (n) => ({ productId: n, product: { name: n } });
+  const g = [
+    { item: it('A'), label: 'Vis (gok)', guess: true },        // vóór de eerste echte plek
+    { item: it('B'), label: 'Groente', guess: false },
+    { item: it('C'), label: 'Groente (gok)', guess: true },
+    { item: it('D'), label: 'Pasta (gok)', guess: true },
+    { item: it('E'), label: 'Kaas', guess: false },
+    { item: it('F'), label: 'Kaas', guess: false },
+    { item: it('G'), label: 'Zonder plek', guess: true },
+  ];
+  const b = m.shopBlocks(g);
+  const view = b.map((x) => `${x.label}:${x.items.map((i) => i.item.productId + (i.guess ? '?' : '')).join('')}`);
+  assert.deepEqual(view, ['null:A?', 'Groente:BC?D?', 'Kaas:EF', 'Zonder plek:G']);
+});

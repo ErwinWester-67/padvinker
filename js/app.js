@@ -624,9 +624,10 @@ const justSet = (productId) => !!visit?.assigned.some((r) => r.productId === pro
 // kleurband van de categorie, naam, foto (als die er is) en de hoeveelheid als pil.
 // Tik = in/uit je mandje; lang indrukken = Wijzigen. In het mandje: lichter, naam
 // doorgestreept, ✓ in limoen en eventueel "net vastgelegd" (plek in dit bezoek).
-// De plek staat in de plek-tegel ervoor (placeTile), niet op de tegel zelf.
+// De plek staat in het kopje van het blok (shopBlocksEl), niet op de tegel zelf.
+// guess = de plek is een gok: lichtere kleurband (.guess).
 // Verplaatsen (visit.moving): tik selecteert; gekozen = ✓ en een rand.
-function shopRow(item) {
+function shopRow(item, guess = false) {
   const selecting = !!visit?.moving && item.checked;
   const picked = selecting && visit.moving.has(item.id);
   const showCheck = selecting ? picked : item.checked;
@@ -641,7 +642,7 @@ function shopRow(item) {
     });
   }
   const tile = h('li', {
-    class: 'tile shop-tile shop-row' + (item.checked ? ' checked' : '') + (showCheck ? ' on' : '') + (selecting ? ' selecting' : '') + (picked ? ' picked' : ''),
+    class: 'tile shop-tile shop-row' + (guess ? ' guess' : '') + (item.checked ? ' checked' : '') + (showCheck ? ' on' : '') + (selecting ? ' selecting' : '') + (picked ? ' picked' : ''),
     role: 'button', tabindex: '0', style: `--cat: ${catColor(item.product.cat)}`,
     'aria-pressed': String(selecting ? picked : item.checked),
     'aria-label': item.checked ? `${item.product.name} terug uit je mandje` : `${item.product.name} in je mandje`,
@@ -659,30 +660,27 @@ function shopRow(item) {
   return tile;
 }
 
-// Plek-tegel: begint elke plek in Nog te halen (📍 + naam, "(gok)" als Padvinker
-// het nog niet zeker weet). Geen witte achtergrond, alleen een gestippelde rand.
-function placeTile(label) {
-  return h('li', { class: 'place-tile' }, h('span', { class: 'place-pin', 'aria-hidden': 'true' }, '📍'), h('span', {}, label));
+// Winkelen: een blok per plek (1.6.5.3). Op routevolgorde; m.placeGroups geeft
+// per product de plek en of het een gok is, m.shopBlocks maakt er blokken van:
+// een rustig kopje "📍 Kaas" (geen tegel) met daaronder de tegels van die plek.
+// Gokken hebben geen eigen kopje: ze staan bij de plek ervoor in de route, met een
+// lichtere kleurband (shopRow guess). Gokken vóór de eerste plek: blok zonder kopje.
+// Opeenvolgend gegroepeerd: de geleerde volgorde kan plekken mengen, dan komt een
+// plek nog eens terug.
+function shopBlocksEl(items, storeId) {
+  return m.shopBlocks(m.placeGroups(state, storeId, items)).map(({ label, items: its }) =>
+    h('section', { class: 'shop-block' },
+      label ? h('h3', { class: 'shop-place' }, h('span', { class: 'place-pin', 'aria-hidden': 'true' }, '📍'), h('span', {}, label)) : null,
+      h('ul', { class: 'list tiles shop-tiles' }, its.map(({ item, guess }) => shopRow(item, guess)))));
 }
 
-// Op routevolgorde, met een scheidingslijn zodra een andere plek begint. De
-// labels en de plaats van gokken komen uit m.placeGroups: "Kaas", "Kaas (gok)"
-// direct onder Kaas, "Vis (gok)" (categorie), en "Zonder plek" onderaan.
-// Opeenvolgend gegroepeerd: de geleerde volgorde kan plekken mengen, dan komt
-// een plek nog eens terug.
-function withAisleSeps(items, storeId, row, sep) {
-  return sepRows(m.placeGroups(state, storeId, items), row, sep);
-}
-
-// [{ item, label }] → rijen met een tussenregel zodra het label wisselt.
-// sep(label) maakt die tussenregel: standaard een lijn (.aisle-sep); Winkelen
-// geeft placeTile mee (een eigen tegel per plek).
-const aisleSep = (label) => h('li', { class: 'aisle-sep' }, h('span', {}, label));
-function sepRows(groups, row, sep = aisleSep) {
+// [{ item, label }] → rijen met een tussenregel (.aisle-sep) zodra het label wisselt
+// (overzicht van je producten op plek).
+function sepRows(groups, row) {
   const out = [];
   let prev = null;
   for (const { item, label } of groups) {
-    if (label !== prev) out.push(sep(label));
+    if (label !== prev) out.push(h('li', { class: 'aisle-sep' }, h('span', {}, label)));
     prev = label;
     out.push(row(item));
   }
@@ -711,8 +709,8 @@ function renderShop() {
   $('#shop-empty').hidden = !storeId || open.length > 0;
   $('#shop-count').textContent = open.length ? `(${open.length})` : '';
   $('#list-clear').hidden = items.length === 0; // Leegmaken: alleen als er iets op de lijst staat
-  $('#shop-list').replaceChildren(...withAisleSeps(open, storeId, shopRow, placeTile));
-  $('#basket').replaceChildren(...done.map(shopRow));
+  $('#shop-list').replaceChildren(...shopBlocksEl(open, storeId));
+  $('#basket').replaceChildren(...done.map((i) => shopRow(i)));
   renderSpotBar(storeId);
   renderMoveBar(storeId, done.length);
   $('#basket-wrap').hidden = done.length === 0;

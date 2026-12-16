@@ -1153,8 +1153,7 @@ dialog.edit-card {
 
 /* ---------- Winkelen als tegels (1.6.5.2) ----------
    Zelfde raster en tegels als op Zoeken (.tiles/.tile): van links naar rechts, op
-   routevolgorde. Elke plek begint met een plek-tegel (.place-tile): geen witte
-   achtergrond, gestippelde rand. Geen wit paneel om de lijst. In het mandje:
+   routevolgorde, per plek een blok (.shop-block). Geen wit paneel om de lijst. In het mandje:
    lichter, naam doorgestreept, ✓ in limoen. Lang indrukken = Wijzigen (shopRow). */
 #view-shop .panel { background: none; border: 0; box-shadow: none; padding: 0; gap: 8px; }
 #view-shop .panel-title { border: 0; padding: 0 2px; align-items: center; }
@@ -1163,13 +1162,16 @@ dialog.edit-card {
 .shop-tile { margin: 0; }
 .shop-tile .tile-text { font-weight: 600; }
 .tile-note { font-size: var(--fs-small); color: var(--shop-text, var(--shop)); font-weight: 700; }
-.place-tile {
-  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px;
-  min-height: 96px; padding: 10px 12px; border: 2px dashed color-mix(in srgb, var(--shop) 45%, transparent);
-  border-radius: 12px; background: none; color: var(--shop-text, var(--shop)); font-weight: 700; line-height: 1.25;
-  overflow-wrap: anywhere;
+/* Blok per plek (1.6.5.3): rustig kopje (geen tegel) met stippellijn, daaronder de
+   tegels van die plek. Een gok (.guess) heeft een lichtere kleurband. */
+.shop-blocks { display: flex; flex-direction: column; gap: 12px; }
+.shop-place {
+  display: flex; align-items: center; gap: 6px; margin: 0 2px 6px;
+  font-size: var(--fs-small); font-weight: 600; color: var(--shop-text, var(--shop));
 }
-.place-pin { font-size: 20px; line-height: 1; }
+.shop-place::after { content: ""; flex: 1; border-top: 1px dotted currentColor; opacity: .45; }
+.place-pin { font-size: 13px; line-height: 1; }
+.shop-tile.guess { border-left-color: color-mix(in srgb, var(--cat) 35%, var(--card)); }
 /* Mandje: lichter, doorgestreept, ✓ in limoen met groene haak */
 #basket .shop-tile.checked:not(.selecting) { background: color-mix(in srgb, var(--card) 60%, transparent); border-color: var(--line); border-left-color: var(--cat); }
 #basket .shop-tile.checked:not(.selecting) .tile-text { text-decoration: line-through; color: var(--muted); }

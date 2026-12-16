@@ -965,7 +965,31 @@ export function placeGroups(state, storeId, items) {
     out.forEach((y, k) => { if (y.spotId === x.spotId) at = k; });
     out.splice(at + 1, 0, x);
   }
-  return out.map(({ item, label }) => ({ item, label }));
+  // guess: true als het label geen zekere plek is (gok, of geleerde volgorde zonder plek).
+  return out.map(({ item, label, guess, spotId }) => ({ item, label, guess: guess || !spotId }));
+}
+
+// Blokken voor Winkelen (1.6.5.3): één blok per echte plek, met de gokken erbij.
+// groups = uitvoer van placeGroups ([{ item, label, guess }], op route).
+// - Een echte plek (eigen of geleerd) begint een blok met die naam als kopje.
+// - Een gok (via plek of categorie) krijgt geen eigen kopje: hij hoort bij het blok
+//   ervoor in de route (guess: true, dan tekent de app een lichtere kleurband).
+//   Gokken vóór de eerste echte plek komen in een blok zonder kopje (label null).
+// - "Zonder plek" blijft een eigen blok, onderaan (zo staat het al in groups).
+// Geeft [{ label: string|null, items: [{ item, guess }] }].
+export function shopBlocks(groups) {
+  const blocks = [];
+  let cur = null;
+  for (const { item, label, guess } of groups) {
+    const unplaced = label === 'Zonder plek';
+    const real = !guess && !unplaced;
+    if (unplaced ? cur?.label !== label : real ? cur?.label !== label || cur?.unplaced : !cur || cur.unplaced) {
+      cur = { label: real || unplaced ? label : null, unplaced, items: [] };
+      blocks.push(cur);
+    }
+    cur.items.push({ item, guess: !real && !unplaced });
+  }
+  return blocks.map(({ label, items }) => ({ label, items }));
 }
 
 // ---------- Plekken leren in de winkel (manier B) ----------

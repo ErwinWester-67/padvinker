@@ -125,7 +125,8 @@
       <section id="shop-panel" class="panel fixed">
         <h2 class="panel-title">Nog te halen <span id="shop-count" class="count"></span><button id="list-clear" type="button" class="pill-sm danger list-clear" hidden>Leegmaken</button></h2>
         <p id="shop-empty" class="empty" hidden>Niets meer te halen: je boodschappenlijst is af.</p>
-        <ul id="shop-list" class="list tiles shop-tiles"></ul>
+        <!-- Blokken per plek: kopje + tegels (shopBlocksEl in app.js). -->
+        <div id="shop-list" class="shop-blocks"></div>
       </section>
       <section id="basket-wrap" class="panel" data-key="basket" hidden>
         <h2 class="panel-title">In je mandje</h2>
