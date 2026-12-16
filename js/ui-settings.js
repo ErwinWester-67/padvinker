@@ -62,7 +62,7 @@ export function inviteText(link, { again = false, auto = false } = {}) {
 }
 
 // expand(sel): klap een paneel open (inklappen zit in app.js).
-export function initSettings({ onBack, expand = () => {} }) {
+export function initSettings({ expand = () => {} }) {
   let signupMode = false;
   let pasteInvite = () => {}; // opent het plakvenster van de welkomstwizard
   let isOwner = false;        // bekend na het laden van het gezin
@@ -78,7 +78,7 @@ export function initSettings({ onBack, expand = () => {} }) {
   }
 
   // ---------- Waar bewaren we onze lijst? ----------
-  $('#settings-back').addEventListener('click', onBack);
+  // (Terug uit Instellingen: de knop rechtsboven, zie showView in app.js.)
 
   $('#backend-edit').addEventListener('click', () => { editingBackend = true; render(); });
   $('#backend-cancel').addEventListener('click', () => {

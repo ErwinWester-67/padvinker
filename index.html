@@ -23,11 +23,14 @@
   </header>
   <!-- Winkelen: rij direct onder de kopbalk, over de volle breedte. Links de winkel
        ("Jumbo ▾", opent een lijstje met je winkels; renderStoreBar in app.js), rechts
-       onder ⚙ "Terug naar zoeken". Alleen zichtbaar in Winkelen (app.js showView).
+       onder ⚙ "Terug naar zoeken". Zichtbaar in Winkelen en in Instellingen; daar heet hij
+       "Terug naar zoeken" of "Terug naar winkelen" (met kar), naar waar je vandaan kwam (showView). Op een onderdeel van Instellingen
+       staat links "‹ Instellingen" (terug naar de tegels, showSettingsPage).
        Het plaatje is een vaste SVG in de stijl van de groepsplaatjes (group-icons.js). -->
   <div id="view-switch" class="view-switch" hidden>
     <div id="shop-stores" class="store-pick"></div>
-    <button id="shop-back" type="button" class="shop-back" hidden><svg class="vs-icon" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#3b2f3a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M29 30l11 11" stroke-width="6"/><path d="M29 30l11 11" stroke="#a0603a" stroke-width="2.5"/><circle cx="20" cy="20" r="13" fill="#d8ecfa"/><path d="M13 17a8 8 0 0 1 6-6" fill="none" stroke="#fff" stroke-width="3"/><path d="M14 27 q4-6 12-3" fill="none" stroke="#3f9b3a"/></g></svg>Terug naar zoeken</button>
+    <button id="settings-home" type="button" class="link-btn settings-crumb" hidden>‹ Instellingen</button>
+    <button id="shop-back" type="button" class="shop-back" hidden><svg class="vs-icon vs-search" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#3b2f3a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M29 30l11 11" stroke-width="6"/><path d="M29 30l11 11" stroke="#a0603a" stroke-width="2.5"/><circle cx="20" cy="20" r="13" fill="#d8ecfa"/><path d="M13 17a8 8 0 0 1 6-6" fill="none" stroke="#fff" stroke-width="3"/><path d="M14 27 q4-6 12-3" fill="none" stroke="#3f9b3a"/></g></svg><svg class="vs-icon vs-cart" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#3b2f3a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M18 20 q-1-9 5-12 q2 6-1 12z" fill="#3f9b3a"/><path d="M26 20 l3-10 l5 2 l-3 8z" fill="#e5761f"/><path d="M4 9h6l5 22h24l4-15H12" fill="#fff8e6"/><path d="M13 18h28M15 25h25" fill="none"/><circle cx="18" cy="38" r="3.5" fill="#8a8f87"/><circle cx="35" cy="38" r="3.5" fill="#8a8f87"/></g></svg><span id="shop-back-text">Terug naar zoeken</span></button>
   </div>
 
   <main>
@@ -134,10 +137,18 @@
     </section>
 
     <section id="view-settings" class="view" hidden>
-      <button id="settings-back" type="button" class="link-btn">← Terug</button>
+      <!-- Instellingen: overzicht met tegels; tik = dat onderdeel (.settings-group met
+           data-page) als eigen scherm; "‹ Instellingen" (links in #view-switch) gaat terug
+           naar de tegels (showSettingsPage in app.js). Terug naar zoeken/winkelen: rechtsboven. -->
       <button id="install-app" type="button" class="primary wide install-app" hidden>Padvinker installeren</button>
+      <nav id="settings-tiles" class="settings-tiles" aria-label="Instellingen">
+        <button type="button" class="settings-tile stores" data-page="stores"><span class="st-icon" aria-hidden="true">🏪</span><span class="st-name">Winkels en plekken</span><span class="st-sub">Winkels, plekken en de volgorde</span></button>
+        <button type="button" class="settings-tile products" data-page="products"><span class="st-icon" aria-hidden="true">🧺</span><span class="st-name">Producten</span><span class="st-sub">Wijzigen, nakijken en lijst plakken</span></button>
+        <button type="button" class="settings-tile copy" data-page="copy"><span class="st-icon" aria-hidden="true">💾</span><span class="st-name">Kopie</span><span class="st-sub">Bewaren, terugzetten en opnieuw beginnen</span></button>
+        <button type="button" class="settings-tile family" data-page="family"><span class="st-icon" aria-hidden="true">👪</span><span class="st-name">Delen met je gezin</span><span class="st-sub">Opslag, account en gezin</span></button>
+      </nav>
 
-      <div id="group-stores" class="settings-group stores" data-key="group-stores">
+      <div id="group-stores" class="settings-group stores" data-page="stores">
         <h2 class="group-title"><span aria-hidden="true">🏪</span> Winkels en plekken</h2>
       <!-- Eén paneel: winkel kiezen, daaronder naam en plekken van die winkel -->
       <section class="panel fixed stores-panel" data-key="stores">
@@ -171,11 +182,10 @@
       </div>
 
       <!-- Jouw producten: Dubbele producten (openDups), Nakijken (openTodo), Producten (openProducts) en Categorieën nalopen (openReview), zie app.js. -->
-      <div id="group-products" class="settings-group products" data-key="group-products">
+      <div id="group-products" class="settings-group products" data-page="products">
         <h2 class="group-title"><span aria-hidden="true">🧺</span> Producten</h2>
-      <!-- Twee onderdelen, elk een eigen paneel met kop: je producten (altijd open)
-           en Opnieuw beginnen (inklapbaar, rood streepje; alleen de eigenaar of
-           zonder koppeling, zie ui-settings.js).
+      <!-- Je producten: knoppen naar de vensters. Kopie en Opnieuw beginnen staan
+           sinds 1.6.5.1 in een eigen onderdeel (#group-copy).
            Nakijken (N): alleen als er producten met todo zijn (na plakken). -->
       <section class="panel fixed" data-key="products">
         <h2 class="panel-title">Jouw producten</h2>
@@ -189,10 +199,14 @@
           <button id="import-open" type="button">Lijst plakken…</button>
         </div>
       </section>
+      </div>
+
+      <!-- Kopie en Opnieuw beginnen: een eigen onderdeel (tegel 💾 Kopie). -->
+      <div id="group-copy" class="settings-group copy" data-page="copy">
+        <h2 class="group-title"><span aria-hidden="true">💾</span> Kopie</h2>
       <!-- Kopie: bewaren mag iedereen; terugzetten alleen de eigenaar of zonder
            koppeling (ui-settings.js renderReset). "Laatste kopie" per apparaat (app.js). -->
       <section id="copy-box" class="panel copy-panel" data-key="copy">
-        <h2 class="panel-title"><span aria-hidden="true">💾</span> Kopie</h2>
         <p class="hint">Een bestand met je producten, lijst, winkels en plekken (zonder foto's). Bewaar het op je telefoon of computer.</p>
         <div class="copy-actions">
           <button id="copy-save" type="button">↓ Kopie bewaren</button>
@@ -207,7 +221,7 @@
       </section>
       </div>
 
-      <div id="group-family" class="settings-group family" data-key="group-family">
+      <div id="group-family" class="settings-group family" data-page="family">
         <h2 class="group-title"><span aria-hidden="true">👪</span> Delen met je gezin</h2>
 
       <section class="panel" data-key="backend">
@@ -307,41 +321,48 @@
   </main>
 
 
-  <dialog id="product-dialog">
-    <form method="dialog" class="dialog-form">
-      <h2>Wijzigen</h2>
-      <label>Naam <input name="name" autocapitalize="sentences" required></label>
-      <!-- Volgorde: eerst wat het is (Lijkt op, Categorie), dan waar het ligt
-           (plek per winkel), dan de rest (foto, aantal keer gekocht). -->
-      <!-- Lijkt op + categorie (app.js, ui-like.js). Hoofdweg: zeggen op welk product
-           uit de ken-ik-al-lijst dit lijkt; de categorie komt daarvan. Zelf een
-           categorie kiezen kan ook. Lijkt op is altijd te kiezen, ook als de naam
-           zelf op de ken-ik-al-lijst staat. -->
-      <div class="cat-field like-field" id="like-field"><span class="field-label">Lijkt op</span>
-        <input type="hidden" name="like">
-        <div id="dlg-like"></div>
+  <!-- Wijzigen: compacte kaart bovenaan, in dezelfde stijl als de hoeveelheid-kaart
+       (#qty-dialog). Kop met ✕ (= sluiten zonder bewaren). Dan foto-vierkantje + naam,
+       Lijkt op en Categorie (elk één regel, uitleg achter ⓘ), per winkel de plek als
+       rij chips om te vegen (renderSpotPickers in app.js), × gekocht, en onderaan vast
+       🗑 (verwijderen, met Terugzetten in de melding) en Bewaren.
+       Lijkt op: zeggen op welk product uit de ken-ik-al-lijst dit lijkt; de categorie
+       komt daarvan. Zelf een categorie kiezen kan ook (app.js, ui-like.js). -->
+  <dialog id="product-dialog" class="qty-card edit-card" aria-labelledby="edit-title">
+    <form method="dialog" class="edit-form">
+      <div class="qty-head">
+        <h2 id="edit-title" class="qty-title">Wijzigen</h2>
+        <button value="cancel" formnovalidate class="qty-x" aria-label="Sluiten zonder bewaren">✕&#xFE0E;</button>
       </div>
-      <div class="cat-field soort-field"><span class="field-label">Categorie</span>
-        <input type="hidden" name="cat">
-        <div id="dlg-cat"></div>
-      </div>
-      <p class="hint cat-why" id="cat-why"></p>
-      <!-- Plek per winkel, met "Ligt volgens mij bij:" eronder (renderSpotPickers). -->
-      <div id="spot-pickers" class="spot-pickers"></div>
-      <button type="button" class="link-btn help-btn" data-help>ⓘ Hoe werkt de volgorde?</button>
-      <div class="photo-edit">
-        <img id="dialog-photo" alt="" hidden>
-        <label class="button">Foto kiezen of maken
-          <input id="photo-input" type="file" accept="image/*" hidden>
+      <!-- Foto-vierkantje: tik = foto kiezen of maken (het label opent #photo-input). -->
+      <div class="edit-name">
+        <label class="edit-photo" title="Foto kiezen of maken">
+          <img id="dialog-photo" alt="" hidden>
+          <span id="dialog-photo-none" class="edit-photo-none" aria-hidden="true">📷&#xFE0E;</span>
+          <input id="photo-input" type="file" accept="image/*" hidden aria-label="Foto kiezen of maken">
         </label>
-        <button type="button" id="photo-remove" hidden>Foto weghalen</button>
+        <input name="name" class="edit-name-input" autocapitalize="sentences" autocomplete="off" required aria-label="Naam">
       </div>
+      <button type="button" id="photo-remove" class="link-btn edit-small" hidden>Foto weghalen</button>
+      <div class="edit-row like-field" id="like-field">
+        <span class="field-label">Lijkt op</span>
+        <input type="hidden" name="like">
+        <div id="dlg-like" class="edit-chip"></div>
+        <button type="button" id="cat-why-btn" class="link-btn help-btn edit-i" aria-expanded="false" aria-controls="cat-why" aria-label="Waarom lijkt op?">ⓘ</button>
+      </div>
+      <div class="edit-row soort-field">
+        <span class="field-label">Categorie</span>
+        <input type="hidden" name="cat">
+        <div id="dlg-cat" class="edit-chip"></div>
+      </div>
+      <p class="hint cat-why" id="cat-why" hidden></p>
+      <!-- Plek per winkel: chips Automatisch / plekken / + Nieuw, met "Ligt bij:" eronder. -->
+      <div id="spot-pickers" class="spot-pickers"></div>
       <p id="bought-row" class="bought-row" hidden><span id="bought-text"></span>
         <button type="button" id="bought-reset" class="link-btn">Op 0 zetten</button></p>
-      <div class="dialog-actions">
-        <button type="button" id="product-delete" class="link-btn danger-link">Product verwijderen</button>
-        <button value="cancel" formnovalidate>Annuleren</button>
-        <button value="save" class="primary">Bewaren</button>
+      <div class="edit-actions">
+        <button type="button" id="product-delete" class="edit-del" aria-label="Product verwijderen" title="Product verwijderen"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
+        <button value="save" class="primary edit-save">Bewaren</button>
       </div>
     </form>
   </dialog>

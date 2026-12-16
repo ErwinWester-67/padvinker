@@ -1103,3 +1103,108 @@ dialog.products-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area
 /* Winkelen: "Leegmaken" rechts in de kop van Nog te halen. */
 .panel-title .list-clear { margin-left: auto; font-weight: 400; }
 .panel-title:has(.list-clear) { display: flex; align-items: center; gap: 6px; }
+
+/* ---------- Wijzigen: kaart in de stijl van de hoeveelheid-kaart (1.6.5.1) ----------
+   Staat bovenaan (dialog.qty-card), scrolt zelf als hij hoger is dan het scherm;
+   de balk met 🗑 en Bewaren blijft onderaan vast (sticky). */
+dialog.edit-card {
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.edit-form { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 0; }
+/* Foto-vierkantje (tik = kiezen of maken) naast de naam */
+.edit-name { display: flex; align-items: center; gap: 10px; }
+.edit-photo {
+  flex: none; width: 56px; height: 56px; display: grid; place-items: center; overflow: hidden; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+}
+.edit-photo img { width: 100%; height: 100%; object-fit: cover; }
+.edit-photo img[hidden], .edit-photo-none[hidden] { display: none; }
+.edit-photo-none { font-size: 22px; color: var(--muted); }
+.edit-name-input {
+  flex: 1; min-width: 0; padding: 10px 12px; font: inherit; font-size: max(16px, var(--fs-body)); /* >=16px: geen inzoomen op iPhone */
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text);
+}
+.edit-small { align-self: flex-start; margin-top: -6px; padding: 0 2px; font-size: var(--fs-small); }
+/* Lijkt op en Categorie: label links, chip rechts, één regel */
+.edit-row { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.edit-row .field-label { flex: none; width: 76px; }
+.edit-chip { min-width: 0; display: flex; }
+.edit-chip .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edit-card .like-field .chip { font-size: var(--fs-small); padding: 6px 12px; }
+.like-chip::after { content: '▾'; font-size: 10px; margin-left: 4px; opacity: .7; }
+.edit-i { margin-left: auto; padding: 2px 6px; font-size: 18px; line-height: 1; }
+.edit-card .cat-why { margin-top: -4px; }
+/* Plek per winkel: chips om te vegen, zoals de groepen op Zoeken */
+.edit-card .spot-pickers { gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.edit-card .spot-picker { gap: 4px; }
+.edit-sub { display: flex; align-items: center; gap: 6px; }
+.edit-spots { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0; padding: 2px 0; gap: 6px; }
+.edit-spots::-webkit-scrollbar { display: none; }
+.edit-spots .chip { flex: none; white-space: nowrap; padding: 6px 12px; background: var(--bg); }
+.edit-spots .chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+/* Onderbalk: 🗑 links, Bewaren rechts; blijft in beeld bij scrollen in de kaart */
+.edit-actions {
+  position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px;
+  margin: 0 -12px; padding: 10px 12px; background: var(--card); border-top: 1px solid var(--line);
+}
+.edit-del { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; color: var(--danger); }
+.edit-save { margin-left: auto; min-width: 140px; }
+
+/* ---------- Winkelen in de tegelstijl van Zoeken (1.6.5.1) ----------
+   Geen wit paneel om de lijst: de rijen staan op de achtergrond, met de kleurband
+   van de categorie links (--cat, zoals de tegels op Zoeken). Kop "Nog te halen (n)"
+   met Leegmaken op één regel, zonder streep. Lang indrukken = Wijzigen (shopRow). */
+#view-shop .panel { background: none; border: 0; box-shadow: none; padding: 0; gap: 6px; }
+#view-shop .panel-title { border: 0; padding: 0 2px; align-items: center; }
+#view-shop .list-clear { margin-left: auto; }
+#view-shop .row.shop-row {
+  background: var(--card); border: 1px solid var(--line); border-left: 7px solid var(--cat, var(--line));
+  border-radius: 12px; padding: 4px 10px 4px 10px; margin-bottom: 6px;
+  -webkit-user-select: none; -webkit-touch-callout: none;
+}
+#view-shop .shop-row .name-text { font-weight: 600; }
+#view-shop .shop-row:active { transform: scale(.99); }
+#view-shop .shop-row.checked { background: color-mix(in srgb, var(--card) 70%, transparent); }
+#view-shop .shop-row.picked { outline-offset: -1px; }
+/* Breed scherm: twee kolommen; tussenkoppen over de volle breedte. */
+@media (min-width: 700px) {
+  body[data-view="shop"] main { max-width: 1000px; }
+  #shop-list, #basket { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+  #shop-list .aisle-sep { grid-column: 1 / -1; }
+}
+
+/* ---------- Instellingen: tegels en eigen schermen (1.6.5.1) ----------
+   Overzicht: tegels in de stijl van Zoeken (kleurband links). Op een onderdeel
+   (.on-page) alleen die groep (.current) met "‹ Instellingen" erboven. */
+body[data-view="settings"]::before {
+  -webkit-mask: url("icons/bg-boodschappen.svg") 0 0 / 360px 360px repeat;
+  mask: url("icons/bg-boodschappen.svg") 0 0 / 360px 360px repeat;
+  background: var(--brand); opacity: .06;
+}
+body[data-view="settings"] #shop-stores { display: none; }
+/* Terug naar winkelen: kar in plaats van vergrootglas, groene tint */
+.shop-back .vs-cart, .shop-back.to-shop .vs-search { display: none; }
+.shop-back.to-shop .vs-cart { display: block; }
+.shop-back.to-shop { background: #dcf3c8; border-color: var(--shop); }
+.settings-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0 0 8px; }
+.settings-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 116px;
+  padding: 10px 10px 10px 12px; text-align: left; color: var(--text);
+  border: 1px solid var(--line); border-left: 7px solid var(--tc, var(--line)); border-radius: 12px; background: var(--card);
+  -webkit-tap-highlight-color: transparent;
+}
+.settings-tile:active { transform: scale(.98); }
+@media (hover: hover) { .settings-tile:hover { border-color: var(--tc); border-left-color: var(--tc); } }
+.settings-tile.stores { --tc: var(--shop); }
+.settings-tile.products { --tc: #e5761f; }
+.settings-tile.copy { --tc: #4a7fb5; }
+.settings-tile.family { --tc: var(--brand); }
+.st-icon { font-size: 28px; line-height: 1.1; }
+.st-name { font-weight: 700; line-height: 1.25; }
+.st-sub { font-size: var(--fs-small); color: var(--muted); line-height: 1.3; }
+#view-settings .settings-group { display: none; }
+#view-settings.on-page .settings-group.current { display: block; }
+#view-settings.on-page > :is(.settings-tiles, .install-app, .app-version) { display: none !important; }
+.settings-group.copy { background: var(--card); }
+.settings-crumb { align-self: center; padding: 6px 2px; }

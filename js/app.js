@@ -127,28 +127,48 @@ function showView(name) {
   document.body.dataset.view = name; // kleur en tint per scherm (styles.css)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[name] || THEME_COLOR.compose);
   // Winkelen staat naast het zoekveld (alleen op Zoeken); Terug in de rij onder de
-  // kopbalk, die alleen in Winkelen zichtbaar is.
+  // kopbalk, die in Winkelen en Instellingen zichtbaar is. In Instellingen gaat Terug
+  // naar waar je vandaan kwam: "Terug naar winkelen" (kar) of "Terug naar zoeken".
   $('#shop-open').hidden = name !== 'compose';
-  $('#shop-back').hidden = name !== 'shop';
-  $('#view-switch').hidden = name !== 'shop';
+  $('#shop-back').hidden = name === 'compose';
+  $('#view-switch').hidden = name === 'compose';
+  const toShop = name === 'settings' && viewBeforeSettings === 'shop';
+  $('#shop-back-text').textContent = toShop ? 'Terug naar winkelen' : 'Terug naar zoeken';
+  $('#shop-back').classList.toggle('to-shop', toShop);
+  if (name !== 'settings') $('#settings-home').hidden = true; // alleen op een onderdeel van Instellingen
   document.body.classList.remove('mini-open'); // ingeschoven minilijst dicht bij elk ander scherm
   storeMenuOpen = false; // winkellijstje dicht
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
   if (name === 'shop') startShopVisit();
   render();
   if (name === 'settings') {
+    showSettingsPage(null); // altijd eerst het overzicht met tegels
     settings.render(); // account en gezin: alleen bij openen (vraagt het netwerk)
     checkVersion(); // nieuwe versie? dan wordt de pil onderaan groen
   }
 }
 $('#shop-open').addEventListener('click', () => showView('shop'));
-$('#shop-back').addEventListener('click', () => showView('compose'));
+$('#shop-back').addEventListener('click', () => showView(currentView === 'settings' ? viewBeforeSettings : 'compose'));
 
 const stores = initStores({ getState: () => state, h, changed, getStoreId: () => shopStoreId(), setStoreId: (id) => setStoreId(id) });
 
 // ---------- Instellingen (⚙) ----------
 let viewBeforeSettings = 'compose';
-const settings = initSettings({ onBack: () => showView(viewBeforeSettings), expand: (sel) => openBox(sel) });
+const settings = initSettings({ expand: (sel) => openBox(sel) });
+
+// Instellingen: een overzicht met tegels (#settings-tiles); tik = dat onderdeel
+// (.settings-group met data-page) als eigen scherm, met "‹ Instellingen" erboven.
+// page: null = overzicht, of 'stores' | 'products' | 'copy' | 'family'.
+// In het overzicht staan ook Installeren, de handleiding en de versie.
+function showSettingsPage(page) {
+  const view = $('#view-settings');
+  view.classList.toggle('on-page', !!page);
+  for (const g of view.querySelectorAll('.settings-group')) g.classList.toggle('current', g.dataset.page === page);
+  $('#settings-home').hidden = !page;
+  window.scrollTo(0, 0);
+}
+for (const t of document.querySelectorAll('.settings-tile')) t.addEventListener('click', () => showSettingsPage(t.dataset.page));
+$('#settings-home').addEventListener('click', () => showSettingsPage(null));
 $('#settings-open').addEventListener('click', () => {
   if (currentView !== 'settings') viewBeforeSettings = currentView;
   showView('settings');
@@ -599,14 +619,22 @@ function toggleInShop(item) {
 
 const justSet = (productId) => !!visit?.assigned.some((r) => r.productId === productId);
 
-function shopRow(item, storeId) {
+// Eén rij in Winkelen, in de tegelstijl van Zoeken. Tik = in/uit je mandje;
+// lang indrukken = Wijzigen (zoals de tegels op Zoeken; geen potlood meer).
+// In "Nog te halen" staat de plek al in de tussenkop (sepRows): dan geen plekregel
+// onder de naam (withPlace = false). In het mandje wel, met "net vastgelegd".
+function shopRow(item, storeId, withPlace = true) {
   const selecting = !!visit?.moving && item.checked;
   const picked = selecting && visit.moving.has(item.id);
-  return h('li', {
+  const row = h('li', {
     class: (item.checked ? 'row shop-row checked' : 'row shop-row') + (selecting ? ' selecting' : '') + (picked ? ' picked' : ''),
     'aria-pressed': selecting ? String(picked) : null,
     role: 'button', tabindex: '0',
-    onclick: (e) => { if (!notForRow(e)) toggleInShop(item); },
+    style: `--cat: ${catColor(item.product.cat)}`, // kleurband links, zoals de tegels
+    onclick: (e) => {
+      if (row.dataset.long === '1') { row.dataset.long = ''; return; } // was lang indrukken
+      if (!notForRow(e)) toggleInShop(item);
+    },
     onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleInShop(item); } },
   }, h('div', { class: 'row-main' },
     h('span', { class: 'check', 'aria-hidden': 'true' }, (selecting ? picked : item.checked) ? '✓' : ''),
@@ -615,10 +643,11 @@ function shopRow(item, storeId) {
     // In dit bezoek op een plek vastgelegd? Dan "net vastgelegd" erachter, zodat je
     // in het mandje ziet wat Padvinker heeft onthouden.
     h('span', { class: 'name' }, h('span', { class: 'name-text' }, item.product.name),
-      labelLine(spotText(state, storeId, item.productId),
-        item.checked && justSet(item.productId) ? h('span', { class: 'label-extra just-set' }, 'net vastgelegd') : null)),
-    item.qty ? h('span', { class: 'qty-text' }, item.qty) : null,
-    editBtn(item.productId, item.product.name)));
+      withPlace ? labelLine(spotText(state, storeId, item.productId),
+        item.checked && justSet(item.productId) ? h('span', { class: 'label-extra just-set' }, 'net vastgelegd') : null) : null),
+    item.qty ? h('span', { class: 'qty-text' }, item.qty) : null));
+  longPress(row, () => editProduct(item.productId));
+  return row;
 }
 
 // Op routevolgorde, met een scheidingslijn zodra een andere plek begint. De
@@ -664,7 +693,7 @@ function renderShop() {
   $('#shop-empty').hidden = !storeId || open.length > 0;
   $('#shop-count').textContent = open.length ? `(${open.length})` : '';
   $('#list-clear').hidden = items.length === 0; // Leegmaken: alleen als er iets op de lijst staat
-  $('#shop-list').replaceChildren(...withAisleSeps(open, storeId, (i) => shopRow(i, storeId)));
+  $('#shop-list').replaceChildren(...withAisleSeps(open, storeId, (i) => shopRow(i, storeId, false)));
   $('#basket').replaceChildren(...done.map((i) => shopRow(i, storeId)));
   renderSpotBar(storeId);
   renderMoveBar(storeId, done.length);
@@ -1269,7 +1298,8 @@ function setCollapsed(box, collapsed) {
   applyCollapsed();
 }
 function openBox(sel) { const box = document.querySelector(sel); if (box) setCollapsed(box, false); }
-for (const box of document.querySelectorAll('.panel:not(.fixed), .settings-group:not(.fixed)')) makeCollapsible(box);
+// Alleen panelen; de groepen in Instellingen zijn sinds 1.6.5.1 eigen schermen (showSettingsPage).
+for (const box of document.querySelectorAll('.panel:not(.fixed)')) makeCollapsible(box);
 
 function applyCollapsed() {
   for (const box of document.querySelectorAll('.collapsible')) {
@@ -1851,15 +1881,14 @@ const form = dlg.querySelector('form');
 let editing = null; // { id, imageId, newBlob, removed, resetCount, newSpots: { storeId: [naam] } }
 
 // ---------- Plek kiezen in de dialog (manier A: zelf aangeven) ----------
-// Per winkel een keuzelijst: "Automatisch" (Padvinker gokt via producten die
-// erop lijken en leert in de winkel), een bestaande plek, of "+ Nieuwe plek…".
+// Per winkel een rij chips: "Automatisch" (Padvinker gokt via producten die
+// erop lijken en leert in de winkel), een bestaande plek, of "+ Nieuw".
 // Een gekozen plek is de eigen plek van dit product; andere producten volgen
 // vanzelf als ze erop lijken (routeInfo 'like').
 // Onder elke winkel staat waar Padvinker het product zoekt. Dat is geen aparte
 // logica: we passen de keuzes toe op een kopie van de state en vragen
 // routeInfo/placeText (zelfde code als sorteren en labels in de winkel).
-// Onderaan: Lijkt op (product uit de ken-ik-al-lijst) en de categorie.
-const NEW_SPOT = '__new';
+// Daarboven: Lijkt op (product uit de ken-ik-al-lijst) en de categorie.
 
 function dialogCat() { return form.elements.cat.value; }
 
@@ -1871,9 +1900,10 @@ function renderDialogCat() {
   const own = catalogMatch(name);   // de naam zelf op de ken-ik-al-lijst, of null
   const known = !!own;
   const like = form.elements.like.value;
-  const label = like ? `${like} · wijzigen` : own ? `${own.name} (ken-ik-al-lijst) · wijzigen` : 'Kiezen…';
+  // Kort label op de chip (▾ via CSS); de uitleg staat achter ⓘ (#cat-why).
+  const label = like || own?.name || 'Kiezen…';
   $('#dlg-like').replaceChildren(h('button', {
-    type: 'button', class: like ? 'chip on' : own ? 'chip' : 'chip ghost',
+    type: 'button', class: `chip like-chip${like ? ' on' : own ? '' : ' ghost'}`,
     onclick: async () => {
       const r = await pickLike({ name, current: like || own?.name || '', currentCat: dialogCat() });
       // Het product met de eigen naam gekozen: geen aparte "lijkt op" nodig.
@@ -1899,7 +1929,7 @@ function renderDialogCat() {
 function spotChoices() {
   return [...$('#spot-pickers').querySelectorAll('.spot-picker')].map((box) => ({
     storeId: box.dataset.store,
-    value: box.querySelector('select').value,
+    value: box.dataset.value,
   }));
 }
 
@@ -1912,40 +1942,57 @@ function applySpotChoices(st, productId, choices) {
   }
 }
 
+// Per winkel een rij chips om te vegen (zoals de groepen op Zoeken):
+// Automatisch, de plekken van de winkel, nieuwe plekken uit dit venster en "+ Nieuw".
+// De gekozen waarde staat in data-value van .spot-picker (spotChoices leest hem).
+// Bij opnieuw tekenen blijft de veeg-positie staan; de eerste keer schuift de
+// gekozen chip in beeld. Onder de eerste winkel staat ⓘ (Hoe werkt de volgorde?).
 function renderSpotPickers() {
   if (!editing) return;
   const id = editing.id;
+  const box = $('#spot-pickers');
   const prev = new Map(spotChoices().map((c) => [c.storeId, c]));
-  $('#spot-pickers').replaceChildren(...m.listStores(state).map((s) => {
-    const before = prev.get(s.id);
-    const sel = h('select', { 'aria-label': `Plek in ${s.name}` },
-      h('option', { value: '' }, 'Automatisch (lijkt op, en leren)'),
-      s.spots.map((sp) => h('option', { value: sp.id }, sp.name)),
-      (editing.newSpots[s.id] || []).map((n) => h('option', { value: `new:${n}` }, `${n} (nieuw)`)),
-      h('option', { value: NEW_SPOT }, '+ Nieuwe plek…'));
+  const scrolls = new Map([...box.querySelectorAll('.spot-picker')].map((p) => [p.dataset.store, p.querySelector('.edit-spots').scrollLeft]));
+  box.replaceChildren(...m.listStores(state).map((s, i) => {
     const saved = m.getPlacement(state, s.id, id)?.spotId || '';
-    sel.value = before ? before.value : saved;
-    sel.dataset.last = sel.value;
-    sel.addEventListener('change', () => {
-      if (sel.value === NEW_SPOT) {
-        const name = (prompt(`Naam van de nieuwe plek in ${s.name}, bijv. "Gangpad 4" of "Bij het bier":`, '') || '').trim();
-        if (!name) { sel.value = sel.dataset.last; return; }
-        const existing = s.spots.find((x) => m.compact(x.name) === m.compact(name));
-        if (existing) sel.value = existing.id;
-        else {
-          editing.newSpots[s.id] = [...(editing.newSpots[s.id] || []), m.capFirst(name)];
-          sel.add(h('option', { value: `new:${m.capFirst(name)}` }, `${m.capFirst(name)} (nieuw)`), sel.options.length - 1);
-          sel.value = `new:${m.capFirst(name)}`;
-        }
-      }
-      sel.dataset.last = sel.value;
-      renderSpotPickers();
-    });
+    const value = prev.get(s.id)?.value ?? saved;
+    const choose = (v) => { picker.dataset.value = v; renderSpotPickers(); };
+    const chip = (v, text) => h('button', {
+      type: 'button', class: `chip${v === value ? ' on' : ''}`, 'aria-pressed': String(v === value),
+      onclick: () => choose(v),
+    }, text);
+    // + Nieuw: naam vragen; bestaat hij al, dan die plek kiezen.
+    const addNew = () => {
+      const name = m.capFirst((prompt(`Naam van de nieuwe plek in ${s.name}, bijv. "Gangpad 4" of "Bij het bier":`, '') || '').trim());
+      if (!name) return;
+      const existing = s.spots.find((x) => m.compact(x.name) === m.compact(name));
+      if (existing) return choose(existing.id);
+      const mine = editing.newSpots[s.id] || [];
+      if (!mine.some((n) => m.compact(n) === m.compact(name))) editing.newSpots[s.id] = [...mine, name];
+      choose(`new:${name}`);
+    };
+    const band = h('div', { class: 'chips edit-spots', role: 'group', 'aria-label': `Plek in ${s.name}` },
+      chip('', 'Automatisch'),
+      s.spots.map((sp) => chip(sp.id, sp.name)),
+      (editing.newSpots[s.id] || []).map((n) => chip(`new:${n}`, `${n} (nieuw)`)),
+      h('button', { type: 'button', class: 'chip ghost', onclick: addNew }, '+ Nieuw'));
     // Onbekend: alleen "plek nog onbekend" (zelfde label als in de lijst), zonder voorloper.
-    const pv = spotPreview({ storeId: s.id, value: sel.value });
-    return h('div', { class: 'spot-picker', 'data-store': s.id }, h('label', {}, `Plek in ${s.name}`, sel),
+    const pv = spotPreview({ storeId: s.id, value });
+    const picker = h('div', { class: 'spot-picker', 'data-store': s.id, 'data-value': value },
+      h('div', { class: 'edit-sub' }, h('span', { class: 'field-label' }, `Plek in ${s.name}`),
+        i === 0 ? h('button', { type: 'button', class: 'link-btn help-btn edit-i', 'aria-label': 'Hoe werkt de volgorde?', title: 'Hoe werkt de volgorde?', onclick: () => helpSheet.showModal() }, 'ⓘ') : null),
+      band,
       h('p', { class: 'spot-now' }, pv.classList.contains('unknown') ? null : 'Ligt volgens mij bij: ', pv));
+    return picker;
   }));
+  // Veeg-positie terug, of (eerste keer) de gekozen chip in beeld.
+  requestAnimationFrame(() => {
+    for (const p of box.querySelectorAll('.spot-picker')) {
+      const band = p.querySelector('.edit-spots');
+      if (scrolls.has(p.dataset.store)) band.scrollLeft = scrolls.get(p.dataset.store);
+      else { const on = band.querySelector('.chip.on'); if (on) band.scrollLeft = Math.max(0, on.offsetLeft - band.offsetLeft - 40); }
+    }
+  });
 }
 
 // Waar Padvinker het product zoekt na Bewaren, uit routeInfo op een kopie.
@@ -1961,6 +2008,7 @@ function showDialogPhoto(url) {
   const img = $('#dialog-photo');
   img.hidden = !url;
   if (url) img.src = url;
+  $('#dialog-photo-none').hidden = !!url; // geen foto: 📷 in het vierkantje
   $('#photo-remove').hidden = !url;
 }
 
@@ -1972,6 +2020,8 @@ async function editProduct(id) {
   form.elements.name.setCustomValidity('');
   form.elements.cat.value = category(p.cat).id;
   form.elements.like.value = p.like || '';
+  $('#cat-why').hidden = true; // uitleg (ⓘ) dicht bij openen
+  $('#cat-why-btn').setAttribute('aria-expanded', 'false');
   renderDialogCat();
   // Per winkel: zelf een plek kiezen, of automatisch (lijkt op, en leren).
   $('#spot-pickers').replaceChildren();
@@ -2031,6 +2081,12 @@ $('#photo-remove').addEventListener('click', () => {
 });
 
 form.elements.name.addEventListener('input', () => form.elements.name.setCustomValidity(''));
+// ⓘ naast Lijkt op: de uitleg over lijkt op en categorie tonen of verbergen.
+$('#cat-why-btn').addEventListener('click', () => {
+  const why = $('#cat-why');
+  why.hidden = !why.hidden;
+  $('#cat-why-btn').setAttribute('aria-expanded', String(!why.hidden));
+});
 // Naam gewijzigd: misschien staat hij nu (niet meer) op de ken-ik-al-lijst.
 form.elements.name.addEventListener('change', () => { if (editing) renderDialogCat(); });
 
@@ -2223,10 +2279,10 @@ const onboarding = initOnboarding({
   onLinked: () => { adapter.reset(); sync.restart(); if (currentView === 'settings') settings.render(); },
   // Eigenaar: naar Instellingen, bij Waar bewaren we onze lijst → Geavanceerd.
   onOwner: () => {
-    sessionStorage.setItem(`${KEY}collapsed.group-family`, '0');
     sessionStorage.setItem(`${KEY}collapsed.backend`, '0');
     viewBeforeSettings = 'compose';
     showView('settings');
+    showSettingsPage('family');
     $('#backend-advanced').open = true;
   },
 });
