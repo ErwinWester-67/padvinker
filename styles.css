@@ -1151,37 +1151,37 @@ dialog.edit-card {
 .edit-del { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; color: var(--danger); }
 .edit-save { margin-left: auto; min-width: 140px; }
 
-/* ---------- Winkelen in de tegelstijl van Zoeken (1.6.5.1) ----------
-   Geen wit paneel om de lijst: de rijen staan op de achtergrond, met de kleurband
-   van de categorie links (--cat, zoals de tegels op Zoeken). Kop "Nog te halen (n)"
-   met Leegmaken op één regel, zonder streep. Lang indrukken = Wijzigen (shopRow). */
-#view-shop .panel { background: none; border: 0; box-shadow: none; padding: 0; gap: 6px; }
+/* ---------- Winkelen als tegels (1.6.5.2) ----------
+   Zelfde raster en tegels als op Zoeken (.tiles/.tile): van links naar rechts, op
+   routevolgorde. Elke plek begint met een plek-tegel (.place-tile): geen witte
+   achtergrond, gestippelde rand. Geen wit paneel om de lijst. In het mandje:
+   lichter, naam doorgestreept, ✓ in limoen. Lang indrukken = Wijzigen (shopRow). */
+#view-shop .panel { background: none; border: 0; box-shadow: none; padding: 0; gap: 8px; }
 #view-shop .panel-title { border: 0; padding: 0 2px; align-items: center; }
 #view-shop .list-clear { margin-left: auto; }
-#view-shop .row.shop-row {
-  background: var(--card); border: 1px solid var(--line); border-left: 7px solid var(--cat, var(--line));
-  border-radius: 12px; padding: 4px 10px 4px 10px; margin-bottom: 6px;
-  -webkit-user-select: none; -webkit-touch-callout: none;
+.shop-tiles { margin: 0; }
+.shop-tile { margin: 0; }
+.shop-tile .tile-text { font-weight: 600; }
+.tile-note { font-size: var(--fs-small); color: var(--shop-text, var(--shop)); font-weight: 700; }
+.place-tile {
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px;
+  min-height: 96px; padding: 10px 12px; border: 2px dashed color-mix(in srgb, var(--shop) 45%, transparent);
+  border-radius: 12px; background: none; color: var(--shop-text, var(--shop)); font-weight: 700; line-height: 1.25;
+  overflow-wrap: anywhere;
 }
-#view-shop .shop-row .name-text { font-weight: 600; }
-#view-shop .shop-row:active { transform: scale(.99); }
-#view-shop .shop-row.checked { background: color-mix(in srgb, var(--card) 70%, transparent); }
-#view-shop .shop-row.picked { outline-offset: -1px; }
-/* Breed scherm: twee kolommen; tussenkoppen over de volle breedte. */
-@media (min-width: 700px) {
-  body[data-view="shop"] main { max-width: 1000px; }
-  #shop-list, #basket { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
-  #shop-list .aisle-sep { grid-column: 1 / -1; }
-}
+.place-pin { font-size: 20px; line-height: 1; }
+/* Mandje: lichter, doorgestreept, ✓ in limoen met groene haak */
+#basket .shop-tile.checked:not(.selecting) { background: color-mix(in srgb, var(--card) 60%, transparent); border-color: var(--line); border-left-color: var(--cat); }
+#basket .shop-tile.checked:not(.selecting) .tile-text { text-decoration: line-through; color: var(--muted); }
+#basket .shop-tile.checked:not(.selecting) .tile-photo { opacity: .5; }
+#basket .shop-tile.checked:not(.selecting) .tile-check { background: var(--accent); color: var(--shop); }
+/* Verplaatsen: gekozen tegels met een rand */
+.shop-tile.picked { outline: 3px solid var(--shop); outline-offset: -1px; }
+@media (min-width: 700px) { body[data-view="shop"] main { max-width: 1000px; } }
 
 /* ---------- Instellingen: tegels en eigen schermen (1.6.5.1) ----------
    Overzicht: tegels in de stijl van Zoeken (kleurband links). Op een onderdeel
    (.on-page) alleen die groep (.current) met "‹ Instellingen" erboven. */
-body[data-view="settings"]::before {
-  -webkit-mask: url("icons/bg-boodschappen.svg") 0 0 / 360px 360px repeat;
-  mask: url("icons/bg-boodschappen.svg") 0 0 / 360px 360px repeat;
-  background: var(--brand); opacity: .06;
-}
 body[data-view="settings"] #shop-stores { display: none; }
 /* Terug naar winkelen: kar in plaats van vergrootglas, groene tint */
 .shop-back .vs-cart, .shop-back.to-shop .vs-search { display: none; }
@@ -1208,3 +1208,39 @@ body[data-view="settings"] #shop-stores { display: none; }
 #view-settings.on-page > :is(.settings-tiles, .install-app, .app-version) { display: none !important; }
 .settings-group.copy { background: var(--card); }
 .settings-crumb { align-self: center; padding: 6px 2px; }
+
+/* ---------- Sluit-✕ rechtsboven: rood en wat dikker (1.6.5.2) ----------
+   Hoeveelheid, Wijzigen, welkomstvenster en Route vastleggen (.close-x). Niet de ✕
+   in het zoekveld of in het lijstje rechts: die halen iets weg, ze sluiten niets. */
+.close-x {
+  flex: none; width: 34px; height: 34px; padding: 0; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger); font: inherit; font-size: 17px; font-weight: 800; line-height: 1;
+  -webkit-text-stroke: .8px currentColor; cursor: pointer;
+}
+.close-x:active { background: color-mix(in srgb, var(--danger) 22%, transparent); }
+.wiz-close.close-x { width: 36px; height: 36px; }
+/* Kop van Route vastleggen: titel, ⓘ en ✕ op één regel */
+.route-head { display: flex; align-items: center; gap: 6px; }
+.route-head .route-title { flex: 1; }
+.route-head .help-btn { font-size: 20px; padding: 2px 6px; }
+
+/* ---------- Instellingen: eigen kleur staalblauw + tandwielen (1.6.5.2) ----------
+   Kopbalk, knoppen en links in staalblauw (--settings); achtergrond = lichte
+   lijntekening van tandwieltjes (icons/bg-tandwielen.svg) als mask, zoals de
+   boodschappen op Zoeken. De groepen Winkels (groen) en Gezin (paars) houden hun tint. */
+:root { --settings: #2F5D7C; --settings-text: #2F5D7C; --tint-settings: #e8f0f5; }
+@media (prefers-color-scheme: dark) { :root { --settings-text: #8CB8D8; --tint-settings: #121820; } }
+body[data-view="settings"] { --topbar: var(--settings); --view-text: var(--settings-text); --tint: var(--tint-settings); background: var(--tint-settings); }
+body[data-view="settings"]::before {
+  -webkit-mask: url("icons/bg-tandwielen.svg") 0 0 / 360px 360px repeat;
+  mask: url("icons/bg-tandwielen.svg") 0 0 / 360px 360px repeat;
+  background: var(--settings-text); opacity: .12;
+}
+#view-settings .primary { background: var(--settings); border-color: var(--settings); }
+#view-settings .settings-group.stores .primary { background: var(--shop); border-color: var(--shop); }
+#view-settings .settings-group.family .primary { background: var(--brand); border-color: var(--brand); }
+.settings-crumb, #view-settings .app-version .guide-link { color: var(--settings-text); }
+.settings-group.copy { background: var(--tint-settings); }
+/* Tandwiel rechtsboven: SVG (wit), even groot in elk scherm */
+.gear-icon { display: block; width: 32px; height: 32px; margin: auto; }

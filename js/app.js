@@ -121,7 +121,7 @@ function closeOnBackdrop(dialog, onOutside = () => dialog.close()) {
 
 // ---------- Schermen ----------
 let currentView = 'compose';
-const THEME_COLOR = { compose: '#6B2D6F', shop: '#3A6B1E' };
+const THEME_COLOR = { compose: '#6B2D6F', shop: '#3A6B1E', settings: '#2F5D7C' };
 function showView(name) {
   currentView = name;
   document.body.dataset.view = name; // kleur en tint per scherm (styles.css)
@@ -304,8 +304,8 @@ helpSheet.addEventListener('click', (e) => { if (e.target === helpSheet) helpShe
 // bezoek nog niets hebt afgevinkt.
 function renderSpotBar(storeId) {
   const on = !!storeId && spotMode();
-  $('#shop-tools').hidden = !storeId;
-  $('#spot-mode').textContent = on ? 'Stoppen met route vastleggen' : '📍 Route vastleggen';
+  // Aan: de knop "📍 Route vastleggen" verdwijnt; stoppen met de rode ✕ in het kader.
+  $('#shop-tools').hidden = !storeId || on;
   $('#spot-bar').hidden = !on;
   $('#spot-mini').hidden = !on;
   if (!on) return;
@@ -404,7 +404,8 @@ $('#route-mini').addEventListener('wheel', (e) => {
   e.preventDefault();
 }, { passive: false });
 window.addEventListener('resize', updateMiniArrows);
-$('#spot-mode').addEventListener('click', () => { setSpotMode(!spotMode()); changed(); });
+$('#spot-mode').addEventListener('click', () => { setSpotMode(true); changed(); });
+$('#route-stop').addEventListener('click', () => { setSpotMode(false); changed(); });
 // Toevoegen: nieuwe plek direct na de huidige (leeg = "Plek N"), en daar sta je
 // dan. Bewaren: de gekozen plek krijgt de nieuwe naam.
 $('#route-form').addEventListener('submit', (e) => {
@@ -619,35 +620,49 @@ function toggleInShop(item) {
 
 const justSet = (productId) => !!visit?.assigned.some((r) => r.productId === productId);
 
-// Eén rij in Winkelen, in de tegelstijl van Zoeken. Tik = in/uit je mandje;
-// lang indrukken = Wijzigen (zoals de tegels op Zoeken; geen potlood meer).
-// In "Nog te halen" staat de plek al in de tussenkop (sepRows): dan geen plekregel
-// onder de naam (withPlace = false). In het mandje wel, met "net vastgelegd".
-function shopRow(item, storeId, withPlace = true) {
+// Eén tegel in Winkelen, even groot als de tegels op Zoeken (raster .tiles):
+// kleurband van de categorie, naam, foto (als die er is) en de hoeveelheid als pil.
+// Tik = in/uit je mandje; lang indrukken = Wijzigen. In het mandje: lichter, naam
+// doorgestreept, ✓ in limoen en eventueel "net vastgelegd" (plek in dit bezoek).
+// De plek staat in de plek-tegel ervoor (placeTile), niet op de tegel zelf.
+// Verplaatsen (visit.moving): tik selecteert; gekozen = ✓ en een rand.
+function shopRow(item) {
   const selecting = !!visit?.moving && item.checked;
   const picked = selecting && visit.moving.has(item.id);
-  const row = h('li', {
-    class: (item.checked ? 'row shop-row checked' : 'row shop-row') + (selecting ? ' selecting' : '') + (picked ? ' picked' : ''),
-    'aria-pressed': selecting ? String(picked) : null,
-    role: 'button', tabindex: '0',
-    style: `--cat: ${catColor(item.product.cat)}`, // kleurband links, zoals de tegels
-    onclick: (e) => {
-      if (row.dataset.long === '1') { row.dataset.long = ''; return; } // was lang indrukken
-      if (!notForRow(e)) toggleInShop(item);
+  const showCheck = selecting ? picked : item.checked;
+  const img = h('img', { class: 'tile-photo', alt: '' });
+  const photo = h('span', { class: 'tile-photo-wrap', hidden: true }, img);
+  const check = showCheck ? h('span', { class: 'tile-check', 'aria-hidden': 'true' }, '✓') : null;
+  if (item.product.imageId) {
+    imageUrl(item.product.imageId).then((url) => {
+      if (!url) return;
+      img.src = url; photo.hidden = false; tile.classList.add('has-photo');
+      if (check) photo.append(check);
+    });
+  }
+  const tile = h('li', {
+    class: 'tile shop-tile shop-row' + (item.checked ? ' checked' : '') + (showCheck ? ' on' : '') + (selecting ? ' selecting' : '') + (picked ? ' picked' : ''),
+    role: 'button', tabindex: '0', style: `--cat: ${catColor(item.product.cat)}`,
+    'aria-pressed': String(selecting ? picked : item.checked),
+    'aria-label': item.checked ? `${item.product.name} terug uit je mandje` : `${item.product.name} in je mandje`,
+    onclick: () => {
+      if (tile.dataset.long === '1') { tile.dataset.long = ''; return; } // was lang indrukken
+      toggleInShop(item);
     },
     onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleInShop(item); } },
-  }, h('div', { class: 'row-main' },
-    h('span', { class: 'check', 'aria-hidden': 'true' }, (selecting ? picked : item.checked) ? '✓' : ''),
-    thumb(item.product.imageId),
-    // Onder de naam: waar Padvinker het product verwacht (routeInfo).
-    // In dit bezoek op een plek vastgelegd? Dan "net vastgelegd" erachter, zodat je
-    // in het mandje ziet wat Padvinker heeft onthouden.
-    h('span', { class: 'name' }, h('span', { class: 'name-text' }, item.product.name),
-      withPlace ? labelLine(spotText(state, storeId, item.productId),
-        item.checked && justSet(item.productId) ? h('span', { class: 'label-extra just-set' }, 'net vastgelegd') : null) : null),
-    item.qty ? h('span', { class: 'qty-text' }, item.qty) : null));
-  longPress(row, () => editProduct(item.productId));
-  return row;
+  }, h('span', { class: 'tile-text' }, item.product.name),
+  photo,
+  check,
+  item.checked && justSet(item.productId) ? h('span', { class: 'tile-note' }, 'net vastgelegd') : null,
+  item.qty ? h('span', { class: 'pill-sm qty-pill set' }, item.qty) : null);
+  longPress(tile, () => editProduct(item.productId));
+  return tile;
+}
+
+// Plek-tegel: begint elke plek in Nog te halen (📍 + naam, "(gok)" als Padvinker
+// het nog niet zeker weet). Geen witte achtergrond, alleen een gestippelde rand.
+function placeTile(label) {
+  return h('li', { class: 'place-tile' }, h('span', { class: 'place-pin', 'aria-hidden': 'true' }, '📍'), h('span', {}, label));
 }
 
 // Op routevolgorde, met een scheidingslijn zodra een andere plek begint. De
@@ -655,16 +670,19 @@ function shopRow(item, storeId, withPlace = true) {
 // direct onder Kaas, "Vis (gok)" (categorie), en "Zonder plek" onderaan.
 // Opeenvolgend gegroepeerd: de geleerde volgorde kan plekken mengen, dan komt
 // een plek nog eens terug.
-function withAisleSeps(items, storeId, row) {
-  return sepRows(m.placeGroups(state, storeId, items), row);
+function withAisleSeps(items, storeId, row, sep) {
+  return sepRows(m.placeGroups(state, storeId, items), row, sep);
 }
 
-// [{ item, label }] → rijen met een tussenregel (.aisle-sep) zodra het label wisselt.
-function sepRows(groups, row) {
+// [{ item, label }] → rijen met een tussenregel zodra het label wisselt.
+// sep(label) maakt die tussenregel: standaard een lijn (.aisle-sep); Winkelen
+// geeft placeTile mee (een eigen tegel per plek).
+const aisleSep = (label) => h('li', { class: 'aisle-sep' }, h('span', {}, label));
+function sepRows(groups, row, sep = aisleSep) {
   const out = [];
   let prev = null;
   for (const { item, label } of groups) {
-    if (label !== prev) out.push(h('li', { class: 'aisle-sep' }, h('span', {}, label)));
+    if (label !== prev) out.push(sep(label));
     prev = label;
     out.push(row(item));
   }
@@ -693,8 +711,8 @@ function renderShop() {
   $('#shop-empty').hidden = !storeId || open.length > 0;
   $('#shop-count').textContent = open.length ? `(${open.length})` : '';
   $('#list-clear').hidden = items.length === 0; // Leegmaken: alleen als er iets op de lijst staat
-  $('#shop-list').replaceChildren(...withAisleSeps(open, storeId, (i) => shopRow(i, storeId, false)));
-  $('#basket').replaceChildren(...done.map((i) => shopRow(i, storeId)));
+  $('#shop-list').replaceChildren(...withAisleSeps(open, storeId, shopRow, placeTile));
+  $('#basket').replaceChildren(...done.map(shopRow));
   renderSpotBar(storeId);
   renderMoveBar(storeId, done.length);
   $('#basket-wrap').hidden = done.length === 0;
