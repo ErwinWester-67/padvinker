@@ -138,6 +138,7 @@ function showView(name) {
   $('#settings-back').hidden = !inSettings;
   if (name !== 'settings') $('#settings-home').hidden = true; // alleen op een onderdeel van Instellingen
   updateSwitchRow();
+  document.body.classList.remove('has-bottom-bar'); // renderShop zet hem weer aan in Winkelen
   document.body.classList.remove('mini-open'); // ingeschoven minilijst dicht bij elk ander scherm
   storeMenuOpen = false; // winkellijstje dicht
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
@@ -758,6 +759,8 @@ function renderShop() {
   renderSpotBar(storeId);
   renderMoveBar(storeId, done.length);
   $('#basket-wrap').hidden = done.length === 0;
+  $('#shop-done-bar').hidden = done.length === 0; // vaste balk: alleen met iets in je mandje
+  document.body.classList.toggle('has-bottom-bar', done.length > 0);
 }
 
 // ---------- Zoeken (eigen pagina) ----------
@@ -1095,6 +1098,7 @@ function renderHome(on) {
 
 function renderSearch() {
   const text = query();
+  $('#search-actions').hidden = true; // wordt hieronder gevuld als er iets te doen is
   const on = openItems();
   $('#q-clear').hidden = !q.value;
   const r = searchAll(state, text, shopStoreId());
@@ -1161,16 +1165,17 @@ function renderSearch() {
   }
   if (own.length) parts.push(tiles(own, on));
   if (cat.length) parts.push(tilesSep(own.length ? 'nog niet gekocht' : 'uit de ken-ik-al-lijst'), tiles(cat, on));
+  // Acties staan in de vaste regel onder het zoekveld (#search-actions), niet onder de tegels.
+  const actions = [];
   if (more > 0) {
-    parts.push(h('div', { class: 'more-row' },
-      h('span', { class: 'more-hint' }, r ? 'Niet gevonden? Typ verder om te verfijnen.' : 'Niet gevonden? Typ een naam of kies een categorie.'),
-      h('button', {
-        type: 'button', class: 'pill-sm more-btn',
-        onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open
-        onclick: () => { showAllFor = showKey; renderSearch(); },
-      }, `Meer tonen (${more})`)));
+    actions.push(h('button', {
+      type: 'button', class: 'pill-sm more-btn',
+      onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open
+      onclick: () => { showAllFor = showKey; renderSearch(); },
+    }, `Meer tonen (${more})`));
   }
-  if (!r) { $('#hits').replaceChildren(...parts); return; }
+  const showActions = () => { $('#search-actions').replaceChildren(...actions); $('#search-actions').hidden = !actions.length; };
+  if (!r) { $('#hits').replaceChildren(...parts); showActions(); return; }
   // Tikfout? "Bedoelde je …" zet dat woord in het zoekveld.
   for (const x of r.spelling) {
     parts.push(h('button', {
@@ -1182,14 +1187,14 @@ function renderSearch() {
   // Nieuw product: als de getypte naam nog niet bestaat (eigen of ken-ik-al-lijst).
   const name = m.capFirst(text);
   if (!m.findProductByName(state, name) && !catalogItem(name)) {
-    parts.push(h('button', {
+    actions.push(h('button', {
       type: 'button', class: 'new-row',
       onpointerdown: (e) => e.preventDefault(),
       onclick: () => addPicked(name),
-    }, `+ "${name}" als nieuw product`,
-    catalogMatch(name) ? null : h('span', { class: 'new-hint' }, 'daarna vraag ik waar het op lijkt')));
+    }, `+ "${name}" als nieuw product`));
   }
   $('#hits').replaceChildren(...parts);
+  showActions();
 }
 
 // Minilijst rechts: wat nog op de lijst staat (niet afgevinkt), op routevolgorde

@@ -58,6 +58,9 @@
              niet verspringt), met de categorieën binnen de gekozen groep of de treffers
              (met aantallen). Past het niet, dan opzij vegen (renderFilterChips in app.js). -->
         <div id="filter-chips" class="filter-chips" role="group" aria-label="Categorieën"></div>
+        <!-- Vaste regel onder de categorieën: "Meer tonen (n)" en "+ als nieuw product"
+             (renderSearch in app.js). Zo staan ze altijd in beeld, niet onder een lange lijst. -->
+        <div id="search-actions" class="search-actions" hidden></div>
       </div>
       <!-- Strook links: de kleurgroepen met plaatjes (renderRail in app.js), plakt
            onder het zoekveld. Rechts het begin (leeg veld) of de tegels. -->
@@ -90,6 +93,11 @@
     </section>
 
     <section id="view-shop" class="view" hidden>
+      <!-- Vaste balk onderaan: alleen als er iets in je mandje zit (renderShop). Zo hoef je
+           niet door een lange lijst te scrollen om af te sluiten. -->
+      <div id="shop-done-bar" class="bottom-bar" hidden>
+        <button id="shop-done" type="button" class="primary wide keep-open">Klaar met boodschappen</button>
+      </div>
       <!-- Route vastleggen (manier B): tik aan waar je staat; wat je afvinkt, krijgt die plek.
            Getekend door renderSpotBar in app.js. De uitleg (.route-more) staat er tot je
            in dit bezoek iets afvinkt; daarna blijven de plekken en stap 2 staan. -->
@@ -135,8 +143,7 @@
         <div id="shop-list" class="shop-blocks"></div>
       </section>
       <section id="basket-wrap" class="panel" data-key="basket" hidden>
-        <h2 class="panel-title">In je mandje</h2>
-        <button id="move-start" type="button" class="link-btn" hidden>Verplaatsen naar een andere plek…</button>
+        <h2 class="panel-title">In je mandje<button id="move-start" type="button" class="pill-sm move-start" hidden>Verplaatsen…</button></h2>
         <div id="move-bar" class="move-bar" hidden>
           <span class="move-hint">Tik aan wat ergens anders ligt, kies de plek en tik op Verplaatsen.</span>
           <select id="move-to" aria-label="Naar welke plek"></select>
@@ -144,7 +151,6 @@
           <button id="move-cancel" type="button">Annuleren</button>
         </div>
         <ul id="basket" class="list tiles shop-tiles"></ul>
-        <button id="shop-done" type="button" class="primary wide keep-open">Klaar met boodschappen</button>
       </section>
     </section>
 
@@ -435,11 +441,10 @@
        Beide. Een keuze geldt meteen, met Terugzetten in de melding (app.js, openDups). -->
   <dialog id="dups-dialog" class="sheet products-sheet" aria-label="Dubbele producten">
     <div class="sheet-body">
-      <h2 class="sheet-title">Dubbele producten <span id="dups-count" class="count"></span></h2>
+      <div class="sheet-head"><h2 class="sheet-title">Dubbele producten <span id="dups-count" class="count"></span></h2><button type="button" id="dups-close" class="close-x" aria-label="Sluiten">✕&#xFE0E;</button></div>
       <p class="hint">Deze producten lijken hetzelfde. Kies welke je houdt: de andere gaat erin op (aantal keer gekocht, plekken en foto gaan mee). Zijn het echt twee producten, kies dan <i>Beide</i>; dan vraag ik het niet meer.</p>
       <ul id="dups-list" class="list products-list dups-list"></ul>
       <p id="dups-empty" class="hint" hidden>Geen dubbele producten meer.</p>
-      <div class="dialog-actions"><button type="button" id="dups-close">Sluiten</button></div>
     </div>
   </dialog>
 
@@ -447,13 +452,12 @@
        (daar ook Product verwijderen). Bottom sheet op volle hoogte (app.js). -->
   <dialog id="products-dialog" class="sheet products-sheet" aria-label="Jouw producten">
     <div class="sheet-body">
-      <h2 class="sheet-title">Jouw producten <span id="products-count" class="count"></span></h2>
+      <div class="sheet-head"><h2 class="sheet-title">Jouw producten <span id="products-count" class="count"></span></h2><button type="button" id="products-close" class="close-x" aria-label="Sluiten">✕&#xFE0E;</button></div>
       <!-- Zelfde sorteerkeuze als het paneel Jouw producten (één instelling, app.js). -->
       <div class="products-sort-row"><span class="seg" id="products-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="freq" title="Vaakst gekocht eerst">Vaak</button><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle" title="Op volgorde van de plekken in de winkel">Plek</button></span></div>
       <input id="products-q" class="cat-q" type="search" placeholder="Zoek in je producten" autocomplete="off" autocapitalize="off" aria-label="Zoek in je producten">
       <ul id="products-list" class="list products-list"></ul>
       <p id="products-empty" class="hint" hidden>Nog geen producten. Typ iets in de zoekbalk of plak je lijst.</p>
-      <div class="dialog-actions"><button type="button" id="products-close">Sluiten</button></div>
     </div>
   </dialog>
 

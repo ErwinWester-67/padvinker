@@ -1255,3 +1255,25 @@ body[data-view="settings"]::before {
 .list-sort-row .seg { margin-left: 0; width: 100%; }
 .list-sort-row .seg button { flex: 1; padding: 6px 8px; }
 .mini-list .list-sort-row { margin: 0; padding: 6px 8px; background: var(--card); }
+
+/* ---------- Vaste knoppen (geen knoppen onderaan lange lijsten) ---------- */
+/* Winkelen: "Klaar met boodschappen" als vaste balk onderaan, alleen met iets in je mandje. */
+.bottom-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; max-width: 720px; margin: 0 auto;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: var(--card);
+  border-top: 1px solid var(--line); box-shadow: 0 -4px 12px rgb(0 0 0 / .1);
+}
+.bottom-bar[hidden] { display: none; }
+.bottom-bar .wide { margin: 0; }
+body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); } /* ruimte zodat de balk niets bedekt */
+/* "Verplaatsen…" in de kop van In je mandje */
+.panel-title:has(.move-start) { display: flex; align-items: center; gap: 6px; }
+.panel-title .move-start { margin-left: auto; font-weight: 400; }
+/* Zoeken: vaste regel onder de categorieën met Meer tonen en + als nieuw product */
+.search-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.search-actions[hidden] { display: none; }
+.search-actions .new-row { width: auto; flex: 1 1 auto; margin: 0; padding: 8px 12px; border-width: 1px; }
+/* Vensters (sheets): titel links, sluit-✕ rechts in de kop */
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* Importvenster: knoppen blijven onderaan in beeld, ook bij een lange lijst */
+#import-dialog .dialog-actions { position: sticky; bottom: 0; padding: 8px 0; background: var(--card); }
