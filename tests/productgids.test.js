@@ -84,3 +84,15 @@ test('filterOwn: zoekt in Aangepast en eigen op naam, gidsnaam en lijkt op', asy
   assert.deepEqual(names('kat'), ['Kattenvoer merk X']);
   assert.deepEqual(names('xyzzy'), []);
 });
+
+test('boughtProducts: alleen gekocht, vaakst eerst, dan op naam', () => {
+  const s = m.newState();
+  const a = m.addProduct(s, { name: 'Brood', cat: 'brood' });
+  const b = m.addProduct(s, { name: 'Appels', cat: 'groente-fruit' });
+  m.addProduct(s, { name: 'Nooit gekocht', cat: 'anders' });
+  const c = m.addProduct(s, { name: 'Melk', cat: 'zuivel' });
+  m.updateProduct(s, a.id, { useCount: 3 });
+  m.updateProduct(s, b.id, { useCount: 3 });
+  m.updateProduct(s, c.id, { useCount: 9 });
+  assert.deepEqual(m.boughtProducts(s).map((p) => p.name), ['Melk', 'Appels', 'Brood']);
+});

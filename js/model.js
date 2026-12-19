@@ -288,6 +288,13 @@ export function adjustedAndOwn(state) {
     .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
 }
 
+// Voor ⚙ → Producten met een leeg zoekveld: alles wat je minstens één keer kocht
+// (useCount ≥ 1), vaakst eerst (byUseCount). Typ je iets, dan zoekt de app in al je
+// producten (filterOwn in search.js over live producten).
+export function boughtProducts(state) {
+  return byUseCount(live(state.products).filter((p) => (p.useCount || 0) > 0));
+}
+
 // Gidsproduct terug naar de gids: naam weer de gidsnaam en geen eigen foto.
 // Geeft het oude { name, imageId } terug (voor Terugzetten; de foto zelf haalt de app weg).
 export function resetToGids(state, id, t = Date.now()) {

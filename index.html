@@ -202,22 +202,23 @@
       </section>
       </div>
 
-      <!-- Producten: één lijst "Aangepast en eigen" (renderOwnList in app.js) en Lijst plakken.
-           De Productgids zelf (catalog.js) staat vast in de app; hier staat alleen wat jij
-           eraan veranderde en je eigen producten. -->
+      <!-- Producten: jouw producten (renderOwnList in app.js) en Lijst plakken.
+           Leeg zoekveld: Vaak gekocht. Typ je iets: al je producten die passen
+           (zoekregels als Lijst maken: filterOwn in search.js). De Productgids zelf
+           (catalog.js) staat vast in de app. -->
       <div id="group-products" class="settings-group products" data-page="products">
         <h2 class="group-title"><span aria-hidden="true">🧺</span> Producten</h2>
       <section class="panel fixed" data-key="products">
-        <h2 class="panel-title">Aangepast en eigen <span id="own-count" class="count"></span></h2>
-        <p class="hint">Producten uit de Productgids waaraan je iets veranderde (omschrijving of foto), en je eigen producten, zoals varianten. Tik ✎ om te wijzigen.</p>
-        <!-- Filter op deze lijst (renderOwnList, zoekregels als Lijst maken: filterOwn in search.js). -->
+        <h2 class="panel-title"><span id="own-title">Vaak gekocht</span> <span id="own-count" class="count"></span></h2>
+        <p class="hint">Wat je kocht, vaakst eerst. Typ om in al je producten te zoeken, ook in aangepaste en eigen producten. Tik ✎ om te wijzigen.</p>
         <div class="search own-search">
-          <input id="own-q" autocapitalize="sentences" type="search" autocomplete="off" enterkeyhint="search" aria-label="Zoeken in aangepast en eigen" placeholder="Zoeken…">
+          <input id="own-q" autocapitalize="sentences" type="search" autocomplete="off" enterkeyhint="search" aria-label="Zoeken in je producten" placeholder="Zoeken…">
           <button id="own-q-clear" type="button" class="search-clear" aria-label="Zoekveld leegmaken" hidden>✕&#xFE0E;</button>
         </div>
         <ul id="own-list" class="list products-list"></ul>
-        <p id="own-empty" class="hint" hidden>Nog niets aangepast. Alles komt uit de Productgids.</p>
-        <p id="own-none" class="hint" hidden>Niets gevonden. Producten uit de gids die je niet aanpaste staan hier niet; die vind je bij Lijst maken.</p>
+        <p id="own-empty" class="hint" hidden>Nog niets gekocht. Typ hierboven om je producten te zoeken.</p>
+        <p id="own-none" class="hint" hidden>Niets gevonden in je producten. Wat nog nooit op je lijstje stond, vind je bij Lijst maken.</p>
+        <p id="own-nothing" class="hint" hidden>Nog geen producten. Zet iets op je lijstje bij Lijst maken.</p>
         <div class="products-actions">
           <button id="import-open" type="button">Lijst plakken…</button>
         </div>

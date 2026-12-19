@@ -2237,31 +2237,37 @@ function hideToast() {
   try { t.hidePopover(); } catch { /* al dicht, of geen popover */ }
 }
 
-// ---------- Aangepast en eigen (⚙ → Producten) ----------
-// Eén lijst: gidsproducten waaraan je iets veranderde (omschrijving of foto) en je
-// eigen producten (varianten en wat niet in de gids staat), op naam (m.adjustedAndOwn).
-// Per rij: foto, naam, wat het is ("eigen · lijkt op Slamix" of "uit de gids: Slamix"),
-// ✎ Wijzigen, en "Terug naar gids" (gidsproduct) of "Verwijderen" (eigen product).
+// ---------- Jouw producten (⚙ → Producten) ----------
+// Per rij: foto, naam, hoe vaak gekocht en wat het is, ✎ Wijzigen.
 // Na elke wijziging tekent render() de lijst opnieuw.
-// Het zoekveld #own-q filtert de lijst (filterOwn: zoekregels als Lijst maken); de
-// teller toont dan "3 van 41". De tekst blijft staan tot je hem wist (✕ of Escape).
+// Leeg zoekveld (#own-q): "Vaak gekocht", alles wat je minstens één keer kocht, vaakst
+// eerst (m.boughtProducts). Typ je iets: "Gevonden", alle producten die je hebt (ook
+// nooit gekochte, aangepaste en eigen), met de zoekregels van Lijst maken (filterOwn),
+// beste treffer eerst. Per rij: "12× gekocht", en "aangepast · uit de gids: Slamix"
+// of "eigen · lijkt op Slamix". Terug naar gids alleen bij aangepast, Verwijderen
+// alleen bij eigen. De tekst blijft staan tot je hem wist (✕ of Escape).
 function renderOwnList() {
-  const all = m.adjustedAndOwn(state);
   const text = $('#own-q').value;
-  const list = filterOwn(all, text);
+  const searching = !!m.fold(text);
+  const list = searching ? filterOwn(m.searchProducts(state, ''), text) : m.boughtProducts(state);
+  const any = Object.values(state.products).some((p) => !p.deleted);
   const on = onListIds();
+  $('#own-title').textContent = searching ? 'Gevonden' : 'Vaak gekocht';
   $('#own-q-clear').hidden = !text;
-  $('#own-count').textContent = !all.length ? '' : list.length === all.length ? `(${all.length})` : `(${list.length} van ${all.length})`;
-  $('#own-empty').hidden = all.length > 0;
-  $('.own-search').hidden = !all.length;
-  $('#own-none').hidden = !all.length || list.length > 0;
+  $('#own-count').textContent = list.length ? `(${list.length})` : '';
+  $('.own-search').hidden = !any;
+  $('#own-empty').hidden = !any || searching || list.length > 0;
+  $('#own-none').hidden = !searching || list.length > 0;
+  $('#own-nothing').hidden = any;
   const pill = (text, label, onclick) => h('button', { type: 'button', class: 'pill-sm', 'aria-label': label, onclick }, text);
+  const kind = (p) => p.gid ? (m.isAdjusted(p) ? `aangepast · uit de gids: ${p.gid}` : '') : p.like ? `eigen · lijkt op ${p.like}` : 'eigen';
+  const label = (p) => [p.useCount ? `${p.useCount}× gekocht` : 'nog niet gekocht', kind(p)].filter(Boolean).join(' · ');
   $('#own-list').replaceChildren(...list.map((p) => h('li', { class: 'row product-row' }, h('div', { class: 'row-main' },
     p.imageId ? thumb(p.imageId) : null,
     h('span', { class: 'name' }, h('span', { class: 'name-text' }, p.name),
-      labelLine(p.gid ? `uit de gids: ${p.gid}` : p.like ? `eigen · lijkt op ${p.like}` : 'eigen', on.has(p.id) ? 'op je lijstje' : '')),
-    p.gid ? pill('Terug naar gids', `${p.name} terug naar de gids`, () => resetWithAsk(p))
-      : pill('Verwijderen', `${p.name} verwijderen`, () => deleteWithUndo(p.id)),
+      labelLine(label(p), on.has(p.id) ? 'op je lijstje' : '')),
+    !p.gid ? pill('Verwijderen', `${p.name} verwijderen`, () => deleteWithUndo(p.id))
+      : m.isAdjusted(p) ? pill('Terug naar gids', `${p.name} terug naar de gids`, () => resetWithAsk(p)) : null,
     editBtn(p.id, p.name)))));
 }
 
