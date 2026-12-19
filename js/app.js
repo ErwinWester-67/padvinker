@@ -789,40 +789,26 @@ function selectQuery(refocus = false) {
   setTimeout(selectAllQuery, 0);
 }
 const MAX_HITS = 80; // meer tegels tekenen maakt typen traag; verfijnen helpt dan
-// Niet meer tegels dan op één scherm passen (Erwin: niet scrollen), bij zoeken en
-// bladeren; Vaak gekocht ook. Eerst eigen producten (Vaak), dan een exacte treffer uit
-// de Productgids (Sla bij "sla"), dan aangevuld uit die lijst (onder 4 letters
-// korte, gewone namen eerst). De rest achter "Meer tonen (n)". showAllFor = tekst +
-// groep + categorie waarvoor je op Meer tonen tikte; typ je verder, dan geldt de grens weer.
+// Eerst hooguit MAX_HITS tegels (Erwin, v1.7.8: op de telefoon mag het veel meer zijn
+// dan één scherm; scrollen mag), bij zoeken, bladeren en Vaak gekocht. Eerst eigen
+// producten (Vaak), dan een exacte treffer uit de Productgids (Sla bij "sla"), dan
+// aangevuld uit die lijst (onder 4 letters korte, gewone namen eerst). De rest achter
+// "Meer tonen (n)", dat alles toont. showAllFor = tekst + groep + categorie waarvoor
+// je op Meer tonen tikte; typ je verder, dan geldt de grens weer.
 let showAllFor = null;
 // Producten die je tijdens deze zoekopdracht aantikte (productId's). Die houden altijd
 // een plek binnen de grens: anders verdwijnt een tegel uit de Productgids zodra je
 // hem kiest (hij wordt een eigen product met 0× gekocht, achteraan). Leeg bij typen.
 const pickedNow = new Set();
-// Hoeveel tegels passen op één scherm onder het zoekveld: kolommen zoals het
-// tegelraster (.tiles: minmax(130px, 1fr), gap 8px) en rijen van ~104px in de
-// hoogte van het scherm zonder toetsenbord (innerHeight; anders verspringt het
-// aantal als het toetsenbord opent), min ~80px voor de melding en de knop. Minstens 2 rijen.
-// Geeft { cols, rows }.
-function screenGrid() {
-  const main = $('.search-main');
-  const cols = Math.max(1, Math.floor((main.clientWidth + 8) / 138));
-  const top = main.getBoundingClientRect().top + window.scrollY;
-  const rows = Math.max(2, Math.floor((window.innerHeight - top - 80) / 104));
-  return { cols, rows };
-}
-// Hoeveel eigen (o) en gidstegels (c) passen samen in het scherm. Elk blok
-// begint op een nieuwe rij, en de tussenregel "nog niet gekocht" telt als een rij.
-// Eerst krijgen de exacte treffers (nExact) een plek, dan de eigen producten, dan
-// wordt aangevuld uit de lijst.
-// minOwn: zoveel eigen tegels moeten er minstens bij (net aangetikt, of precies de naam).
-function fitTiles(nOwn, nCat, nExact, minOwn = 0) {
-  const { cols, rows } = screenGrid();
-  const fits = (o, c) => Math.ceil(o / cols) + Math.ceil(c / cols) + (c ? 1 : 0) <= rows;
-  let c = Math.min(nExact, nCat);
-  let o = nOwn;
-  while (o > minOwn && !fits(o, c)) o--;
-  while (c < nCat && fits(o, c + 1)) c++;
+// Hoeveel eigen (o) en gidstegels (c) er samen getoond worden, hooguit MAX_HITS.
+// Eerst krijgen de exacte treffers uit de gids (nExact) een plek, dan de eigen
+// producten, dan wordt aangevuld uit de gids.
+// minOwn: zoveel eigen tegels moeten er minstens bij (net aangetikt, of precies de naam),
+// ook als dat boven MAX_HITS uitkomt.
+function fitMax(nOwn, nCat, nExact, minOwn = 0) {
+  const c0 = Math.min(nExact, nCat);
+  const o = Math.min(nOwn, Math.max(minOwn, MAX_HITS - c0));
+  const c = Math.min(nCat, Math.max(c0, MAX_HITS - o));
   return { o, c };
 }
 let filterGroup = null; // gekozen groep in de strook links (GROUPS-id) of null = alles
@@ -1143,8 +1129,8 @@ function renderSearch() {
   if (short) {
     catF = [...catF].sort((a, b) => exact(b) - exact(a) || a.name.length - b.name.length || a.name.localeCompare(b.name, 'nl'));
   }
-  // Altijd niet meer tegels dan op één scherm passen (Erwin), bij zoeken én bij bladeren
-  // in een groep of categorie. Meer tonen geldt voor deze tekst + groep + categorie.
+  // Eerst hooguit MAX_HITS tegels (fitMax), bij zoeken én bij bladeren in een groep of
+  // categorie. Meer tonen (voor deze tekst + groep + categorie) toont daarna alles.
   const showKey = `${text}|${filterGroup}|${filterCat}`;
   const limited = showAllFor !== showKey;
   let own, cat;
@@ -1152,14 +1138,14 @@ function renderSearch() {
     // Moeten erbij: net aangetikt (pickedNow) of eigen product met precies de getypte naam.
     const must = (p) => pickedNow.has(p.id) || (r && m.fold(p.name) === f);
     const nMust = ownF.filter(must).length;
-    const fit = fitTiles(ownF.length, catF.length, r ? catF.filter(exact).length : 0, nMust); // exacte treffer houdt altijd een plek
+    const fit = fitMax(ownF.length, catF.length, r ? catF.filter(exact).length : 0, nMust); // exacte treffer houdt altijd een plek
     // De eerste fit.o eigen producten, waarbij de verplichte er altijd in zitten (volgorde blijft Vaak).
     let room = fit.o - nMust;
     own = ownF.filter((p) => must(p) || room-- > 0);
     cat = catF.slice(0, fit.c);
   } else {
-    own = ownF.slice(0, MAX_HITS);
-    cat = catF.slice(0, Math.max(0, (r ? MAX_HITS : MAX_HITS * 2) - own.length));
+    own = ownF;
+    cat = catF;
   }
   const more = limited ? ownF.length - own.length + catF.length - cat.length : 0;
   const parts = [];
@@ -1246,6 +1232,27 @@ function renderMiniList() {
 // Telefoon: lipje opent/sluit het paneel; tik ernaast sluit het.
 $('#mini-tab').addEventListener('click', () => document.body.classList.toggle('mini-open'));
 $('#mini-scrim').addEventListener('click', () => document.body.classList.remove('mini-open'));
+// Telefoon, lijstje open: op en neer vegen in het lijstje scrollt alleen het lijstje.
+// overscroll-behavior: contain (styles.css) helpt alleen zolang het lijstje zelf kan
+// scrollen; past het helemaal, of sta je al bovenaan/onderaan, dan schuift de browser
+// het vegen door naar het scherm erachter. Daarom houdt deze touchmove (niet passief,
+// anders mag preventDefault niet) het vegen tegen als het lijstje die kant niet op kan.
+// Horizontaal vegen laten we met rust. Op een breed scherm (vaste kolom) niet nodig.
+{
+  const mini = $('#mini-list');
+  let lastX = 0, lastY = 0;
+  mini.addEventListener('touchstart', (e) => { lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; }, { passive: true });
+  mini.addEventListener('touchmove', (e) => {
+    if (!document.body.classList.contains('mini-open')) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    const dx = x - lastX, dy = y - lastY; // dy > 0: vinger omlaag = naar boven scrollen
+    lastX = x; lastY = y;
+    if (Math.abs(dx) > Math.abs(dy)) return;
+    const atTop = mini.scrollTop <= 0;
+    const atBottom = mini.scrollTop + mini.clientHeight >= mini.scrollHeight - 1;
+    if ((dy > 0 && atTop) || (dy < 0 && atBottom)) e.preventDefault();
+  }, { passive: false });
+}
 
 // Typen: de gekozen groep blijft staan (strook links); de categorie begint opnieuw.
 // Nieuwe zoekopdracht = de hele (geselecteerde) tekst overschrijven (na kiezen,

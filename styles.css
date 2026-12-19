@@ -865,7 +865,8 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
   border-radius: 12px 0 0 12px; transform: translateX(105%); transition: transform .2s ease; visibility: hidden;
 }
 body.mini-open .mini-list { transform: none; visibility: visible; }
-.mini-scrim { position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / .25); display: none; }
+/* touch-action: none: vegen op het grijze vlak naast het lijstje scrollt het scherm erachter niet (tikken sluit wel). */
+.mini-scrim { position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / .25); display: none; touch-action: none; }
 body.mini-open .mini-scrim { display: block; }
 .mini-tab {
   position: fixed; z-index: 9; right: 0; top: 55%; padding: 12px 6px; writing-mode: vertical-rl;
