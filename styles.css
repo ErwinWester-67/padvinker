@@ -1346,12 +1346,11 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
   background: var(--shop); color: #fff; box-shadow: 0 0 0 2px var(--card);
 }
 .tile.on:not(.shop-tile) .tile-text { padding-right: 24px; }
-/* Sterren (alle tegels, ook in Winkelen; starsEl in app.js): rechts op de bovenrand, half erboven (mag de tegel erboven een
+/* Sterren (alle tegels, ook in Winkelen; starsEl in app.js): links op de bovenrand, half erboven (mag de tegel erboven een
    beetje overlappen), zonder pilletje, met een kleine slagschaduw. Alleen verdiende sterren, geen lege.
-   right: 34px = links van het ✓ (6px afstand + 22px breed + 2px rand + 4px ruimte). Vast,
-   dus zonder ✓ staan de sterren op precies dezelfde plek. */
+   left: 12px = gelijk met het begin van de naam (Erwin, v1.7.11), los van het ✓ rechts. */
 .tile-stars {
-  position: absolute; top: -9px; right: 34px; z-index: 2; pointer-events: none;
+  position: absolute; top: -9px; left: 12px; z-index: 2; pointer-events: none;
   font-size: 14px; line-height: 16px; letter-spacing: 1px; white-space: nowrap; color: #f5b301;
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / .45));
 }
