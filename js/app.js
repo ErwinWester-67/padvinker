@@ -661,6 +661,14 @@ function gidsFoto(p, img, photo, tile, check) {
   img.src = src;
 }
 
+// Sterren op een tegel, overal waar tegels staan (Lijst maken en Winkelen): hoe vaak gekocht
+// rond het gemiddelde (m.buyStars). Alleen de verdiende (★ tot ★★★), geen lege; nooit
+// gekocht = null. avg = m.boughtAverage(state); meegeven als je veel tegels tekent.
+function starsEl(p, avg = m.boughtAverage(state)) {
+  const n = m.buyStars(p.useCount, avg);
+  return n ? h('span', { class: 'tile-stars', 'aria-hidden': 'true', title: `${p.useCount}× gekocht` }, '★'.repeat(n)) : null;
+}
+
 // Eén tegel in Winkelen, even groot als de tegels op Zoeken (raster .tiles):
 // kleurband van de categorie, naam, foto (als die er is) en de hoeveelheid als pil.
 // Tik = in/uit je mandje; lang indrukken = Wijzigen. In het mandje: lichter, naam
@@ -696,6 +704,7 @@ function shopRow(item, guess = false) {
   }, h('span', { class: 'tile-text' }, item.product.name),
   photo,
   check,
+  starsEl(item.product),
   item.checked && justSet(item.productId) ? h('span', { class: 'tile-note' }, 'net vastgelegd') : null,
   item.qty ? h('span', { class: 'pill-sm qty-pill set' }, item.qty) : null);
   longPress(tile, () => editProduct(item.productId));
@@ -929,8 +938,8 @@ function longPress(el, onLong) {
 // Producttegel. x = eigen product ({ id, name, cat, imageId }) of artikel uit de
 // Productgids ({ name, cat }). Geen plek of aantallen: alleen kleurband, foto
 // en naam. Op de lijst: ✓ en een pil met de hoeveelheid ("hoeveel?" zolang leeg).
-// stars: 0–3 sterren (alleen Vaak gekocht, m.buyStars); 0 = geen sterren.
-function productTile(x, on, stars = 0) {
+// avg: gemiddeld aantal keer gekocht, voor de sterren (starsEl).
+function productTile(x, on, avg) {
   const item = x.id ? on.get(x.id) : null;
   const toggle = () => (item ? removeFromList(item) : addPicked(x));
   // Volgorde: naam, dan de foto (als die er is), dan het pilletje. Het ✓ staat altijd
@@ -938,9 +947,6 @@ function productTile(x, on, stars = 0) {
   const img = h('img', { class: 'tile-photo', alt: '' });
   const photo = h('span', { class: 'tile-photo-wrap', hidden: true }, img);
   const check = item ? h('span', { class: 'tile-check', 'aria-hidden': 'true' }, '✓') : null;
-  // Sterren rechts op de bovenrand: gevuld en leeg, altijd drie tekens (★★☆).
-  const starEl = stars ? h('span', { class: 'tile-stars', 'aria-hidden': 'true', title: `${x.useCount || 0}× gekocht` },
-    h('span', { class: 'full' }, '★'.repeat(stars)), h('span', { class: 'empty' }, '★'.repeat(3 - stars))) : null;
   if (x.imageId) {
     imageUrl(x.imageId).then((url) => {
       if (!url) return;
@@ -960,7 +966,7 @@ function productTile(x, on, stars = 0) {
   }, h('span', { class: 'tile-text' }, x.name),
   photo,
   check,
-  starEl,
+  starsEl(x, avg),
   item ? h('button', {
     type: 'button', class: item.qty ? 'pill-sm qty-pill set' : 'pill-sm qty-pill',
     'aria-label': `Hoeveel ${x.name}`,
@@ -1005,7 +1011,12 @@ closeOnBackdrop(qtyDlg);
 
 // Tussenkop tussen tegels ("nog niet gekocht").
 const tilesSep = (text) => h('p', { class: 'tiles-sep' }, h('span', {}, text));
-const tiles = (list, on) => h('div', { class: 'tiles' }, ...list.map((x) => productTile(x, on)));
+// Tegels voor Vaak gekocht, zoeken en bladeren; het gemiddelde voor de sterren één keer berekend.
+const starTiles = (list, on) => {
+  const avg = m.boughtAverage(state);
+  return list.map((x) => productTile(x, on, avg));
+};
+const tiles = (list, on) => h('div', { class: 'tiles' }, ...starTiles(list, on));
 
 
 
@@ -1103,9 +1114,7 @@ function renderHome(on) {
   $('#often-title').textContent = bought.length ? 'Vaak gekocht' : 'Veel gekocht';
   const all = [...bought, ...extra];
   const shown = showAllFor === HOME_KEY ? all : all.slice(0, MAX_HITS);
-  // Sterren (0–3) rond het gemiddelde aantal keer gekocht (m.buyStars); nooit gekocht = geen.
-  const avg = m.boughtAverage(state);
-  $('#often').replaceChildren(...shown.map((x) => productTile(x, on, m.buyStars(x.useCount, avg))));
+  $('#often').replaceChildren(...starTiles(shown, on));
   const more = all.length - shown.length;
   $('#search-actions').replaceChildren(...(more > 0 ? [h('button', {
     type: 'button', class: 'pill-sm more-btn',

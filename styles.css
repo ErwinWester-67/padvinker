@@ -812,10 +812,11 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
 .filter-chips .chip { border-left: 5px solid var(--cat, var(--line)); }
 .filter-chips .chip.on { background: var(--cat, var(--brand)); border-color: var(--cat, var(--brand)); color: #fff; }
 /* Mouse-over (alleen met een muis, zodat een telefoon na een tik geen hover blijft tonen):
-   tegel komt iets omhoog met rand en lichte tint in de groepskleur; strook en chips subtiel. */
+   tegel krijgt een schaduw, rand en lichte tint in de groepskleur; strook en chips subtiel.
+   Niets verschuift of verandert van maat (Erwin, v1.7.10: tegels en lijst mogen niet verspringen). */
 @media (hover: hover) {
   .tile { transition: transform .12s, box-shadow .12s, background-color .12s, border-color .12s; }
-  .tile:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgb(0 0 0 / .16); border-color: var(--cat, var(--line)); }
+  .tile:hover { box-shadow: 0 6px 14px rgb(0 0 0 / .16); border-color: var(--cat, var(--line)); }
   .tile:not(.on):hover { background: color-mix(in srgb, var(--cat, var(--line)) 8%, var(--card)); }
   .tile:active { transform: scale(.98); }
   .rail-btn:not(.on):hover { background: color-mix(in srgb, var(--card) 75%, transparent); border-left-color: var(--cat, var(--brand)); }
@@ -1345,14 +1346,14 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
   background: var(--shop); color: #fff; box-shadow: 0 0 0 2px var(--card);
 }
 .tile.on:not(.shop-tile) .tile-text { padding-right: 24px; }
-/* Sterren (Vaak gekocht): rechts op de bovenrand, half erboven (mag de tegel erboven een
-   beetje overlappen), zonder pilletje, met een kleine slagschaduw. Gevuld goudgeel, leeg grijs. */
+/* Sterren (alle tegels, ook in Winkelen; starsEl in app.js): rechts op de bovenrand, half erboven (mag de tegel erboven een
+   beetje overlappen), zonder pilletje, met een kleine slagschaduw. Alleen verdiende sterren, geen lege.
+   right: 34px = links van het ✓ (6px afstand + 22px breed + 2px rand + 4px ruimte). Vast,
+   dus zonder ✓ staan de sterren op precies dezelfde plek. */
 .tile-stars {
-  position: absolute; top: -7px; right: 8px; z-index: 2; pointer-events: none;
-  font-size: 11px; line-height: 14px; letter-spacing: 1px; white-space: nowrap;
+  position: absolute; top: -9px; right: 34px; z-index: 2; pointer-events: none;
+  font-size: 14px; line-height: 16px; letter-spacing: 1px; white-space: nowrap; color: #f5b301;
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / .45));
 }
 /* Eigen foto in een tegel: tik = groot (openTilePhoto in app.js) */
 .tile-photo[data-own="1"] { cursor: zoom-in; }
-.tile-stars .full { color: #f5b301; }
-.tile-stars .empty { color: #d8d8d8; }
