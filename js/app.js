@@ -102,6 +102,20 @@ const notForRow = (e) => !!e.target.closest('.thumb, .edit-btn, .cat-chip');
 // Foto sluiten: tikken waar dan ook (de foto vult het scherm).
 $('#photo-dialog').addEventListener('click', (e) => e.currentTarget.close());
 
+// Tegels (Lijst maken en Winkelen, v1.7.9): een tik op een EIGEN foto toont hem groot in
+// plaats van de gewone actie van de tegel. Gidsplaatjes (128 px, groot wazig) niet: daar
+// doet de tegel gewoon wat hij doet. Het ✓ op de foto telt niet als foto.
+// Eigen foto = <img class="tile-photo" data-own="1"> (gezet bij het laden in de tegel).
+// Geeft true als de foto geopend is (dan doet de tegel verder niets).
+function openTilePhoto(e) {
+  if (e.target.closest('.tile-check')) return false;
+  const im = e.target.closest('.tile-photo-wrap')?.querySelector('img.tile-photo');
+  if (im?.dataset.own !== '1' || !im.src) return false;
+  $('#photo-big').src = im.src;
+  $('#photo-dialog').showModal();
+  return true;
+}
+
 // Venster: een tik naast het venster (op de achtergrond) roept onOutside aan.
 // Alleen klikken op de dialoog zelf tellen: keuzelijsten en knoppen erin niet.
 // De tik moet ook buiten het venster BEGONNEN zijn (pointerdown). Anders kan dit
@@ -664,7 +678,7 @@ function shopRow(item, guess = false) {
   if (item.product.imageId) {
     imageUrl(item.product.imageId).then((url) => {
       if (!url) return;
-      img.src = url; photo.hidden = false; tile.classList.add('has-photo');
+      img.src = url; img.dataset.own = '1'; photo.hidden = false; tile.classList.add('has-photo');
       if (check) photo.append(check);
     });
   } else queueMicrotask(() => gidsFoto(item.product, img, photo, tile, check));
@@ -673,8 +687,9 @@ function shopRow(item, guess = false) {
     role: 'button', tabindex: '0', style: `--cat: ${catColor(item.product.cat)}`,
     'aria-pressed': String(selecting ? picked : item.checked),
     'aria-label': item.checked ? `${item.product.name} terug uit je mandje` : `${item.product.name} in je mandje`,
-    onclick: () => {
+    onclick: (e) => {
       if (tile.dataset.long === '1') { tile.dataset.long = ''; return; } // was lang indrukken
+      if (!selecting && openTilePhoto(e)) return; // eigen foto groot (niet tijdens Verplaatsen)
       toggleInShop(item);
     },
     onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleInShop(item); } },
@@ -914,33 +929,38 @@ function longPress(el, onLong) {
 // Producttegel. x = eigen product ({ id, name, cat, imageId }) of artikel uit de
 // Productgids ({ name, cat }). Geen plek of aantallen: alleen kleurband, foto
 // en naam. Op de lijst: ✓ en een pil met de hoeveelheid ("hoeveel?" zolang leeg).
-function productTile(x, on) {
+// stars: 0–3 sterren (alleen Vaak gekocht, m.buyStars); 0 = geen sterren.
+function productTile(x, on, stars = 0) {
   const item = x.id ? on.get(x.id) : null;
   const toggle = () => (item ? removeFromList(item) : addPicked(x));
-  // Volgorde: naam, dan de foto (als die er is), dan het pilletje. Foto geladen →
-  // .has-photo en het ✓ verhuist naar de hoek van de foto: de naam houdt de volle breedte.
+  // Volgorde: naam, dan de foto (als die er is), dan het pilletje. Het ✓ staat altijd
+  // rechtsboven in de tegel (v1.7.9, ook met foto; groen, zie styles.css).
   const img = h('img', { class: 'tile-photo', alt: '' });
   const photo = h('span', { class: 'tile-photo-wrap', hidden: true }, img);
   const check = item ? h('span', { class: 'tile-check', 'aria-hidden': 'true' }, '✓') : null;
+  // Sterren rechts op de bovenrand: gevuld en leeg, altijd drie tekens (★★☆).
+  const starEl = stars ? h('span', { class: 'tile-stars', 'aria-hidden': 'true', title: `${x.useCount || 0}× gekocht` },
+    h('span', { class: 'full' }, '★'.repeat(stars)), h('span', { class: 'empty' }, '★'.repeat(3 - stars))) : null;
   if (x.imageId) {
     imageUrl(x.imageId).then((url) => {
       if (!url) return;
-      img.src = url; photo.hidden = false; tile.classList.add('has-photo');
-      if (check) photo.append(check);
+      img.src = url; img.dataset.own = '1'; photo.hidden = false; tile.classList.add('has-photo');
     });
-  } else queueMicrotask(() => gidsFoto(x, img, photo, tile, check));
+  } else queueMicrotask(() => gidsFoto(x, img, photo, tile, null));
   const tile = h('div', {
     class: item ? 'tile on' : 'tile', role: 'button', tabindex: '0', style: `--cat: ${catColor(x.cat)}`,
     'aria-pressed': String(!!item), 'aria-label': item ? `${x.name} van de lijst halen` : `${x.name} op de lijst zetten`,
     onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open: door blijven typen kan
     onclick: (e) => {
       if (tile.dataset.long === '1') { tile.dataset.long = ''; return; } // was lang indrukken
+      if (openTilePhoto(e)) return; // eigen foto: groot tonen
       if (!e.target.closest('.qty-pill')) toggle();
     },
     onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } },
   }, h('span', { class: 'tile-text' }, x.name),
   photo,
   check,
+  starEl,
   item ? h('button', {
     type: 'button', class: item.qty ? 'pill-sm qty-pill set' : 'pill-sm qty-pill',
     'aria-label': `Hoeveel ${x.name}`,
@@ -1083,7 +1103,9 @@ function renderHome(on) {
   $('#often-title').textContent = bought.length ? 'Vaak gekocht' : 'Veel gekocht';
   const all = [...bought, ...extra];
   const shown = showAllFor === HOME_KEY ? all : all.slice(0, MAX_HITS);
-  $('#often').replaceChildren(...shown.map((x) => productTile(x, on)));
+  // Sterren (0–3) rond het gemiddelde aantal keer gekocht (m.buyStars); nooit gekocht = geen.
+  const avg = m.boughtAverage(state);
+  $('#often').replaceChildren(...shown.map((x) => productTile(x, on, m.buyStars(x.useCount, avg))));
   const more = all.length - shown.length;
   $('#search-actions').replaceChildren(...(more > 0 ? [h('button', {
     type: 'button', class: 'pill-sm more-btn',
@@ -1971,15 +1993,13 @@ function spotChoices() {
   return [...$('#spot-pickers').querySelectorAll('.spot-picker')].map((box) => ({
     storeId: box.dataset.store,
     value: box.dataset.value,
-    forget: box.dataset.forget === '1', // "Plek vergeten" aangetikt (pas bij Bewaren)
   }));
 }
 
 // Keuzes toepassen op st (de echte state bij Bewaren, of een kopie voor "Ligt volgens mij bij").
+// Een andere plek kiezen (ook Automatisch) wist de geleerde volgorde (setProductSpot).
 function applySpotChoices(st, productId, choices) {
-  for (const { storeId, value, forget } of choices) {
-    // Plek vergeten: vastgelegde plek én geleerde volgorde weg; daarna eventueel de gekozen plek.
-    if (forget) { m.forgetPlace(st, storeId, productId); if (!value) continue; }
+  for (const { storeId, value } of choices) {
     const cur = m.getPlacement(st, storeId, productId)?.spotId || '';
     const spotId = value.startsWith('new:') ? m.findOrAddSpot(st, storeId, value.slice(4)).id : value;
     if (spotId !== cur) m.setProductSpot(st, storeId, productId, spotId || null);
@@ -1998,10 +2018,7 @@ function renderSpotPickers() {
   box.replaceChildren(...m.listStores(state).map((s, i) => {
     const saved = m.getPlacement(state, s.id, id)?.spotId || '';
     const value = prev.get(s.id)?.value ?? saved;
-    const forget = prev.get(s.id)?.forget ?? false;
-    // Een plek kiezen heft "Plek vergeten" op (een eigen plek wist de geleerde volgorde toch al).
-    const choose = (v) => { picker.dataset.value = v; picker.dataset.forget = ''; renderSpotPickers(); };
-    const setForget = (on) => { picker.dataset.forget = on ? '1' : ''; if (on) picker.dataset.value = ''; renderSpotPickers(); };
+    const choose = (v) => { picker.dataset.value = v; renderSpotPickers(); renderOrderRows(); };
     const chip = (v, text) => h('button', {
       type: 'button', class: `chip${v === value ? ' on' : ''}`, 'aria-pressed': String(v === value),
       onclick: () => choose(v),
@@ -2022,23 +2039,41 @@ function renderSpotPickers() {
       (editing.newSpots[s.id] || []).map((n) => chip(`new:${n}`, `${n} (nieuw)`)),
       h('button', { type: 'button', class: 'chip ghost', onclick: addNew }, '+ Nieuw'));
     // Onbekend: alleen "plek nog onbekend" (zelfde label als in de lijst), zonder voorloper.
-    const pv = spotPreview({ storeId: s.id, value, forget });
-    // "Plek vergeten": alleen als Padvinker voor dit product in deze winkel iets weet
-    // (vastgelegde plek of geleerde volgorde). Aangetikt: melding met Ongedaan maken.
-    const forgetRow = forget
-      ? h('p', { class: 'spot-forget' }, 'Plek en geleerde volgorde worden vergeten bij Bewaren. ',
-        h('button', { type: 'button', class: 'link-btn', onclick: () => setForget(false) }, 'Ongedaan maken'))
-      : m.hasPlace(state, s.id, id)
-        ? h('p', { class: 'spot-forget' }, h('button', { type: 'button', class: 'link-btn', onclick: () => setForget(true) }, 'Plek vergeten'))
-        : null;
-    const picker = h('div', { class: 'spot-picker', 'data-store': s.id, 'data-value': value, 'data-forget': forget ? '1' : '' },
+    const pv = spotPreview({ storeId: s.id, value });
+    const picker = h('div', { class: 'spot-picker', 'data-store': s.id, 'data-value': value },
       h('div', { class: 'edit-sub' }, h('span', { class: 'field-label' }, `Plek in ${s.name}`),
         i === 0 ? h('button', { type: 'button', class: 'link-btn help-btn edit-i', 'aria-label': 'Hoe werkt de volgorde?', title: 'Hoe werkt de volgorde?', onclick: () => helpSheet.showModal() }, 'ⓘ') : null),
       band,
-      h('p', { class: 'spot-now' }, pv.classList.contains('unknown') ? null : 'Ligt volgens mij bij: ', pv),
-      forgetRow);
+      h('p', { class: 'spot-now' }, pv.classList.contains('unknown') ? null : 'Ligt volgens mij bij: ', pv));
     return picker;
   }));
+}
+
+// ▸ Meer → geleerde volgorde per winkel: "Volgorde in Jumbo  42% van de route  Wissen".
+// Het procent is de plaats op de route zoals de app hem gebruikt (m.learnedPercent:
+// 0 = ingang, 100 = kassa, binnen de plek). Wissen gebeurt pas bij Bewaren
+// (editing.clearOrder), met Ongedaan maken. Kies je een andere plek, dan vervalt de
+// geleerde volgorde toch al (setProductSpot); dat staat er dan bij.
+function renderOrderRows() {
+  if (!editing) return;
+  const id = editing.id;
+  const choices = new Map(spotChoices().map((c) => [c.storeId, c.value]));
+  const rows = m.listStores(state).map((s) => {
+    const pct = m.learnedPercent(state, s.id, id);
+    const saved = m.getPlacement(state, s.id, id)?.spotId || '';
+    const label = h('span', { class: 'field-label' }, `Volgorde in ${s.name}`);
+    if (pct == null) return h('p', { class: 'order-row' }, label, h('span', { class: 'order-val muted' }, 'nog niet geleerd'));
+    if ((choices.get(s.id) ?? saved) !== saved) {
+      return h('p', { class: 'order-row' }, label, h('span', { class: 'order-val muted' }, 'opnieuw leren (andere plek)'));
+    }
+    const toggle = (on) => { on ? editing.clearOrder.add(s.id) : editing.clearOrder.delete(s.id); renderOrderRows(); };
+    return editing.clearOrder.has(s.id)
+      ? h('p', { class: 'order-row' }, label, h('span', { class: 'order-val muted' }, 'wordt gewist bij Bewaren'),
+        h('button', { type: 'button', class: 'link-btn', onclick: () => toggle(false) }, 'Ongedaan maken'))
+      : h('p', { class: 'order-row' }, label, h('span', { class: 'order-val' }, `${pct}% van de route`),
+        h('button', { type: 'button', class: 'link-btn', onclick: () => toggle(true) }, 'Wissen'));
+  });
+  $('#order-rows').replaceChildren(...rows);
 }
 
 // Waar Padvinker het product zoekt na Bewaren, uit routeInfo op een kopie.
@@ -2107,7 +2142,8 @@ $('#variant-add').addEventListener('click', () => {
 
 async function editProduct(id) {
   const p = state.products[id];
-  editing = { id, imageId: p.imageId, newBlob: null, removed: false, resetCount: false, newSpots: {} };
+  // clearOrder: winkels (storeId) waarvan de geleerde volgorde bij Bewaren gewist wordt.
+  editing = { id, imageId: p.imageId, newBlob: null, removed: false, resetCount: false, newSpots: {}, clearOrder: new Set() };
   showBought(p.useCount || 0);
   form.elements.name.value = p.name;
   form.elements.name.setCustomValidity('');
@@ -2120,6 +2156,11 @@ async function editProduct(id) {
   // Per winkel: zelf een plek kiezen, of automatisch (lijkt op, en leren).
   $('#spot-pickers').replaceChildren();
   renderSpotPickers();
+  renderOrderRows();
+  // ▸ Meer: dicht, behalve bij een eigen product zonder "lijkt op" (daar moet je iets kiezen).
+  // De korte uitleg achter "Meer" zegt wat erin staat.
+  $('#edit-more').open = !p.gid && !p.like;
+  $('#edit-more-hint').textContent = p.gid ? 'gids, gekocht, volgorde' : 'lijkt op, categorie, gekocht, volgorde';
   $('#photo-input').value = '';
   showDialogPhoto(await imageUrl(p.imageId), dialogGidsPlaatje());
   editing.snapshot = dialogValues();
@@ -2146,7 +2187,7 @@ function dialogValues() {
   return JSON.stringify([form.elements.name.value, form.elements.cat.value, form.elements.like.value, spotChoices()]);
 }
 function dialogChanged() {
-  return !!editing && (editing.newBlob || editing.removed || editing.resetCount || dialogValues() !== editing.snapshot);
+  return !!editing && (editing.newBlob || editing.removed || editing.resetCount || editing.clearOrder.size > 0 || dialogValues() !== editing.snapshot);
 }
 
 // Ernaast tikken: zonder wijzigingen sluiten, anders eerst vragen.
@@ -2215,6 +2256,7 @@ form.addEventListener('submit', async (e) => {
   const choices = spotChoices();
   m.updateProduct(state, ed.id, { name, ...(isGids ? {} : { cat, like }), imageId, ...(ed.resetCount ? { useCount: 0 } : {}) });
   applySpotChoices(state, ed.id, choices);
+  for (const storeId of ed.clearOrder) m.clearLearnedOne(state, storeId, ed.id); // ▸ Meer → Volgorde Wissen
   changed();
 });
 

@@ -1316,6 +1316,43 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
 .qty-more .danger-link { margin: 0; padding: 4px 0; }
 .qty-more .link-btn { font-size: var(--fs-small); font-weight: 600; padding: 4px 0; }
 
-/* Wijzigen: "Plek vergeten" onder de plek van een winkel */
-.spot-forget { margin: 2px 0 0; font-size: var(--fs-small); color: var(--muted); }
-.spot-forget .link-btn { font-size: var(--fs-small); padding: 2px 0; }
+/* ---------- Wijzigen compact (v1.7.9): ▸ Meer met gids/lijkt op, gekocht en volgorde ---------- */
+.edit-more { border-top: 1px solid var(--line); padding-top: 4px; }
+.edit-more > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 8px;
+  padding: 6px 0; font-weight: 600; color: var(--brand-text);
+}
+.edit-more > summary::-webkit-details-marker { display: none; }
+.edit-more > summary::before { content: "▸"; display: inline-block; width: 1em; transition: transform .15s; }
+.edit-more[open] > summary::before { transform: rotate(90deg); }
+.edit-more-hint { font-weight: 400; font-size: var(--fs-small); color: var(--muted); }
+.edit-more[open] > summary .edit-more-hint { display: none; }
+.edit-more > :not(summary) { margin-bottom: 8px; }
+/* Volgorde-regel: label links, waarde, actie rechts */
+.order-rows { display: flex; flex-direction: column; gap: 2px; }
+.order-row { margin: 0; display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); }
+.order-row .field-label { min-width: 8.5em; }
+.order-val { color: var(--text); }
+.order-val.muted { color: var(--muted); font-style: italic; }
+.order-row .link-btn { margin-left: auto; font-size: var(--fs-small); padding: 4px 0; }
+
+/* ---------- Tegels: ✓ en sterren (v1.7.9) ---------- */
+/* ✓ (staat op je lijst): altijd rechtsboven binnen de tegel, met of zonder foto, in één
+   vaste kleur: het groen van Winkelen (--shop), wit vinkje en witte rand. */
+/* Alleen Lijst maken (niet de tegels in Winkelen: daar betekent ✓ afgevinkt of gekozen). */
+.tile:not(.shop-tile) .tile-check, .tile:not(.shop-tile) .tile-photo-wrap .tile-check {
+  position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; font-size: 13px;
+  background: var(--shop); color: #fff; box-shadow: 0 0 0 2px var(--card);
+}
+.tile.on:not(.shop-tile) .tile-text { padding-right: 24px; }
+/* Sterren (Vaak gekocht): rechts op de bovenrand, half erboven (mag de tegel erboven een
+   beetje overlappen), zonder pilletje, met een kleine slagschaduw. Gevuld goudgeel, leeg grijs. */
+.tile-stars {
+  position: absolute; top: -7px; right: 8px; z-index: 2; pointer-events: none;
+  font-size: 11px; line-height: 14px; letter-spacing: 1px; white-space: nowrap;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / .45));
+}
+/* Eigen foto in een tegel: tik = groot (openTilePhoto in app.js) */
+.tile-photo[data-own="1"] { cursor: zoom-in; }
+.tile-stars .full { color: #f5b301; }
+.tile-stars .empty { color: #d8d8d8; }

@@ -375,6 +375,14 @@
         <button type="button" id="photo-remove" class="link-btn" hidden>Weghalen</button>
         <input id="photo-input" type="file" accept="image/*" class="file-hidden" tabindex="-1" aria-hidden="true">
       </div>
+      <!-- Plek per winkel: chips Automatisch / plekken / + Nieuw, met "Ligt volgens mij bij:"
+           eronder. Automatisch = geen eigen plek (wist ook de geleerde volgorde). -->
+      <div id="spot-pickers" class="spot-pickers"></div>
+      <!-- ▸ Meer (v1.7.9, compact Wijzigen): gids of lijkt op/categorie, hoe vaak gekocht en
+           de geleerde volgorde per winkel (procent, met Wissen). Dicht bij openen, behalve bij
+           een eigen product zonder "lijkt op" (dan moet je daar iets kiezen). -->
+      <details id="edit-more" class="edit-more">
+        <summary><span class="edit-more-title">Meer</span> <span id="edit-more-hint" class="edit-more-hint"></span></summary>
       <!-- Gidsproduct (product.gid): uit welk gidsartikel het komt, "Gidsnaam terugzetten"
            (als je een eigen omschrijving gaf) en "+ Variant" (eigen product dat erop lijkt,
            bijv. Slamix Italiaans). Lijkt op en Categorie staan er dan niet: die komen uit de gids. -->
@@ -395,10 +403,11 @@
         <div id="dlg-cat" class="edit-chip"></div>
       </div>
       <p class="hint cat-why" id="cat-why" hidden></p>
-      <!-- Plek per winkel: chips Automatisch / plekken / + Nieuw, met "Ligt bij:" eronder. -->
-      <div id="spot-pickers" class="spot-pickers"></div>
       <p id="bought-row" class="bought-row" hidden><span id="bought-text"></span>
         <button type="button" id="bought-reset" class="link-btn">Op 0 zetten</button></p>
+      <!-- Geleerde volgorde per winkel (renderOrderRows in app.js). -->
+      <div id="order-rows" class="order-rows"></div>
+      </details>
       <div class="edit-actions">
         <button type="button" id="product-delete" class="edit-del" aria-label="Product verwijderen" title="Product verwijderen"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
         <button value="save" class="primary edit-save">Bewaren</button>

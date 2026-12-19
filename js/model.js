@@ -775,6 +775,53 @@ function spotPos(store, spotId) {
   return i < 0 ? null : (i + 0.5) / store.spots.length;
 }
 
+// De plek gaat altijd voor (v1.7.9): een geleerde volgorde (pos) wordt bij het sorteren
+// binnen het stuk van de plek gehouden, [i/n, (i+1)/n] (net binnen de randen, zodat twee
+// plekken nooit gelijk eindigen). Nodig omdat pos alleen bij het afvinken binnen de plek
+// valt (learnCheck); is de plek later gekozen of zijn de plekken versleept, dan stond
+// een oude pos anders vóór een eerdere plek (Erwin: Vega vóór Groente en fruit).
+// Er wordt niets opgeslagen: de bewaarde pos blijft, alleen het sorteren verandert.
+// Zonder (bekende) plek: pos ongewijzigd.
+function inSpot(store, spotId, pos) {
+  const i = spotId ? store.spots.findIndex((x) => x.id === spotId) : -1;
+  if (i < 0) return pos;
+  const n = store.spots.length, e = 1e-6;
+  return Math.min(Math.max(pos, i / n + e), (i + 1) / n - e);
+}
+
+// Sterren op de tegels van Vaak gekocht (0–3), rond het gemiddelde (avg = gemiddeld aantal
+// keer gekocht over alles wat minstens één keer gekocht is, zie boughtAverage):
+//   0 nooit gekocht · 1 minder dan ¾ van het gemiddelde · 2 ¾ tot en met 1½ keer ·
+//   3 meer dan 1½ keer het gemiddelde. Bij gemiddeld 6×: 1–4× ★, 5–9× ★★, 10×+ ★★★.
+export function buyStars(count, avg) {
+  if (!count || !avg) return 0;
+  const r = count / avg;
+  return r < 0.75 ? 1 : r <= 1.5 ? 2 : 3;
+}
+export function boughtAverage(state) {
+  const xs = live(state.products).map((p) => p.useCount || 0).filter((n) => n > 0);
+  return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+}
+
+// Geleerde volgorde als procent van de route (Wijzigen → Meer): 0 = ingang, 100 = kassa,
+// zoals de app hem gebruikt (binnen de plek, inSpot). null als er niets geleerd is.
+export function learnedPercent(state, storeId, productId) {
+  const pl = getPlacement(state, storeId, productId);
+  const store = state.stores[storeId];
+  if (!store || pl?.pos == null || pl.deleted) return null;
+  const own = pl.spotId && hasSpot(store, pl.spotId) ? pl.spotId : null;
+  return Math.round(inSpot(store, own, pl.pos) * 100);
+}
+
+// Alleen de geleerde volgorde van één product in één winkel wissen (Wijzigen → Meer →
+// Volgorde "Wissen"); de plek blijft. Geeft true als er iets was.
+export function clearLearnedOne(state, storeId, productId, t = Date.now()) {
+  const pl = getPlacement(state, storeId, productId);
+  if (!pl || pl.deleted || pl.pos == null) return false;
+  upsertPlacement(state, storeId, productId, { pos: null }, t);
+  return true;
+}
+
 // Standaardpositie van een categorie in 0..1, uit `route` in categories.js:
 // zelfde formule als spotPos, over de echte categorieën in routevolgorde.
 const ROUTE = CATEGORIES.filter((c) => c.id !== OTHER).sort((a, b) => a.route - b.route);
@@ -858,7 +905,7 @@ export function routeInfo(state, storeId, productId, known = null) {
   const pl = getPlacement(state, storeId, productId);
   const own = pl?.spotId && hasSpot(store, pl.spotId) ? pl.spotId : null;
 
-  if (pl?.pos != null) return { pos: pl.pos, source: 'learned', spotId: own };
+  if (pl?.pos != null) return { pos: inSpot(store, own, pl.pos), source: 'learned', spotId: own };
   if (own) return { pos: spotPos(store, own), source: 'own', spotId: own };
   const others = (known || knownPlaces(state, storeId)).filter((k) => k.productId !== productId);
   const like = bestLike(product, others);
@@ -891,7 +938,7 @@ export function knownPlaces(state, storeId) {
     const own = pl.spotId && hasSpot(store, pl.spotId) ? pl.spotId : null;
     if (pl.pos == null && !own) continue;
     out.push({ productId: q.id, name: q.name, cat: q.cat, useCount: q.useCount || 0,
-      spotId: own, pos: pl.pos ?? spotPos(store, own), words: productWords(q) });
+      spotId: own, pos: pl.pos != null ? inSpot(store, own, pl.pos) : spotPos(store, own), words: productWords(q) });
   }
   return out;
 }
