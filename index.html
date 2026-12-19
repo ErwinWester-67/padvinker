@@ -346,16 +346,23 @@
         <h2 id="edit-title" class="qty-title">Wijzigen</h2>
         <button value="cancel" formnovalidate class="qty-x close-x" aria-label="Sluiten zonder bewaren">✕&#xFE0E;</button>
       </div>
-      <!-- Foto-vierkantje: tik = foto kiezen of maken (het label opent #photo-input). -->
+      <!-- Foto: vierkantje met voorbeeld (tik erop of op de knop = foto kiezen of maken) naast de
+           naam, en eronder een duidelijke knop "📷 Foto toevoegen" / "Foto wijzigen" en "Weghalen".
+           De knop is een echte <button> die #photo-input opent (betrouwbaarder op iPhone dan een
+           verborgen invoerveld in een label). Zonder eigen foto toont het vierkantje het plaatje
+           uit de productgids (als dat er is); een eigen foto vervangt dat plaatje. -->
       <div class="edit-name">
-        <label class="edit-photo" title="Foto kiezen of maken">
+        <button type="button" id="photo-square" class="edit-photo" aria-label="Foto kiezen of maken">
           <img id="dialog-photo" alt="" hidden>
           <span id="dialog-photo-none" class="edit-photo-none" aria-hidden="true">📷&#xFE0E;</span>
-          <input id="photo-input" type="file" accept="image/*" hidden aria-label="Foto kiezen of maken">
-        </label>
+        </button>
         <input name="name" class="edit-name-input" autocapitalize="sentences" autocomplete="off" required aria-label="Naam">
       </div>
-      <button type="button" id="photo-remove" class="link-btn edit-small" hidden>Foto weghalen</button>
+      <div class="photo-actions">
+        <button type="button" id="photo-pick" class="photo-btn">📷&#xFE0E; <span id="photo-pick-text">Foto toevoegen</span></button>
+        <button type="button" id="photo-remove" class="link-btn" hidden>Weghalen</button>
+        <input id="photo-input" type="file" accept="image/*" class="file-hidden" tabindex="-1" aria-hidden="true">
+      </div>
       <div class="edit-row like-field" id="like-field">
         <span class="field-label">Lijkt op</span>
         <input type="hidden" name="like">

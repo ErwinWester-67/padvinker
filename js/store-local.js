@@ -39,8 +39,9 @@ export const getImage = (id) => tx('images', 'readonly', (s) => s.get(id));
 export const putImage = (id, blob) => tx('images', 'readwrite', (s) => s.put(blob, id));
 export const deleteImage = (id) => tx('images', 'readwrite', (s) => s.delete(id));
 
-// Verklein een foto tot maximaal `max` px aan de lange kant, als JPEG.
-export async function resizeImage(file, max = 600, quality = 0.8) {
+// Verklein een foto tot maximaal `max` px aan de lange kant, als JPEG (320 px, kwaliteit 0,7:
+// ca. 15-30 KB; genoeg voor een tegel en klein voor opslag en synchroniseren).
+export async function resizeImage(file, max = 320, quality = 0.7) {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');

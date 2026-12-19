@@ -1116,6 +1116,13 @@ dialog.edit-card {
 .edit-photo img { width: 100%; height: 100%; object-fit: cover; }
 .edit-photo img[hidden], .edit-photo-none[hidden] { display: none; }
 .edit-photo-none { font-size: 22px; color: var(--muted); }
+.edit-photo img.gids { object-fit: contain; }
+/* Knop onder de naam: duidelijk een knop, met ruime tikzone */
+.photo-actions { display: flex; align-items: center; gap: 14px; }
+.photo-btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--brand); border-radius: 999px; background: none; color: var(--brand-text, var(--brand)); font: inherit; font-weight: 700; cursor: pointer; }
+.photo-btn:active { transform: scale(.97); }
+/* Bestandskiezer: onzichtbaar maar niet display:none (iOS opent hem dan betrouwbaar met click()) */
+.file-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
 .edit-name-input {
   flex: 1; min-width: 0; padding: 10px 12px; font: inherit; font-size: max(16px, var(--fs-body)); /* >=16px: geen inzoomen op iPhone */
   border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text);

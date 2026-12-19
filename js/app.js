@@ -2056,12 +2056,23 @@ function spotPreview(choice) {
   return spotText(copy, choice.storeId, editing.id);
 }
 
-function showDialogPhoto(url) {
+// Foto in het Wijzigen-venster. url = eigen foto; fallback = plaatje uit de productgids
+// (alleen als voorbeeld: dat is geen eigen foto, dus geen "Weghalen" en de knop blijft
+// "Foto toevoegen"). Een eigen foto vervangt het gidsplaatje overal.
+function showDialogPhoto(url, fallback = null) {
   const img = $('#dialog-photo');
-  img.hidden = !url;
-  if (url) img.src = url;
-  $('#dialog-photo-none').hidden = !!url; // geen foto: 📷 in het vierkantje
+  const src = url || fallback;
+  img.hidden = !src;
+  if (src) img.src = src;
+  img.classList.toggle('gids', !url && !!fallback); // doorzichtig plaatje: niet bijsnijden
+  $('#dialog-photo-none').hidden = !!src; // niets: 📷 in het vierkantje
   $('#photo-remove').hidden = !url;
+  $('#photo-pick-text').textContent = url ? 'Foto wijzigen' : 'Foto toevoegen';
+}
+// Plaatje uit de gids voor het product dat nu in het venster staat (op naam of "lijkt op").
+function dialogGidsPlaatje() {
+  const p = state.products[editing?.id];
+  return gidsPlaatje(form.elements.name.value) || gidsPlaatje(form.elements.like.value) || (p?.like ? gidsPlaatje(p.like) : null);
 }
 
 async function editProduct(id) {
@@ -2078,8 +2089,8 @@ async function editProduct(id) {
   // Per winkel: zelf een plek kiezen, of automatisch (lijkt op, en leren).
   $('#spot-pickers').replaceChildren();
   renderSpotPickers();
-  showDialogPhoto(await imageUrl(p.imageId));
   $('#photo-input').value = '';
+  showDialogPhoto(await imageUrl(p.imageId), dialogGidsPlaatje());
   editing.snapshot = dialogValues();
   dlg.returnValue = '';
   dlg.showModal();
@@ -2124,12 +2135,14 @@ $('#photo-input').addEventListener('change', async (e) => {
   editing.removed = false;
   showDialogPhoto(URL.createObjectURL(editing.newBlob));
 });
+// Knop en vierkantje openen allebei de bestandskiezer (iPhone: foto maken of kiezen).
+for (const sel of ['#photo-pick', '#photo-square']) $(sel).addEventListener('click', () => $('#photo-input').click());
 
 $('#photo-remove').addEventListener('click', () => {
   if (!editing) return;
   editing.newBlob = null;
   editing.removed = true;
-  showDialogPhoto(null);
+  showDialogPhoto(null, dialogGidsPlaatje());
 });
 
 form.elements.name.addEventListener('input', () => form.elements.name.setCustomValidity(''));
