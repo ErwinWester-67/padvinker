@@ -1082,15 +1082,28 @@ const START_PRODUCTS = ['Melk', 'Brood', 'Eieren', 'Kaas', 'Boter', 'Bananen', '
   'Komkommer', 'Uien', 'Aardappelen', 'Pasta', 'Rijst', 'Koffie', 'Thee', 'Yoghurt', 'Pindakaas',
   'Wc-papier', 'Afwasmiddel', 'Water'];
 const liveProductCount = () => Object.values(state.products).filter((p) => !p.deleted).length;
+// Alle gekochte producten (m.boughtProducts, vaakst eerst). Eerst zoveel als op één
+// scherm passen (fitTiles); de rest achter "Meer tonen (n)" in de vaste regel onder het
+// zoekveld (#search-actions). Na een tik daarop (showAllFor = HOME_KEY) staan ze er
+// allemaal, ook terwijl je tegels aantikt; typen zet showAllFor terug (q input).
+// Minder dan 6 gekocht: aangevuld met basisproducten tot 12, zonder Meer tonen.
+const HOME_KEY = '|home|';
 function renderHome(on) {
-  const bought = m.byUseCount(m.searchProducts(state, '').filter((p) => p.useCount > 0)).slice(0, 12);
+  const bought = m.boughtProducts(state);
   const names = new Set(bought.map((p) => m.norm(p.name)));
   const extra = bought.length >= 6 ? [] : START_PRODUCTS.filter((n) => !names.has(m.norm(n))).slice(0, 12 - bought.length)
     .map((n) => m.findProductByName(state, n) || catalogItem(n) || { name: n, cat: autoCat(n) });
   $('#often-title').textContent = bought.length ? 'Vaak gekocht' : 'Veel gekocht';
-  // Niet meer dan op één scherm past (zonder melding of knop: dit is een snelkeuze).
   const all = [...bought, ...extra];
-  $('#often').replaceChildren(...all.slice(0, fitTiles(all.length, 0, 0).o).map((x) => productTile(x, on)));
+  const shown = showAllFor === HOME_KEY ? all : all.slice(0, fitTiles(all.length, 0, 0).o);
+  $('#often').replaceChildren(...shown.map((x) => productTile(x, on)));
+  const more = all.length - shown.length;
+  $('#search-actions').replaceChildren(...(more > 0 ? [h('button', {
+    type: 'button', class: 'pill-sm more-btn',
+    onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open
+    onclick: () => { showAllFor = HOME_KEY; renderSearch(); },
+  }, `Meer tonen (${more})`)] : []));
+  $('#search-actions').hidden = !(more > 0);
 }
 
 // Bladeren: kop "‹ Terug  Ontbijt (42)" en de producttegels.
@@ -1256,10 +1269,10 @@ q.addEventListener('input', () => {
 });
 // ✕ houdt de focus in het zoekveld (pointerdown), zodat één tik genoeg is.
 $('#q-clear').addEventListener('pointerdown', (e) => e.preventDefault());
-$('#q-clear').addEventListener('click', () => { q.value = ''; filterCat = null; renderSearch(); q.focus(); }); // groep blijft
+$('#q-clear').addEventListener('click', () => { q.value = ''; filterCat = null; showAllFor = null; renderSearch(); q.focus(); }); // groep blijft; Vaak gekocht weer één scherm
 q.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); q.blur(); } // Enter = toetsenbord dicht
-  if (e.key === 'Escape') { q.value = ''; filterCat = null; renderSearch(); }
+  if (e.key === 'Escape') { q.value = ''; filterCat = null; showAllFor = null; renderSearch(); }
 });
 // Een geplakte lijst (2+ regels): meteen naar Lijst plakken (met nakijken).
 q.addEventListener('paste', (e) => {
