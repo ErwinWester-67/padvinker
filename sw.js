@@ -7,7 +7,7 @@
 // Testsite (/padvinker-test/) en echte app staan op hetzelfde domein en delen dus
 // de cache-opslag. Daarom een eigen naamfamilie per site: 'padvinker-vN' of
 // 'padvinker-test-vN'. Bij een release alleen het nummer (VN) ophogen.
-const VN = 96;
+const VN = 97;
 const TEST = self.location.pathname.includes('/padvinker-test/');
 const CACHE = `${TEST ? 'padvinker-test-v' : 'padvinker-v'}${VN}`;
 // Opruimen alleen binnen de eigen familie: de echte app wist nooit de cache van

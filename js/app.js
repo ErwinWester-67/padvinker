@@ -989,6 +989,10 @@ function openQtyDialog(item) {
   qtyDlg.showModal();
 }
 $('#qty-clear').addEventListener('click', () => { if (qtyItem) qtyDone(qtyItem.id, ''); });
+// Wijzigen…: kaart dicht, Wijzigen-venster van dit product open (naam, foto, plek).
+$('#qty-edit').addEventListener('click', () => { if (!qtyItem) return; const id = qtyItem.productId; qtyDlg.close(); editProduct(id); });
+// Van de lijst: kaart dicht, product van de lijst (melding met Terugzetten).
+$('#qty-remove').addEventListener('click', () => { if (!qtyItem) return; const it = qtyItem; qtyDlg.close(); removeFromList(it); });
 // ✕: sluiten zonder iets te veranderen (net als ernaast tikken of Escape).
 $('#qty-close').addEventListener('click', () => qtyDlg.close());
 closeOnBackdrop(qtyDlg);
@@ -1199,13 +1203,22 @@ function renderSearch() {
 function renderMiniList() {
   const storeId = shopStoreId();
   const open = m.listItems(state).filter((i) => !i.checked);
-  const row = (i) => h('li', {}, h('button', {
-    type: 'button', class: 'mini-row', title: 'Tik: van de lijst halen',
-    onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open
-    onclick: () => removeFromList(i),
+  // Muis: toetsenbord/focus blijft in het zoekveld. Vinger: níet tegenhouden, anders
+  // kan iOS het lijstje niet scrollen als je op een regel begint te vegen (1.7.2).
+  // Op de telefoon staat het lijstje over de pagina heen, het toetsenbord is dan toch dicht.
+  const keepFocus = (e) => { if (e.pointerType !== 'touch') e.preventDefault(); };
+  // Regel: tik = Hoeveel-kaart (met Wijzigen… en Van de lijst); ✕ rechts = van de lijst.
+  const row = (i) => h('li', { class: 'mini-li' }, h('button', {
+    type: 'button', class: 'mini-row', title: 'Tik: hoeveelheid of wijzigen',
+    onpointerdown: keepFocus,
+    onclick: () => openQtyDialog(i),
   }, h('span', { class: 'mini-name' }, i.product.name),
-  i.qty ? h('span', { class: 'mini-qty' }, i.qty) : null,
-  h('span', { class: 'mini-x', 'aria-hidden': 'true' }, '✕')));
+  i.qty ? h('span', { class: 'mini-qty' }, i.qty) : null),
+  h('button', {
+    type: 'button', class: 'mini-x', title: 'Van de lijst', 'aria-label': `${i.product.name} van de lijst halen`,
+    onpointerdown: keepFocus,
+    onclick: () => removeFromList(i),
+  }, '✕\uFE0E'));
   const rows = m.sortList(state, storeId, open, listSort()).map(row);
   $('#mini-items').replaceChildren(...rows);
   $('#mini-empty').hidden = open.length > 0;
