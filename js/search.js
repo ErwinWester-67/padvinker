@@ -59,6 +59,13 @@ const ownAliases = (p) => [p.gid, ...(p.gid ? catalogItem(p.gid)?.aliases || [] 
 // Gidsartikelen die je al als product hebt (op naam of gid): die toont de gids niet nog eens.
 const haveNames = (all) => new Set(all.flatMap((p) => [m.norm(p.name), p.gid ? m.norm(p.gid) : null]).filter(Boolean));
 
+// Filter voor ⚙ → Producten ("Aangepast en eigen"): dezelfde zoekregels als Lijst maken
+// (naam, gidsnaam en aliassen, lijkt op, meervoud/verkleinwoord via rankMatches), maar
+// alleen binnen de meegegeven lijst. Lege tekst → de lijst ongewijzigd (op naam).
+export function filterOwn(list, text) {
+  return m.fold(text) ? m.rankMatches(list, text, (p) => p.name, ownAliases) : list;
+}
+
 // Aantallen per categorie over een rij treffers ({ cat }), meeste eerst, dan routevolgorde.
 export function countCats(hits) {
   const n = new Map();

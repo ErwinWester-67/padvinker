@@ -4,7 +4,7 @@ import { VERSION } from './version.js';
 import * as m from './model.js';
 import { CATALOG, catalogItem, catalogMatch, matchedAlias, catalogCat, searchCatalog, defaultQty, autoCat } from './catalog.js';
 import { category, categoryByText, OTHER, CATEGORIES, GROUPS, catColor } from './categories.js';
-import { searchAll, filterByCat, groupOf, countGroups, countCats, filterByGroup, inGroup } from './search.js';
+import { searchAll, filterByCat, groupOf, countGroups, countCats, filterByGroup, inGroup, filterOwn } from './search.js';
 import { GROUP_ICONS } from './group-icons.js';
 import { gidsPlaatje } from './gids-plaatjes.js';
 import { GIDS } from './gids.js';
@@ -2243,11 +2243,18 @@ function hideToast() {
 // Per rij: foto, naam, wat het is ("eigen · lijkt op Slamix" of "uit de gids: Slamix"),
 // ✎ Wijzigen, en "Terug naar gids" (gidsproduct) of "Verwijderen" (eigen product).
 // Na elke wijziging tekent render() de lijst opnieuw.
+// Het zoekveld #own-q filtert de lijst (filterOwn: zoekregels als Lijst maken); de
+// teller toont dan "3 van 41". De tekst blijft staan tot je hem wist (✕ of Escape).
 function renderOwnList() {
-  const list = m.adjustedAndOwn(state);
+  const all = m.adjustedAndOwn(state);
+  const text = $('#own-q').value;
+  const list = filterOwn(all, text);
   const on = onListIds();
-  $('#own-count').textContent = list.length ? `(${list.length})` : '';
-  $('#own-empty').hidden = list.length > 0;
+  $('#own-q-clear').hidden = !text;
+  $('#own-count').textContent = !all.length ? '' : list.length === all.length ? `(${all.length})` : `(${list.length} van ${all.length})`;
+  $('#own-empty').hidden = all.length > 0;
+  $('.own-search').hidden = !all.length;
+  $('#own-none').hidden = !all.length || list.length > 0;
   const pill = (text, label, onclick) => h('button', { type: 'button', class: 'pill-sm', 'aria-label': label, onclick }, text);
   $('#own-list').replaceChildren(...list.map((p) => h('li', { class: 'row product-row' }, h('div', { class: 'row-main' },
     p.imageId ? thumb(p.imageId) : null,
@@ -2257,6 +2264,17 @@ function renderOwnList() {
       : pill('Verwijderen', `${p.name} verwijderen`, () => deleteWithUndo(p.id)),
     editBtn(p.id, p.name)))));
 }
+
+// Zoekveld van Aangepast en eigen: bij elke letter opnieuw filteren. ✕ maakt leeg
+// (pointerdown zonder focusverlies, zodat het toetsenbord open blijft), Enter sluit het
+// toetsenbord, Escape maakt leeg.
+$('#own-q').addEventListener('input', renderOwnList);
+$('#own-q').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+  if (e.key === 'Escape') { e.target.value = ''; renderOwnList(); }
+});
+$('#own-q-clear').addEventListener('pointerdown', (e) => e.preventDefault());
+$('#own-q-clear').addEventListener('click', () => { $('#own-q').value = ''; renderOwnList(); $('#own-q').focus(); });
 
 // Gidsproduct terug naar de gids: eigen omschrijving en eigen foto vervallen (na een vraag,
 // want de foto is daarna echt weg). Plekken, teller en hoeveelheden blijven.

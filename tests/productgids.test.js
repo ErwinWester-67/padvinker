@@ -67,3 +67,20 @@ test('addVariant: eigen product dat op het gidsartikel lijkt; in Aangepast en ei
   assert.equal(v.cat, item.cat);
   assert.deepEqual(m.adjustedAndOwn(s).map((p) => p.name), ['Slamix Italiaans']);
 });
+
+test('filterOwn: zoekt in Aangepast en eigen op naam, gidsnaam en lijkt op', async () => {
+  const { filterOwn } = await import('../js/search.js');
+  const s = m.newState();
+  const item = catalogItem('Slamix');
+  const g = m.addGidsProduct(s, item);
+  m.updateProduct(s, g.id, { name: 'Sla van de markt' });
+  m.addVariant(s, item, 'Rucola-mix');
+  m.addProduct(s, { name: 'Kattenvoer merk X', cat: 'anders' });
+  const list = m.adjustedAndOwn(s);
+  const names = (t) => filterOwn(list, t).map((p) => p.name).sort();
+  assert.equal(filterOwn(list, '').length, 3); // leeg: alles
+  assert.deepEqual(names('slamix'), ['Rucola-mix', 'Sla van de markt']); // gid en lijkt op
+  assert.deepEqual(names('rucola'), ['Rucola-mix']);
+  assert.deepEqual(names('kat'), ['Kattenvoer merk X']);
+  assert.deepEqual(names('xyzzy'), []);
+});
