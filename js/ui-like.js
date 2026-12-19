@@ -1,6 +1,6 @@
-// Padvinker - venster "Waar lijkt het op?": een product uit de ken-ik-al-lijst
+// Padvinker - venster "Waar lijkt het op?": een product uit de Productgids
 // kiezen waar een eigen product op lijkt. De categorie komt dan van dat product.
-// Gebruikt bij het toevoegen van een naam die niet op de ken-ik-al-lijst staat,
+// Gebruikt bij het toevoegen van een naam die niet op de Productgids staat,
 // en in Wijzigen (Lijkt op: … wijzigen).
 //
 // Waarom: een categorie zelf kiezen is lastig, want die heb je niet allemaal in
@@ -10,12 +10,12 @@
 // Opbouw (bottom sheet, net als het categorie-sheet in ui-category.js):
 // - uitleg in één zin;
 // - hooguit 3 voorstellen (candidates uit match.js) als knopjes;
-// - een zoekveld in de ken-ik-al-lijst (searchKnown), met treffers als knopjes;
+// - een zoekveld in de Productgids (searchKnown), met treffers als knopjes;
 // - als tweede keus "Zelf een categorie kiezen" (pickCategory);
 // - klein onderaan "Sla over".
 //
 // Gebruik: const r = await pickLike({ name: 'Page toiletpapier' });
-//   r = { item }   een product uit de ken-ik-al-lijst
+//   r = { item }   een product uit de Productgids
 //   r = { cat }    zelf een categorie gekozen
 //   r = null       overgeslagen, of ernaast getikt
 import { candidates, searchKnown, vegaExtra } from './match.js';
@@ -45,7 +45,7 @@ function build() {
   const ideas = el('div', { class: 'chips like-ideas' });
   const input = el('input', {
     type: 'search', class: 'cat-q', placeholder: 'Zoek, bijv. olie of koekjes', autocomplete: 'off',
-    enterkeyhint: 'search', 'aria-label': 'Zoeken in de ken-ik-al-lijst',
+    enterkeyhint: 'search', 'aria-label': 'Zoeken in de Productgids',
   });
   const hits = el('div', { class: 'chips like-hits' });
   const catHit = el('div', {}); // "Of kies de categorie …" (renderHits)
@@ -108,7 +108,7 @@ export function pickLike({ name = '', current = '', currentCat = '' } = {}) {
   if (sheet.resolve) finish(null);
   Object.assign(sheet, { name, current, currentCat });
   sheet.title.textContent = name ? `Waar lijkt ${name} op?` : 'Waar lijkt het op?';
-  sheet.intro.textContent = 'Kies een product uit mijn ken-ik-al-lijst. Dat helpt mij bij bepalen waar het in de winkel ligt.';
+  sheet.intro.textContent = 'Kies een product uit mijn Productgids. Dat helpt mij bij bepalen waar het in de winkel ligt.';
   const ideas = name ? vegaExtra(name, candidates(name).map((c) => c.item)) : [];
   sheet.ideas.replaceChildren(...ideas.map((c) => chip(c, c.name === current)));
   sheet.ideas.hidden = !ideas.length;

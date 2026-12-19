@@ -9,18 +9,20 @@
 // ---------- Woordenlijst ----------
 // product    Iets wat je koopt: { name, cat, imageId, useCount, qtyHistory, … }.
 // cat        Categorie van een product, uit de vaste lijst in categories.js
-//            (bijv. 'zuivel'). Komt van het product uit de ken-ik-al-lijst
+//            (bijv. 'zuivel'). Komt van het product uit de Productgids
 //            (catalog.js) met dezelfde naam, of waar het op lijkt (like); de
 //            gebruiker kan hem in Wijzigen zelf kiezen. Dient voor de gok en de
 //            standaardvolgorde. 'anders' = onbekend.
-// like       (optioneel) naam van het product uit de ken-ik-al-lijst waar dit
+// like       (optioneel) naam van het product uit de Productgids waar dit
 //            product op lijkt: "Page toiletpapier" → "Wc-papier". Alleen als de
 //            gebruiker zijn eigen naam houdt. Telt mee bij "lijkt op" (plek).
-// todo       (optioneel) true = "nog nakijken": bij het plakken toegevoegd met
-//            Padvinkers beste gok (Klopt dit? / Niet gevonden). Weg zodra de
-//            gebruiker het product nakijkt (✓ Klopt of Opslaan). Zie todoProducts().
-// notDup     (optioneel) ids van producten die op dit product lijken maar volgens
-//            de gebruiker geen dubbel zijn ("Beide"). Zie findDuplicates().
+// gid        (optioneel) naam van het artikel uit de Productgids (catalog.js) dat dit
+//            product IS. Zo'n "gidsproduct" heeft naam, categorie en plaatje uit de
+//            gids; wat de gebruiker aanpast (andere omschrijving = name, foto) is de
+//            laag erover. Per gidsartikel is er hooguit één product (findGidsProduct).
+//            Zonder gid is het een eigen product; dat heeft meestal een like.
+// todo, notDup (oud: Nakijken en Dubbele producten bestaan niet meer; migrateGids
+//            haalt ze weg)
 // store      Een winkel: { name, spots }. (catSpot: alleen nog in oude data, zie schema 3.)
 // spot       Een plek in een winkel: een gangpad, maar ook de kassa, de slagerij
 //            of een koelwand. In de UI heet dit "Plek"; de gebruiker kiest de naam
@@ -81,8 +83,8 @@ export function parseBackup(text) {
   }
   return s;
 }
-export function restoreState(text, t = Date.now(), catOf = () => OTHER) {
-  const src = normalizeState(parseBackup(text), catOf);
+export function restoreState(text, t = Date.now(), catOf = () => OTHER, gids = null) {
+  const src = normalizeState(parseBackup(text), catOf, gids);
   const out = resetState(t);
   for (const coll of ['products', 'stores', 'list', 'placement']) {
     for (const [k, r] of Object.entries(src[coll] || {})) {
@@ -132,30 +134,25 @@ export function capFirst(s) {
 // Nieuw product. Bestaat de naam al (zie findProductByName), dan krijg je dat
 // product terug en verandert er niets. cat moet een id uit categories.js zijn;
 // een lege of onbekende id wordt 'anders' (nog niet ingedeeld).
-// like (optioneel): naam van het product uit de ken-ik-al-lijst waar dit op lijkt
+// like (optioneel): naam van het product uit de Productgids waar dit op lijkt
 // (gekozen door de gebruiker bij importeren of toevoegen); cat komt daar dan vandaan.
-// todo (optioneel): true = nog nakijken (plakken met een gok). Een bestaand
-// product krijgt geen todo: dat had de gebruiker al.
-export function addProduct(state, { name, cat = OTHER, imageId = null, like = '', todo = false }, t = Date.now()) {
+export function addProduct(state, { name, cat = OTHER, imageId = null, like = '' }, t = Date.now()) {
   const existing = findProductByName(state, name);
   if (existing) return existing;
   const p = { id: uid(), name: capFirst(name), cat: category(cat).id, imageId, updatedAt: t };
   if (like) p.like = like;
-  if (todo) p.todo = true;
   state.products[p.id] = p;
   return p;
 }
 
 // Product wijzigen. name krijgt een hoofdletter; cat wordt gecontroleerd
-// zoals bij addProduct (onbekend → 'anders'). todo: false haalt het veld weg
-// (nagekeken), zodat er geen todo: false in de data blijft staan.
+// zoals bij addProduct (onbekend → 'anders').
 export function updateProduct(state, id, changes, t = Date.now()) {
   const p = state.products[id];
   if (!p) return null;
   if (changes.name != null) changes = { ...changes, name: capFirst(changes.name) };
   if (changes.cat !== undefined) changes = { ...changes, cat: category(changes.cat).id };
   Object.assign(p, changes, { updatedAt: t });
-  if (changes.todo === false) delete p.todo;
   return p;
 }
 
@@ -184,40 +181,6 @@ export function restoreProduct(state, id, itemIds = [], t = Date.now()) {
     if (i) { delete i.deleted; i.updatedAt = t; }
   }
   return p;
-}
-
-// ---------- Dubbele producten (⚙ → Producten → Dubbele producten) ----------
-// Twee producten zijn "dubbel" als hun naam na dupKey gelijk is (dezelfde woorden
-// in een andere volgorde, meervoud of verkleinwoord: "AA batterijen" = "Batterijen
-// AA"), of op één tikfout na gelijk (alleen bij 6+ letters: "Aarbeien saus voor
-// ijs" = "Aardbeien saus voor ijs"). Bewust streng: "Uien" en "Uien (rode)" zijn
-// geen dubbel. Paren die de gebruiker als "Beide" heeft gehouden, staan in
-// product.notDup (lijst met ids van het andere product) en komen niet terug.
-
-// Sleutel om te vergelijken: elk woord gevouwen (fold), verkleinwoord eraf
-// (wordVariants), meervoud eraf (stem), op alfabet en aan elkaar.
-export function dupKey(name) {
-  return fold(name).split(' ').filter(Boolean).map((w) => stem(wordVariants(w).at(-1))).sort().join('');
-}
-
-const isNotDup = (a, b) => (a.notDup || []).includes(b.id) || (b.notDup || []).includes(a.id);
-
-// Alle dubbele paren [{ a, b }]: a = het product dat het vaakst gekocht is (bij
-// gelijk aantal de eerste op naam), zodat "Houd 1" meestal de goede keus is.
-// Gesorteerd op de naam van a.
-export function findDuplicates(state) {
-  const ps = live(state.products).map((p) => ({ p, k: dupKey(p.name) }));
-  const out = [];
-  for (let i = 0; i < ps.length; i++) {
-    for (let j = i + 1; j < ps.length; j++) {
-      const x = ps[i], y = ps[j];
-      const same = x.k === y.k || (Math.min(x.k.length, y.k.length) >= 6 && oneEditApart(x.k, y.k));
-      if (!same || isNotDup(x.p, y.p)) continue;
-      const [a, b] = byUseCount([x.p, y.p]);
-      out.push({ a, b });
-    }
-  }
-  return out.sort((u, v) => u.a.name.localeCompare(v.a.name, 'nl'));
 }
 
 // Samenvoegen: keepId blijft (met zijn naam, categorie en lijkt op), dropId
@@ -279,28 +242,118 @@ export function undoMerge(state, rec, t = Date.now()) {
   restoreProduct(state, rec.dropId, [], t);
 }
 
-// "Beide" houden: onthouden dat a en b geen dubbel zijn (bij allebei, zodat het
-// ook na een sync klopt). on = false haalt het weer weg (Terugzetten).
-export function markNotDuplicate(state, aId, bId, on = true, t = Date.now()) {
-  for (const [x, y] of [[aId, bId], [bId, aId]]) {
-    const p = state.products[x];
-    if (!p) continue;
-    const set = new Set(p.notDup || []);
-    if (on) set.add(y); else set.delete(y);
-    updateProduct(state, x, { notDup: [...set] }, t);
-    if (!p.notDup.length) delete p.notDup;
-  }
+// Alle levende producten op naam (A–Z).
+export function allProducts(state) {
+  return live(state.products).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
 }
 
-// Producten die nog nagekeken moeten worden (todo), op naam (A–Z).
-export function todoProducts(state) {
-  return live(state.products).filter((p) => p.todo)
+// ---------- Productgids: koppeling met de gids (gid) ----------
+// Een gidsproduct is gekoppeld via gid (naam van het gidsartikel), niet via zijn
+// naam: hernoemen ("Sla van de Jumbo") houdt de koppeling. Een eigen product heeft
+// geen gid maar een like (het gidsartikel waar het op lijkt), bijv. varianten:
+// "Slamix Italiaans" lijkt op Slamix.
+
+// Het product dat bij dit gidsartikel hoort (of null).
+export function findGidsProduct(state, gid) {
+  const g = compact(gid);
+  return g ? live(state.products).find((p) => p.gid && compact(p.gid) === g) || null : null;
+}
+
+// Gidsproduct ophalen of maken voor een gidsartikel item ({ name, cat }).
+// Bestaat er al een product met die naam zonder gid (van voor de koppeling), dan
+// krijgt dat de koppeling, zodat er nooit een tweede ontstaat.
+export function addGidsProduct(state, item, t = Date.now()) {
+  const found = findGidsProduct(state, item.name);
+  if (found) return found;
+  const same = findProductByName(state, item.name);
+  if (same && !same.gid) return updateProduct(state, same.id, { gid: item.name, cat: category(item.cat).id, like: '' }, t);
+  const p = { id: uid(), name: capFirst(item.name), cat: category(item.cat).id, imageId: null, gid: item.name, updatedAt: t };
+  state.products[p.id] = p;
+  return p;
+}
+
+// Variant van een gidsartikel: een eigen product dat erop lijkt ("Slamix Italiaans"
+// lijkt op Slamix). Bestaat de naam al, dan dat product. item = { name, cat }.
+export function addVariant(state, item, name, t = Date.now()) {
+  return findProductByName(state, name) || addProduct(state, { name, cat: item.cat, like: item.name }, t);
+}
+
+// Aangepast gidsproduct: eigen omschrijving of eigen foto.
+export const isAdjusted = (p) => !!p.gid && (compact(p.name) !== compact(p.gid) || !!p.imageId);
+
+// Voor ⚙ → Producten, "Aangepast en eigen": aangepaste gidsproducten en eigen
+// producten, op naam (A–Z).
+export function adjustedAndOwn(state) {
+  return live(state.products).filter((p) => !p.gid || isAdjusted(p))
     .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
 }
 
-// Alle levende producten op naam (A–Z), voor Jouw producten.
-export function allProducts(state) {
-  return live(state.products).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+// Gidsproduct terug naar de gids: naam weer de gidsnaam en geen eigen foto.
+// Geeft het oude { name, imageId } terug (voor Terugzetten; de foto zelf haalt de app weg).
+export function resetToGids(state, id, t = Date.now()) {
+  const p = state.products[id];
+  if (!p?.gid) return null;
+  const before = { name: p.name, imageId: p.imageId ?? null };
+  updateProduct(state, id, { name: p.gid, imageId: null }, t);
+  return before;
+}
+
+// Omzetten naar de koppeling met de gids (bij elke normalizeState, dus bij laden én
+// vóór het samenvoegen met de gedeelde lijst). gids = { itemOf(naam) → gidsartikel
+// of null (naam of alias), guessLike(naam) → gidsartikel als dat zeker genoeg is }.
+// 1. Product zonder gid waarvan de naam (of alias) in de gids staat → gid; de
+//    categorie komt uit de gids; like vervalt.
+// 2. Gidsproduct: categorie altijd die uit de gids (keuze van Erwin: vast).
+// 3. Eigen product zonder like: zekere gok invullen (guessLike); categorie alleen als
+//    die nog 'anders' was.
+// 4. todo en notDup (oude beheerschermen) weg.
+// 5. Twee producten met hetzelfde gidsartikel → samenvoegen (mergeProducts); het
+//    meest gekochte blijft (gelijk: kleinste id), zodat elk toestel hetzelfde kiest.
+// Tijdstempels: updatedAt + 1 van het record zelf (zoals catSpotToOwn), zodat elk
+// toestel precies hetzelfde maakt en de sync niet heen en weer blijft schrijven.
+// Verandert s ter plekke; geeft het aantal gewijzigde producten.
+export function migrateGids(s, gids) {
+  let n = 0;
+  const set = (p, ch) => {
+    const real = Object.entries(ch).filter(([k, v]) => (v === undefined ? k in p : p[k] !== v));
+    if (!real.length) return;
+    for (const [k, v] of real) { if (v === undefined) delete p[k]; else p[k] = v; }
+    p.updatedAt = (p.updatedAt || 0) + 1;
+    n += 1;
+  };
+  for (const p of Object.values(s.products)) {
+    if (p.deleted) continue;
+    const ch = {};
+    if ('todo' in p) ch.todo = undefined;
+    if ('notDup' in p) ch.notDup = undefined;
+    const item = p.gid ? gids.itemOf(p.gid) : gids.itemOf(p.name);
+    if (item) {
+      Object.assign(ch, { gid: item.name, cat: category(item.cat).id });
+      if ('like' in p) ch.like = undefined;
+    } else if (p.gid) {
+      ch.gid = undefined; // gidsartikel bestaat niet meer: eigen product
+    } else if (!p.like) {
+      const g = gids.guessLike(p.name);
+      if (g) { ch.like = g.name; if (p.cat === OTHER) ch.cat = category(g.cat).id; }
+    }
+    set(p, ch);
+  }
+  // Dubbele gidsproducten samenvoegen.
+  const byGid = new Map();
+  for (const p of live(s.products)) if (p.gid) {
+    const k = compact(p.gid);
+    byGid.set(k, [...(byGid.get(k) || []), p]);
+  }
+  for (const ps of byGid.values()) {
+    if (ps.length < 2) continue;
+    ps.sort((a, b) => (b.useCount || 0) - (a.useCount || 0) || (a.id < b.id ? -1 : 1));
+    const [keep, ...rest] = ps;
+    for (const d of rest) {
+      mergeProducts(s, keep.id, d.id, Math.max(keep.updatedAt || 0, d.updatedAt || 0) + 1);
+      n += 1;
+    }
+  }
+  return n;
 }
 
 // Product met dezelfde naam. "Dezelfde naam" = gelijk na compact(): hoofdletters,
@@ -822,7 +875,7 @@ function wordsOf(name) {
 }
 
 // Woorden van een product: zijn naam, plus de naam van het product uit de
-// ken-ik-al-lijst waar het op lijkt (product.like). Zo vindt "Page toiletpapier"
+// Productgids waar het op lijkt (product.like). Zo vindt "Page toiletpapier"
 // (lijkt op Wc-papier) de plek van een ander wc-papier.
 function productWords(p) {
   return p.like ? [...wordsOf(p.name), ...wordsOf(p.like)] : wordsOf(p.name);
@@ -899,7 +952,7 @@ export function sortForStore(state, storeId, items) {
     a.product.name.localeCompare(b.product.name, 'nl'));
 }
 
-// Overzichten (paneel Jouw producten en venster Producten, sortering Plek):
+// Overzichten (sortering Plek):
 // strikt in de volgorde van de plekken uit Winkels en plekken. Geeft
 // [{ item, label }] om met tussenregels te tonen:
 //   1. per plek in store.spots-volgorde: eerst wat er echt ligt (eigen of
@@ -1188,7 +1241,7 @@ export function alignNames(local, remote, t = Date.now()) {
 // - updatedAt verandert NIET: dit is geen wijziging door de gebruiker. Omdat elk
 //   apparaat dezelfde omzetting doet, komen de records na merge() toch gelijk uit.
 // Idempotent: twee keer toepassen geeft hetzelfde als één keer.
-export function normalizeState(s, catOf = () => OTHER) {
+export function normalizeState(s, catOf = () => OTHER, gids = null) {
   if (!s || typeof s !== 'object' || !s.products) return newState();
   const out = structuredClone(s);
   for (const coll of ['products', 'stores', 'list', 'placement']) out[coll] = out[coll] || {};
@@ -1202,6 +1255,7 @@ export function normalizeState(s, catOf = () => OTHER) {
     delete st.deptSpots;
     catSpotToOwn(out, st);
   }
+  if (gids) migrateGids(out, gids); // koppeling met de Productgids (zie migrateGids)
   out.schema = SCHEMA_VERSION;
   return out;
 }

@@ -77,7 +77,7 @@ test('searchAll: plekken in de gekozen winkel', () => {
   assert.deepEqual(atSpot(s, storeId, bijBier.id).map((p) => p.name), ['Bier']);
 });
 
-test('inCategory: eigen eerst (meest gekocht), dan ken-ik-al-lijst zonder dubbels', () => {
+test('inCategory: eigen eerst (meest gekocht), dan Productgids zonder dubbels', () => {
   const r = inCategory(sample().s, 'groente-fruit');
   assert.deepEqual(r.own.map((p) => p.name), ['IJsbergsla', 'Rucola', 'Veldsla']);
   assert.ok(r.catalog.length > 10);

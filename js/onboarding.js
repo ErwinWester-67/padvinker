@@ -6,7 +6,7 @@
 //    een eigen lijst, of zelf instellen (eigenaar).
 // 3. Bij een eigen lijst daarna, als er nog geen winkel is: "In welke winkel doe
 //    je je boodschappen?" (stap store). Dan: "Heb je al een boodschappenlijst?" met
-//    plakken (import, met de ken-ik-al-lijst) of zelf typen. Gezinsleden slaan dit over:
+//    plakken (import, met de Productgids) of zelf typen. Gezinsleden slaan dit over:
 //    hun lijst komt van de eigenaar. De eigenaar gaat eerst naar Instellingen en
 //    ziet dezelfde keuzes daarna in de lege lijst (app.js, #start-help).
 import { KEY } from './env.js';

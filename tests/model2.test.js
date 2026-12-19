@@ -497,22 +497,6 @@ test('addSpotAfter: nieuwe plek direct na de huidige (Route vastleggen)', () => 
   assert.equal(s.stores[st.id].spots[0].id, first.id);
 });
 
-test('todo: addProduct met todo, todoProducts, nakijken haalt het veld weg', () => {
-  const s = m.newState();
-  const a = m.addProduct(s, { name: 'Kaasknabbels', todo: true }, 1);
-  m.addProduct(s, { name: 'Appels' }, 1);
-  const b = m.addProduct(s, { name: 'Aardbeiensaus', todo: true }, 1);
-  assert.deepEqual(m.todoProducts(s).map((p) => p.name), ['Aardbeiensaus', 'Kaasknabbels']);
-  // Bestaande naam: geen todo op het bestaande product.
-  assert.equal(m.addProduct(s, { name: 'appels', todo: true }, 2).todo, undefined);
-  m.updateProduct(s, a.id, { todo: false }, 3);
-  assert.equal('todo' in s.products[a.id], false, 'todo: false = veld weg');
-  assert.deepEqual(m.todoProducts(s).map((p) => p.id), [b.id]);
-  // merge: het nieuwste record wint, dus het nagekeken product blijft zonder todo.
-  const other = structuredClone(s); other.products[a.id] = { ...other.products[a.id], todo: true, updatedAt: 2 };
-  assert.equal('todo' in m.merge(s, other).products[a.id], false);
-});
-
 test('removeProduct / restoreProduct: ook van het lijstje, en weer terug', () => {
   const s = m.newState();
   const p = m.addProduct(s, { name: 'Kaas' }, 1);
@@ -552,25 +536,6 @@ test('byUseCount / previouslyUsed: vaakst gekocht eerst, bij gelijk aantal A–Z
   assert.deepEqual(m.byUseCount([c, a, b, d]).map((p) => p.name), ['Dille', 'Appel', 'Brood', 'Citroen']);
   m.addToList(s, b.id);
   assert.deepEqual(m.previouslyUsed(s).map((p) => p.name), ['Dille', 'Appel', 'Citroen']);
-});
-
-test('findDuplicates: zelfde woorden, meervoud of één tikfout; niet als de ene naam in de andere zit', () => {
-  const s = m.newState();
-  const aa = m.addProduct(s, { name: 'AA batterijen' });
-  const ba = m.addProduct(s, { name: 'Batterijen AA' });
-  m.addProduct(s, { name: 'Aarbeien saus voor ijs' });
-  m.addProduct(s, { name: 'Aardbeien saus voor ijs' });
-  m.addProduct(s, { name: 'Uien' });
-  m.addProduct(s, { name: 'Uien (rode)' });
-  m.updateProduct(s, ba.id, { useCount: 2 });
-  const pairs = m.findDuplicates(s).map((d) => `${d.a.name} | ${d.b.name}`);
-  assert.deepEqual(pairs, ['Aarbeien saus voor ijs | Aardbeien saus voor ijs', 'Batterijen AA | AA batterijen']);
-  // Beide houden: komt niet terug; terugzetten: wel weer.
-  m.markNotDuplicate(s, aa.id, ba.id);
-  assert.equal(m.findDuplicates(s).length, 1);
-  m.markNotDuplicate(s, aa.id, ba.id, false);
-  assert.equal(m.findDuplicates(s).length, 2);
-  assert.equal(s.products[aa.id].notDup, undefined, 'geen lege notDup in de data');
 });
 
 test('mergeProducts + undoMerge: teller opgeteld, lijst en plek over, terugzetten', () => {

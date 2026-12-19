@@ -5,8 +5,9 @@
 //             als "Kellogg's"). Getoond als "▸ Categorie Ontbijt – alles bekijken".
 // - spotHits: plekken in de gekozen winkel die passen ("gangpad 4", "bij het bier").
 //             Getoond als "▸ Plek Gangpad 4 – wat daar ligt".
-// - own:      eigen producten die passen, meest gekocht eerst (dan A–Z).
-// - catalog:  artikelen uit de ken-ik-al-lijst die passen en die je nog niet hebt,
+// - own:      jouw producten die passen (ook via gidsnaam, aliassen en lijkt op),
+//             meest gekocht eerst (dan A–Z).
+// - catalog:  artikelen uit de Productgids die passen en die je nog niet hebt (op naam of gid),
 //             in de volgorde van rankMatches (beste naam-match eerst).
 // - cats:     in welke categorieën de treffers zitten, met aantallen: de filterchips
 //             "Groente 6". Dat is iets anders dan catHits: hier past het woord op een
@@ -17,7 +18,7 @@
 // Hergebruikt: rankMatches/searchProducts/byUseCount/spellingMatches/routeInfo
 // (model.js), searchCatalog/brandCat/CATALOG (catalog.js), CATEGORIES (categories.js).
 import * as m from './model.js';
-import { CATALOG, searchCatalog, brandCat } from './catalog.js';
+import { CATALOG, searchCatalog, brandCat, catalogItem } from './catalog.js';
 import { CATEGORIES, OTHER, GROUPS, category } from './categories.js';
 
 const REAL_CATS = CATEGORIES.filter((c) => c.id !== OTHER);
@@ -51,6 +52,13 @@ export function matchingSpots(state, storeId, text) {
 // Alle eigen (niet verwijderde) producten.
 const ownProducts = (state) => m.searchProducts(state, '');
 
+// Namen waarmee een eigen product óók gevonden wordt (als alias): het gidsartikel
+// (gid) en zijn aliassen, en waar het op lijkt (like). Zo vind je "Sla van de markt"
+// (gid Slamix) met "slamix", en bij "slamix" ook de varianten ("Rucola-mix", lijkt op Slamix).
+const ownAliases = (p) => [p.gid, ...(p.gid ? catalogItem(p.gid)?.aliases || [] : []), p.like].filter(Boolean);
+// Gidsartikelen die je al als product hebt (op naam of gid): die toont de gids niet nog eens.
+const haveNames = (all) => new Set(all.flatMap((p) => [m.norm(p.name), p.gid ? m.norm(p.gid) : null]).filter(Boolean));
+
 // Aantallen per categorie over een rij treffers ({ cat }), meeste eerst, dan routevolgorde.
 export function countCats(hits) {
   const n = new Map();
@@ -63,8 +71,8 @@ export function countCats(hits) {
 export function searchAll(state, text, storeId = null) {
   if (!m.fold(text)) return null;
   const all = ownProducts(state);
-  const own = m.byUseCount(m.searchProducts(state, text));
-  const ownNames = new Set(all.map((p) => m.norm(p.name)));
+  const own = m.byUseCount(m.rankMatches(all, text, (p) => p.name, ownAliases));
+  const ownNames = haveNames(all);
   const catalog = searchCatalog(text, ownNames);
   const spotHits = matchingSpots(state, storeId, text)
     .map((spot) => ({ spot, n: atSpot(state, storeId, spot.id).length }));
@@ -81,10 +89,10 @@ export function searchAll(state, text, storeId = null) {
 }
 
 // Alles uit één categorie: eigen producten (meest gekocht eerst) en de artikelen
-// uit de ken-ik-al-lijst die je nog niet hebt (A–Z).
+// uit de Productgids die je nog niet hebt (A–Z).
 export function inCategory(state, catId) {
   const all = ownProducts(state);
-  const ownNames = new Set(all.map((p) => m.norm(p.name)));
+  const ownNames = haveNames(all);
   const own = m.byUseCount(all.filter((p) => (p.cat || OTHER) === catId));
   const catalog = CATALOG.filter((c) => c.cat === catId && !ownNames.has(m.norm(c.name)))
     .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
@@ -122,10 +130,10 @@ export function filterByGroup(hits, groupId) {
 }
 
 // Alles uit één groep: eigen producten (meest gekocht eerst), dan de artikelen uit
-// de ken-ik-al-lijst die je nog niet hebt (A–Z). Zelfde opbouw als inCategory.
+// de Productgids die je nog niet hebt (A–Z). Zelfde opbouw als inCategory.
 export function inGroup(state, groupId) {
   const all = ownProducts(state);
-  const ownNames = new Set(all.map((p) => m.norm(p.name)));
+  const ownNames = haveNames(all);
   const own = m.byUseCount(all.filter((p) => groupOf(p.cat) === groupId));
   const catalog = CATALOG.filter((c) => groupOf(c.cat) === groupId && !ownNames.has(m.norm(c.name)))
     .sort((a, b) => a.name.localeCompare(b.name, 'nl'));

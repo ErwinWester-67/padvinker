@@ -1,4 +1,4 @@
-// Tests voor match.js: namen koppelen aan de ken-ik-al-lijst. node --test tests/
+// Tests voor match.js: namen koppelen aan de Productgids. node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as m from '../js/model.js';
@@ -14,7 +14,7 @@ test('matchRow: al van jou = gevonden (had)', () => {
   assert.equal(r.had, true);
 });
 
-test('matchRow: naam of alias uit de ken-ik-al-lijst = gevonden', () => {
+test('matchRow: naam of alias uit de Productgids = gevonden', () => {
   const s = m.newState();
   assert.equal(matchRow(s, 'Melk').kind, 'found');
   assert.equal(matchRow(s, 'toiletpapier').kind, 'found'); // alias van Wc-papier

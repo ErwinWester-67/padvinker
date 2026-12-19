@@ -7,6 +7,7 @@ import { category, categoryByText, OTHER, CATEGORIES, GROUPS, catColor } from '.
 import { searchAll, filterByCat, groupOf, countGroups, countCats, filterByGroup, inGroup } from './search.js';
 import { GROUP_ICONS } from './group-icons.js';
 import { gidsPlaatje } from './gids-plaatjes.js';
+import { GIDS } from './gids.js';
 import { pickCategory } from './ui-category.js';
 import { pickLike } from './ui-like.js';
 import { catChip, spotText, labelLine } from './ui-labels.js';
@@ -28,8 +29,9 @@ if (IS_TEST) {
   document.body.classList.add('is-test');
   document.querySelector('.topbar').append(Object.assign(document.createElement('div'), { className: 'test-strip', textContent: 'TEST – UI volledig anders' }));
 }
-// Opgeslagen data kan van een oudere versie zijn (schema 1): bij het laden omzetten.
-let state = m.normalizeState(await loadState(), catalogCat);
+// Opgeslagen data kan van een oudere versie zijn (schema 1): bij het laden omzetten,
+// en koppelen aan de Productgids (GIDS, zie migrateGids in model.js).
+let state = m.normalizeState(await loadState(), catalogCat, GIDS);
 
 // ---------- Opslaan (kort vertraagd) ----------
 // scheduleSave: alleen bewaren (de focus blijft waar hij is);
@@ -634,7 +636,9 @@ const justSet = (productId) => !!visit?.assigned.some((r) => r.productId === pro
 // Het plaatje is doorzichtig en staat in .gids (object-fit: contain), niet bijgesneden.
 // Laadt het niet (offline, nog niet in de cache), dan blijft de tegel gewoon zonder foto.
 function gidsFoto(p, img, photo, tile, check) {
-  const src = gidsPlaatje(p.name) || (p.like ? gidsPlaatje(p.like) : null);
+  // Gidsproduct: plaatje van zijn gidsartikel (ook met een eigen omschrijving); eigen
+  // product: op naam, anders van waar het op lijkt.
+  const src = (p.gid && gidsPlaatje(p.gid)) || gidsPlaatje(p.name) || (p.like ? gidsPlaatje(p.like) : null);
   if (!src) return;
   img.onload = () => {
     photo.hidden = false; photo.classList.add('gids'); tile.classList.add('has-photo');
@@ -718,19 +722,6 @@ for (const b of document.querySelectorAll('.list-sort button')) {
   b.addEventListener('click', () => { localStorage.setItem(SORT_KEY, b.dataset.sort); render(); });
 }
 
-// [{ item, label }] → rijen met een tussenregel (.aisle-sep) zodra het label wisselt
-// (overzicht van je producten op plek).
-function sepRows(groups, row) {
-  const out = [];
-  let prev = null;
-  for (const { item, label } of groups) {
-    if (label !== prev) out.push(h('li', { class: 'aisle-sep' }, h('span', {}, label)));
-    prev = label;
-    out.push(row(item));
-  }
-  return out;
-}
-
 // Winkelen → Leegmaken: de hele lijst (ook het mandje) weg, na een vraag, met
 // Terugzetten (zelfde items, hoeveelheden en vinkjes; m.clearList/restoreItems).
 $('#list-clear').addEventListener('click', () => {
@@ -771,7 +762,7 @@ function renderShop() {
 // - strook links: de 9 kleurgroepen met plaatjes (filterGroup), met aantallen tijdens zoeken;
 // - balk onder het zoekveld: de categorieën binnen de groep of de treffers (filterCat).
 // - Leeg veld zonder groep: "Vaak gekocht" (producttegels).
-// - Leeg veld met groep: alles uit die groep (eigen eerst, dan ken-ik-al-lijst).
+// - Leeg veld met groep: alles uit die groep (eigen eerst, dan Productgids).
 // - Na typen alleen wat helpt het product te vinden: producttegels, eigen producten
 //   (meest gekocht eerst), dan "nog niet gekocht". Daarna "Bedoelde je …?" en
 //   "+ nieuw product".
@@ -800,12 +791,12 @@ function selectQuery(refocus = false) {
 const MAX_HITS = 80; // meer tegels tekenen maakt typen traag; verfijnen helpt dan
 // Niet meer tegels dan op één scherm passen (Erwin: niet scrollen), bij zoeken en
 // bladeren; Vaak gekocht ook. Eerst eigen producten (Vaak), dan een exacte treffer uit
-// de ken-ik-al-lijst (Sla bij "sla"), dan aangevuld uit die lijst (onder 4 letters
+// de Productgids (Sla bij "sla"), dan aangevuld uit die lijst (onder 4 letters
 // korte, gewone namen eerst). De rest achter "Meer tonen (n)". showAllFor = tekst +
 // groep + categorie waarvoor je op Meer tonen tikte; typ je verder, dan geldt de grens weer.
 let showAllFor = null;
 // Producten die je tijdens deze zoekopdracht aantikte (productId's). Die houden altijd
-// een plek binnen de grens: anders verdwijnt een tegel uit de ken-ik-al-lijst zodra je
+// een plek binnen de grens: anders verdwijnt een tegel uit de Productgids zodra je
 // hem kiest (hij wordt een eigen product met 0× gekocht, achteraan). Leeg bij typen.
 const pickedNow = new Set();
 // Hoeveel tegels passen op één scherm onder het zoekveld: kolommen zoals het
@@ -820,7 +811,7 @@ function screenGrid() {
   const rows = Math.max(2, Math.floor((window.innerHeight - top - 80) / 104));
   return { cols, rows };
 }
-// Hoeveel eigen (o) en ken-ik-al-tegels (c) passen samen in het scherm. Elk blok
+// Hoeveel eigen (o) en gidstegels (c) passen samen in het scherm. Elk blok
 // begint op een nieuwe rij, en de tussenregel "nog niet gekocht" telt als een rij.
 // Eerst krijgen de exacte treffers (nExact) een plek, dan de eigen producten, dan
 // wordt aangevuld uit de lijst.
@@ -848,15 +839,17 @@ const onListIds = () => new Set(openItems().keys());
 // Eén artikel op de lijst: eigen product, anders het gangbare artikel met
 // dezelfde naam (met zijn soort), anders nieuw met de beste gok (autoCat;
 // geen gok = 'anders'). De plek volgt uit producten die erop lijken (routeInfo).
-// unknown = nieuw product dat niet op de ken-ik-al-lijst staat: daarna vragen we
+// unknown = nieuw product dat niet op de Productgids staat: daarna vragen we
 // waar het op lijkt (askLike), zodat de categorie goed is.
 function addOne(text) {
   const r = parseLine(text);
   if (!r) return null;
-  const c = catalogItem(r.name);
-  const had = m.findProductByName(state, r.name);
-  const p = had || m.addProduct(state, { name: c ? c.name : r.name, cat: autoCat(r.name) });
-  const unknown = !had && !catalogMatch(r.name);
+  // Staat de naam (of een alias) in de Productgids, dan wordt het het gidsproduct
+  // (één per gidsartikel); anders een eigen product, en daarna "Waar lijkt het op?".
+  const c = catalogMatch(r.name);
+  const had = m.findProductByName(state, r.name) || (c && m.findGidsProduct(state, c.name));
+  const p = had || (c ? m.addGidsProduct(state, c) : m.addProduct(state, { name: r.name, cat: autoCat(r.name) }));
+  const unknown = !had && !c;
   const wasOn = onListIds().has(p.id);
   const item = m.addToList(state, p.id, { qty: r.qty });
   if (r.qty && item.qty !== r.qty) m.setQty(state, item.id, r.qty);
@@ -864,7 +857,7 @@ function addOne(text) {
   return { product: p, wasOn, unknown };
 }
 
-// Na toevoegen: voor elk nieuw product dat niet op de ken-ik-al-lijst staat het
+// Na toevoegen: voor elk nieuw product dat niet op de Productgids staat het
 // venster "Waar lijkt het op?" (ui-like.js). Een gekozen product geeft like + cat;
 // een zelf gekozen categorie alleen cat; overslaan laat de gok (autoCat) staan.
 async function askLike(added) {
@@ -884,7 +877,7 @@ function toastAdded(name) {
 }
 
 // Een treffer op de lijst zetten. Het zoekveld blijft staan, zodat je door kunt tikken.
-// x = eigen product ({ id }), artikel uit de ken-ik-al-lijst ({ name, cat }) of
+// x = eigen product ({ id }), artikel uit de Productgids ({ name, cat }) of
 // getypte tekst (string, nieuw product). Alleen getypte tekst gaat door parseLine:
 // een bestaande naam als "Rucola, 40 gram" mag niet als naam + hoeveelheid gelezen worden.
 function addPicked(x) {
@@ -898,7 +891,9 @@ function addPicked(x) {
     askLike([r]);
     return;
   }
-  const p = x.id ? x : m.findProductByName(state, x.name) || m.addProduct(state, { name: x.name, cat: x.cat || autoCat(x.name) });
+  // Artikel uit de gids → het gidsproduct (gekoppeld via gid); anders op naam.
+  const g = !x.id && catalogItem(x.name);
+  const p = x.id ? x : g ? m.addGidsProduct(state, g) : m.findProductByName(state, x.name) || m.addProduct(state, { name: x.name, cat: x.cat || autoCat(x.name) });
   m.addToList(state, p.id);
   pickedNow.add(p.id);
   changed();
@@ -931,7 +926,7 @@ function longPress(el, onLong) {
 }
 
 // Producttegel. x = eigen product ({ id, name, cat, imageId }) of artikel uit de
-// ken-ik-al-lijst ({ name, cat }). Geen plek of aantallen: alleen kleurband, foto
+// Productgids ({ name, cat }). Geen plek of aantallen: alleen kleurband, foto
 // en naam. Op de lijst: ✓ en een pil met de hoeveelheid ("hoeveel?" zolang leeg).
 function productTile(x, on) {
   const item = x.id ? on.get(x.id) : null;
@@ -1078,7 +1073,7 @@ function renderRail(counts) {
 }
 
 // Begin (leeg veld): vaak gekocht (tegels). Nieuwe gebruiker
-// (weinig gekocht): aangevuld met veelgekochte basisproducten uit de ken-ik-al-lijst.
+// (weinig gekocht): aangevuld met veelgekochte basisproducten uit de Productgids.
 const START_PRODUCTS = ['Melk', 'Brood', 'Eieren', 'Kaas', 'Boter', 'Bananen', 'Appels', 'Tomaten',
   'Komkommer', 'Uien', 'Aardappelen', 'Pasta', 'Rijst', 'Koffie', 'Thee', 'Yoghurt', 'Pindakaas',
   'Wc-papier', 'Afwasmiddel', 'Water'];
@@ -1124,7 +1119,7 @@ function renderSearch() {
   let catF = filterByCat(catG, filterCat);
   const f = m.fold(text);
   const short = !!r && f.replace(/\s/g, '').length < 4;
-  // Korte tekst: ken-ik-al-lijst met de exacte treffer eerst (naam of ander woord gelijk
+  // Korte tekst: Productgids met de exacte treffer eerst (naam of ander woord gelijk
   // aan wat je typte: Sla, Eieren bij "ei"), dan korte (gewone) namen: Kaas vóór Kaasfondue.
   const exact = (c) => m.fold(c.name) === f || (c.aliases || []).some((a) => m.fold(a) === f);
   if (short) {
@@ -1164,7 +1159,7 @@ function renderSearch() {
       }, 'Toon alles')));
   }
   if (own.length) parts.push(tiles(own, on));
-  if (cat.length) parts.push(tilesSep(own.length ? 'nog niet gekocht' : 'uit de ken-ik-al-lijst'), tiles(cat, on));
+  if (cat.length) parts.push(tilesSep(own.length ? 'nog niet gekocht' : 'uit de Productgids'), tiles(cat, on));
   // Acties staan in de vaste regel onder het zoekveld (#search-actions), niet onder de tegels.
   const actions = [];
   if (more > 0) {
@@ -1184,7 +1179,7 @@ function renderSearch() {
       onclick: () => { q.value = x.name; filterCat = null; renderSearch(); },
     }, `Bedoelde je ${x.name}?`));
   }
-  // Nieuw product: als de getypte naam nog niet bestaat (eigen of ken-ik-al-lijst).
+  // Nieuw product: als de getypte naam nog niet bestaat (eigen of Productgids).
   const name = m.capFirst(text);
   if (!m.findProductByName(state, name) && !catalogItem(name)) {
     actions.push(h('button', {
@@ -1377,57 +1372,16 @@ function applyCollapsed() {
 }
 
 
-// ---------- Jouw producten: aanvinken zet het op de lijst ----------
-// Altijd de hele lijst: anders sorteert Gangpad maar een deel.
-
-// Sorteren van Jouw producten: Vaak (standaard), A–Z of Plek (per apparaat).
-// Eén instelling voor het paneel én het venster (⚙ → Producten → Jouw producten).
-const HISTORY_SORT_KEY = `${KEY}historySort`;
-for (const b of document.querySelectorAll('#products-sort button')) {
-  b.addEventListener('click', () => { localStorage.setItem(HISTORY_SORT_KEY, b.dataset.sort); render(); });
-}
-
-// Welke sortering geldt nu ('freq' | 'az' | 'aisle'), en zet de knoppen in groep
-// sel goed (aan/uit; Plek kan pas als er een winkel is).
-function sortChoice(sel, storeId) {
-  let sort = localStorage.getItem(HISTORY_SORT_KEY) || 'freq';
-  if (sort === 'aisle' && !storeId) sort = 'freq';
-  for (const b of document.querySelectorAll(`${sel} button`)) {
-    b.classList.toggle('on', b.dataset.sort === sort);
-    b.setAttribute('aria-pressed', String(b.dataset.sort === sort));
-    if (b.dataset.sort === 'aisle') {
-      b.disabled = !storeId;
-      b.title = storeId ? `Op volgorde van de plekken in ${state.stores[storeId].name}` : 'Maak eerst een winkel aan (Instellingen)';
-    }
-  }
-  return sort;
-}
-
-// Producten sorteren en als rijen tekenen: Vaak = vaakst gekocht, dan A–Z
-// (m.byUseCount); A–Z; Plek = plekvolgorde uit Winkels en plekken, met tussenregels.
-function sortedRows(products, sort, storeId, row) {
-  // Plek: strikt op de volgorde van Winkels en plekken, gokken erachter (m.spotOrderGroups).
-  if (sort === 'aisle') {
-    return sepRows(m.spotOrderGroups(state, storeId, products.map((p) => ({ productId: p.id, product: p }))), (i) => row(i.product));
-  }
-  const list = sort === 'az' ? [...products].sort((a, b) => a.name.localeCompare(b.name, 'nl')) : m.byUseCount(products);
-  return list.map(row);
-}
-
-// "3× gekocht" rechts in een rij (alleen als het er minstens één keer was).
-const boughtText = (p) => (p.useCount ? h('span', { class: 'qty-text', title: 'Zo vaak afgevinkt in de winkel' }, `${p.useCount}× gekocht`) : null);
-
-
 // ---------- Plak je boodschappenlijst (importeren) ----------
 // Drie stappen, bovenaan zichtbaar: 1 Plakken, 2 Nakijken, 3 Klaar.
-// Alles komt bij Jouw producten, niets op de lijst. Plekken en
+// Alles komt bij je producten (gidsproduct of eigen), niets op de lijst. Plekken en
 // winkels horen hier niet bij: die leer je in de winkel of bij Wijzigen.
-// Elke regel wordt opgezocht in de ken-ik-al-lijst (match.js):
+// Elke regel wordt opgezocht in de Productgids (match.js):
 // - Gevonden: staat er precies in (of was al van jou). Niets te doen.
 // - Klopt dit?: lijkt op 1–3 producten. De gebruiker kiest er een (een duidelijke
 //   staat al gekozen), en kiest welke naam: die uit de lijst of zijn eigen naam.
 //   Eigen naam = product.like (de categorie komt van het gekozen product).
-// - Niet gevonden: zoeken in de ken-ik-al-lijst ("Waar lijkt het op?"). Geen
+// - Niet gevonden: zoeken in de Productgids ("Waar lijkt het op?"). Geen
 //   keuze = toevoegen met een gok (autoCat); Padvinker leert het in de winkel.
 // impRows: [{ name, qty, match, pick (catalogusartikel of null), cat (zelf gekozen
 // categorie-id of null, alleen zonder pick), own (eigen naam houden), product
@@ -1436,16 +1390,19 @@ const boughtText = (p) => (p.useCount ? h('span', { class: 'qty-text', title: 'Z
 // ids van de lijstregels voor Terugzetten) }]. Na elke keuze opnieuw getekend.
 //
 // Verwerken (stap 1 → 2) slaat meteen alles op met de beste keuze. Wat nog
-// nagekeken moet worden (Klopt dit? en Niet gevonden) krijgt product.todo.
+// nagekeken kan worden (Klopt dit? en Niet gevonden, nieuw gemaakt) staat alleen
+// in impPending, zolang het venster open is: er is geen "Nakijken" voor later meer
+// (Productgids-model, 1.7). Wat je niet nakijkt, blijft zoals Padvinker het koos.
 // impMode:
 //   'import' stap 1 (plakken);
-//   'todo'   nakijken: alleen producten met todo. Per kaart ✓ Klopt (opslaan en
-//            todo uit, de kaart verdwijnt) of Weghalen. Later verder = sluiten;
+//   'todo'   nakijken: alleen producten in impPending. Per kaart ✓ Klopt (opslaan,
+//            de kaart verdwijnt) of Weghalen. Later verder = sluiten;
 //            verder via ⚙ → Producten → Nakijken.
 //   'review' Categorieën nalopen (Instellingen): al je producten met hun huidige
 //            stand aan. Opslaan bewaart alleen wat de gebruiker veranderde.
 const impDlg = $('#import-dialog');
 let impRows = [];
+let impPending = new Set(); // ids van producten die je in dit venster nog kunt nakijken (✓ Klopt)
 let impMode = 'import';
 let impFocus = null; // rij waarvan het zoekveld na het tekenen de focus krijgt (Zoeken…)
 let impInfo = null;  // na plakken: { read, found, had, added } voor de teksten
@@ -1512,31 +1469,8 @@ function openImport(text = '') {
   impDlg.showModal();
 }
 
-// Categorieën nalopen (Instellingen): al je producten in het Nakijken-venster,
-// met hun huidige stand aan. Er verandert alleen wat de gebruiker zelf aantikt.
-function openReview() {
-  impInfo = null; impChecked = 0; impOpen = {};
-  setImpMode('review');
-  impRows = m.allProducts(state).map(reviewRow);
-  renderImport();
-  impStep(2);
-  impDlg.showModal();
-}
-$('#review-open').addEventListener('click', openReview);
-
-// Nakijken (Instellingen): alleen de producten met todo (na plakken).
-function openTodo() {
-  impInfo = null; impChecked = 0; impOpen = {};
-  setImpMode('todo');
-  impRows = m.todoProducts(state).map(reviewRow);
-  renderImport();
-  impStep(2);
-  impDlg.showModal();
-}
-$('#todo-open').addEventListener('click', openTodo);
-
 // Eén bestaand product als rij. Beginstand:
-// - naam staat precies op de ken-ik-al-lijst, zonder like: Gevonden, dat artikel aan
+// - naam staat precies op de Productgids, zonder like: Gevonden, dat artikel aan
 //   (of alleen zijn categorie, r.cat, als de gebruiker die eerder zelf veranderde);
 // - met like: Klopt dit?, het like-artikel aan, eigen naam;
 // - anders: de huidige categorie (r.cat, te zien in de regel "Categorie: …"),
@@ -1578,30 +1512,33 @@ $('#import-next').addEventListener('click', () => {
     const pick = match.kind === 'choose' && match.strong ? match.options[0] : null;
     return { name: r.name, qty: r.qty, match, pick, cat: null, own: !(match.full), pasted: true, removed: null, searching: false };
   });
-  // Meteen opslaan; de rijen met een nieuw todo-product blijven over om na te kijken.
+  // Meteen opslaan; de rijen met een nieuw product (impPending) blijven over om na te kijken.
   impInfo = saveImport(rows);
   impChecked = 0; impOpen = {};
-  impRows = rows.filter((r) => r.product?.todo);
+  impRows = rows.filter((r) => impPending.has(r.product?.id));
   for (const r of impRows) r.start = rowState(r);
   setImpMode('todo');
   if (impRows.length) { renderImport(); impStep(2); } else { importDone(); impStep(3); }
 });
 
 // Alle geplakte regels opslaan met de beste keuze (zoals ze aan staan).
-// - Gevonden (staat precies op de ken-ik-al-lijst) of al van jou: geen todo.
-// - Klopt dit? / Niet gevonden: het product krijgt todo (nog nakijken), tenzij
+// - Gevonden (staat in de Productgids, naam of alias): het gidsproduct; al van jou: dat.
+// - Klopt dit? / Niet gevonden: nieuw product komt in impPending (nakijken), tenzij
 //   het al bestond (dan had de gebruiker het al).
 // Hoeveelheid uit de tekst gaat mee (recordQty). Zet r.product.
 // Geeft { read, found, had, added } voor de teksten.
 function saveImport(rows) {
   const before = liveProductCount();
   let had = 0, found = 0;
-  const add = (opts) => m.addProduct(state, { ...opts, todo: !m.findProductByName(state, opts.name) });
+  impPending = new Set();
+  // Nieuw eigen product (of nieuw gidsproduct via een voorstel): nakijken in dit venster.
+  const fresh = (make, name) => { const had = m.findProductByName(state, name); const p = make(); if (!had) impPending.add(p.id); return p; };
+  const add = (opts) => fresh(() => m.addProduct(state, opts), opts.name);
   for (const r of rows) {
     let p = null;
     if (r.match.kind === 'found' && r.match.had) { p = r.match.product; had += 1; }
-    else if (r.match.kind === 'found') { p = m.addProduct(state, { name: r.name, cat: r.match.item.cat }); found += 1; }
-    else if (r.pick && !r.own) p = add({ name: r.pick.name, cat: r.pick.cat });
+    else if (r.match.kind === 'found') { p = m.findGidsProduct(state, r.match.item.name) || m.addGidsProduct(state, r.match.item); found += 1; }
+    else if (r.pick && !r.own) p = m.findGidsProduct(state, r.pick.name) || fresh(() => m.addGidsProduct(state, r.pick), r.pick.name);
     else if (r.pick) p = add({ name: r.name, cat: r.pick.cat, like: r.pick.name });
     else p = add({ name: r.name, cat: autoCat(r.name) });
     m.recordQty(state, p.id, r.qty, { first: true });
@@ -1613,12 +1550,12 @@ function saveImport(rows) {
 
 // Tekst bij stap 3 (Klaar), na plakken of na Nakijken.
 function importDone(saved = 0) {
-  const left = m.todoProducts(state).length;
+  const left = impPending.size;
   const parts = [];
-  if (impInfo) parts.push(`${count(impInfo.added, 'product staat', 'producten staan')} nu bij Jouw producten` + (impInfo.had ? ` (en ${impInfo.had} had je al)` : '') + '.');
+  if (impInfo) parts.push(`${count(impInfo.added, 'product staat', 'producten staan')} nu bij je producten` + (impInfo.had ? ` (en ${impInfo.had} had je al)` : '') + '.');
   const done = impChecked + saved;
   if (done) parts.push(`${count(done, 'product', 'producten')} nagekeken.`);
-  parts.push(left ? `${count(left, 'product kun', 'producten kun')} je later nakijken bij ⚙ → Producten → Nakijken.` : impInfo ? 'Tik er een aan om hem op je lijst te zetten.' : 'Alles is nagekeken.');
+  parts.push(left ? `${count(left, 'product heb', 'producten heb')} je niet nagekeken: die blijven zoals ik ze koos. Aanpassen kan later bij Wijzigen.` : impInfo ? 'Tik er een aan om hem op je lijst te zetten.' : 'Alles is nagekeken.');
   $('#import-done').textContent = parts.join(' ');
 }
 
@@ -1629,12 +1566,12 @@ function renderImport() {
   const none = impRows.filter((r) => r.match.kind === 'none');
   const left = impRows.filter((r) => !r.removed).length;
   if (impMode === 'review') {
-    $('#import-summary').textContent = `${impRows.length} producten. ${found.length} staan op mijn ken-ik-al-lijst. ` +
+    $('#import-summary').textContent = `${impRows.length} producten. ${found.length} staan op mijn Productgids. ` +
       'Kijk de rest na: tik aan waar het op lijkt, of laat het zo. Wat aan staat, is hoe het nu is. Wat je verandert, bewaar ik pas bij Opslaan.';
   } else if (impInfo) {
     $('#import-summary').textContent = `${count(impInfo.read, 'product', 'producten')} gelezen en meteen bewaard met mijn beste keuze. ` +
       `${count(left, 'product', 'producten')} wil ik nog met je nakijken: tik ✓ Klopt als het goed is. Wat je aanpast, bewaar ik meteen. ` +
-      'Stoppen mag: je gaat later verder bij ⚙ → Producten → Nakijken.';
+      'Stoppen mag: wat je niet nakijkt, blijft zoals ik het koos (aanpassen kan later bij Wijzigen).';
   } else {
     $('#import-summary').textContent = left
       ? `${count(left, 'product', 'producten')} om na te kijken. Tik ✓ Klopt als het goed is. Wat je aanpast, bewaar ik meteen. Stoppen mag: wat je niet nakijkt, blijft hier staan.`
@@ -1653,8 +1590,8 @@ function renderImport() {
   const box = $('#import-review');
   const scroll = box.scrollTop;
   box.replaceChildren(...[
-    group('Klopt dit?', 'Tik op het product uit mijn ken-ik-al-lijst waar het op lijkt.', choose, true, impRow),
-    group('Niet gevonden', 'Zoek in mijn ken-ik-al-lijst waar het op lijkt. Vind je niets, laat het dan leeg: dan leer ik het in de winkel.', none, true, impRow),
+    group('Klopt dit?', 'Tik op het product uit mijn Productgids waar het op lijkt.', choose, true, impRow),
+    group('Niet gevonden', 'Zoek in mijn Productgids waar het op lijkt. Vind je niets, laat het dan leeg: dan leer ik het in de winkel.', none, true, impRow),
     group('Gevonden', null, found, impMode === 'todo', impRow),
   ].filter(Boolean));
   box.scrollTop = scroll;
@@ -1678,19 +1615,18 @@ function removedLine(r) {
   }, 'Terugzetten')));
 }
 
-// ✓ Klopt (rechtsonder op een kaart met todo): deze ene kaart opslaan zoals hij
-// aan staat en todo uit. Bij Nakijken verdwijnt de kaart; bij Categorieën
+// ✓ Klopt (rechtsonder op een kaart in impPending): deze ene kaart opslaan zoals hij
+// aan staat; hij is daarmee nagekeken. Bij Nakijken verdwijnt de kaart; bij Categorieën
 // nalopen blijft hij, met de nieuwe stand als beginstand.
 function okBtn(r) {
-  if (r.removed || !r.product?.todo) return null;
+  if (r.removed || !impPending.has(r.product?.id)) return null;
   return h('div', { class: 'imp-ok-row' }, h('button', {
     type: 'button', class: 'pill-btn imp-ok', 'aria-label': `${finalName(r)} klopt`,
     onclick: () => {
       saveRow(r, true);
       impChecked += 1;
       changed();
-      if (impMode === 'todo') impRows = impRows.filter((x) => x !== r);
-      else Object.assign(r, reviewRow(r.product));
+      impRows = impRows.filter((x) => x !== r);
       if (impMode === 'todo' && !impRows.length) { importDone(); impStep(3); return; }
       renderImport();
     },
@@ -1701,7 +1637,7 @@ function okBtn(r) {
 // krijgt (finalName), met Weghalen. Daaronder rijen met een label ervoor
 // (.imp-line, labels lijnen uit) en kleine pillen voor wat klikbaar is:
 //   Categorie  de categorie die het krijgt (wijzig)
-//   Lijkt op   voorstellen uit de ken-ik-al-lijst als knopjes, en Zoeken…
+//   Lijkt op   voorstellen uit de Productgids als knopjes, en Zoeken…
 //   Naam       alleen als het gekozen voorstel anders heet: beide namen als pil (nameLine)
 function impRow(r) {
   const choose = (item) => { r.pick = r.pick === item ? null : item; r.cat = null; r.own = !sameName(r.name, item); renderImport(); };
@@ -1786,14 +1722,14 @@ function rowCat(r) {
   return { id: cat, name: category(cat).name, guess: !id && cat !== OTHER };
 }
 
-// Naam die het product krijgt (de titel van de kaart): die uit de ken-ik-al-lijst
+// Naam die het product krijgt (de titel van de kaart): die uit de Productgids
 // als die gekozen is en r.own uit staat, anders de geplakte (of huidige) naam.
 const finalName = (r) => (r.pick && !r.own ? r.pick.name : r.name);
 
 // Rij "Naam", alleen als er een voorstel gekozen is met een andere naam: beide
 // namen als pil, de naam die het product krijgt staat aan (= de titel).
 //   eigen (geplakte of huidige) naam → r.own = true;
-//   naam uit de ken-ik-al-lijst → r.own = false.
+//   naam uit de Productgids → r.own = false.
 // Zo blijft de geplakte naam altijd zichtbaar en met één tik terug te kiezen.
 function nameLine(r) {
   if (r.removed || !r.pick || sameName(r.name, r.pick)) return null;
@@ -1806,7 +1742,7 @@ function nameLine(r) {
 }
 const sameName = (a, b) => m.compact(a) === m.compact(b.name);
 
-// Zoekveld in de ken-ik-al-lijst met treffers als knopjes (ook voor "Waar lijkt het op?").
+// Zoekveld in de Productgids met treffers als knopjes (ook voor "Waar lijkt het op?").
 // Geen treffers: een tip om een algemener woord te proberen. Met onCat(id):
 // is de zoekterm een categorie of een zoekwoord ervan ("vegetarisch", "zuivel"),
 // dan staat eronder de link "Of kies de categorie …".
@@ -1818,7 +1754,7 @@ function knownSearch(onPick, placeholder = 'Waar lijkt het op? Bijv. olie, koekj
   const catHit = h('div', {});
   const input = h('input', {
     type: 'search', class: 'imp-search', placeholder, autocapitalize: 'off', enterkeyhint: 'search',
-    'aria-label': 'Zoeken in de ken-ik-al-lijst',
+    'aria-label': 'Zoeken in de Productgids',
     oninput: () => {
       const q = input.value.trim();
       const hits = q ? searchKnown(q, Infinity, context) : [];
@@ -1840,7 +1776,7 @@ function knownSearch(onPick, placeholder = 'Waar lijkt het op? Bijv. olie, koekj
 }
 
 // Eén kaart opslaan zoals hij aan staat (✓ Klopt, of Opslaan voor een gewijzigde
-// kaart). done = nagekeken: todo gaat uit.
+// kaart). done = nagekeken: uit impPending.
 // - naam = finalName(r) (uit de lijst of je eigen/geplakte naam). Heeft een ander
 //   product die naam al, dan blijft de huidige naam staan (geen dubbele namen);
 //   die naam komt in kept voor de melding;
@@ -1855,17 +1791,21 @@ function saveRow(r, done, kept = []) {
     const other = m.findProductByName(state, want);
     if (other && other.id !== p.id) { kept.push(want); want = p.name; } else ch.name = want;
   }
-  if (r.pick) Object.assign(ch, { cat: r.pick.cat, like: m.compact(want) === m.compact(r.pick.name) ? '' : r.pick.name });
-  else if (r.cat) Object.assign(ch, { cat: r.cat, like: '' });
+  // Zelfde naam als het gekozen gidsartikel → gidsproduct (gid), tenzij een ander product
+  // dat gidsartikel al is; anders eigen product dat erop lijkt (like).
+  const g = r.pick && m.findGidsProduct(state, r.pick.name);
+  const asGids = !!r.pick && m.compact(want) === m.compact(r.pick.name) && (!g || g.id === p.id);
+  if (r.pick) Object.assign(ch, { cat: r.pick.cat, like: asGids ? '' : r.pick.name, gid: asGids ? r.pick.name : '' });
+  else if (r.cat) Object.assign(ch, { cat: r.cat, like: '', gid: '' });
   // Alleen wat echt anders is (bijv. like stond er al).
   for (const [k, v] of Object.entries(ch)) if ((p[k] || '') === v) delete ch[k];
-  if (done && p.todo) ch.todo = false;
+  if (done) impPending.delete(p.id);
   if (!Object.keys(ch).length) return false;
   m.updateProduct(state, p.id, ch);
   return true;
 }
 
-// Nakijken: elke wijziging op een kaart meteen bewaren (todo blijft aan tot
+// Nakijken: elke wijziging op een kaart meteen bewaren (de kaart blijft tot
 // ✓ Klopt). Aangeroepen na elke keuze (renderImport).
 function autoSaveTodo() {
   let n = 0;
@@ -1879,7 +1819,7 @@ function autoSaveTodo() {
 }
 
 // Categorieën nalopen → Opslaan: alle kaarten die anders zijn dan hun
-// beginstand (een todo-product is daarmee ook nagekeken). Venster dicht, en
+// beginstand (zo'n product is daarmee ook nagekeken). Venster dicht, en
 // onderin kort hoeveel er is aangepast.
 function saveReview() {
   let n = 0;
@@ -1921,7 +1861,7 @@ function qtyField(item) {
 function render() {
   applyCollapsed();
   renderStoreFirst();
-  renderProductButtons();
+  renderOwnList();
   if (currentView === 'compose') { renderSearch(); renderMiniList(); }
   renderTabCount();
   if (currentView === 'shop') renderShop();
@@ -1955,16 +1895,16 @@ let editing = null; // { id, imageId, newBlob, removed, resetCount, newSpots: { 
 // Onder elke winkel staat waar Padvinker het product zoekt. Dat is geen aparte
 // logica: we passen de keuzes toe op een kopie van de state en vragen
 // routeInfo/placeText (zelfde code als sorteren en labels in de winkel).
-// Daarboven: Lijkt op (product uit de ken-ik-al-lijst) en de categorie.
+// Daarboven: Lijkt op (product uit de Productgids) en de categorie.
 
 function dialogCat() { return form.elements.cat.value; }
 
 // Lijkt op + categorie. Lijkt op is altijd te kiezen, ook als de naam zelf op
-// de ken-ik-al-lijst staat (bijv. gedroogde Cranberries die bij de Rozijnen
+// de Productgids staat (bijv. gedroogde Cranberries die bij de Rozijnen
 // liggen). Zonder eigen keuze toont de knop dan het product van de lijst zelf.
 function renderDialogCat() {
   const name = form.elements.name.value.trim();
-  const own = catalogMatch(name);   // de naam zelf op de ken-ik-al-lijst, of null
+  const own = catalogMatch(name);   // de naam zelf op de Productgids, of null
   const known = !!own;
   const like = form.elements.like.value;
   // Kort label op de chip (▾ via CSS); de uitleg staat achter ⓘ (#cat-why).
@@ -1988,8 +1928,8 @@ function renderDialogCat() {
   $('#cat-why').textContent = like
     ? `Lijkt op ${like}: de categorie heb ik daarvan overgenomen. Die helpt mij bij bepalen waar het ligt.`
     : known
-    ? 'Staat op mijn ken-ik-al-lijst, dus de categorie heb ik daarmee gevonden. Die helpt mij bij bepalen waar het ligt.'
-    : 'Zeg op welk product uit mijn ken-ik-al-lijst dit lijkt: dan neem ik de categorie over. Dat helpt mij bij bepalen waar het ligt.';
+    ? 'Staat op mijn Productgids, dus de categorie heb ik daarmee gevonden. Die helpt mij bij bepalen waar het ligt.'
+    : 'Zeg op welk product uit mijn Productgids dit lijkt: dan neem ik de categorie over. Dat helpt mij bij bepalen waar het ligt.';
 }
 
 // Keuzes uit de dialog: [{ storeId, value }]; value = spotId, 'new:Naam' of '' (automatisch).
@@ -2077,8 +2017,44 @@ function showDialogPhoto(url, fallback = null) {
 // Plaatje uit de gids voor het product dat nu in het venster staat (op naam of "lijkt op").
 function dialogGidsPlaatje() {
   const p = state.products[editing?.id];
-  return gidsPlaatje(form.elements.name.value) || gidsPlaatje(form.elements.like.value) || (p?.like ? gidsPlaatje(p.like) : null);
+  return (p?.gid && gidsPlaatje(p.gid)) || gidsPlaatje(form.elements.name.value) || gidsPlaatje(form.elements.like.value) || (p?.like ? gidsPlaatje(p.like) : null);
 }
+
+// Gidsproduct in Wijzigen: regel "Uit de Productgids: Slamix" met Gidsnaam terugzetten
+// (alleen als de naam nu anders is) en + Variant; Lijkt op en Categorie verborgen,
+// want die komen uit de gids. Eigen product: andersom.
+function showGidsRow() {
+  const p = state.products[editing?.id];
+  const gid = p?.gid || '';
+  $('#gids-row').hidden = !gid;
+  $('#like-field').hidden = !!gid;
+  $('#soort-field').hidden = !!gid;
+  if (gid) $('#cat-why').hidden = true;
+  $('#gids-name').textContent = gid;
+  $('#gids-reset-name').hidden = !gid || m.compact(form.elements.name.value) === m.compact(gid);
+}
+form.elements.name.addEventListener('input', () => { if (editing) showGidsRow(); });
+$('#gids-reset-name').addEventListener('click', () => {
+  const p = state.products[editing?.id];
+  if (!p?.gid) return;
+  form.elements.name.value = p.gid; // bewaard bij Bewaren, zoals elke wijziging
+  showGidsRow();
+});
+// + Variant: een eigen product dat op dit gidsartikel lijkt ("Slamix Italiaans").
+// Het venster gaat dicht (wijzigingen vervallen); de melding biedt "Op de lijst".
+$('#variant-add').addEventListener('click', () => {
+  const p = state.products[editing?.id];
+  if (!p?.gid) return;
+  const name = (prompt(`Naam van de variant van ${p.gid}:`, `${p.gid} `) || '').trim();
+  if (!name || m.compact(name) === m.compact(p.gid)) return;
+  if (m.findProductByName(state, name)) { alert(`Er bestaat al een product "${name}".`); return; }
+  const item = catalogItem(p.gid) || { name: p.gid, cat: p.cat };
+  const v = m.addVariant(state, item, name);
+  editing = null;
+  dlg.close();
+  changed();
+  showToast(`${v.name} gemaakt (lijkt op ${p.gid}).`, 'Op de lijst', () => addPicked(v));
+});
 
 async function editProduct(id) {
   const p = state.products[id];
@@ -2091,6 +2067,7 @@ async function editProduct(id) {
   $('#cat-why').hidden = true; // uitleg (ⓘ) dicht bij openen
   $('#cat-why-btn').setAttribute('aria-expanded', 'false');
   renderDialogCat();
+  showGidsRow();
   // Per winkel: zelf een plek kiezen, of automatisch (lijkt op, en leren).
   $('#spot-pickers').replaceChildren();
   renderSpotPickers();
@@ -2157,7 +2134,7 @@ $('#cat-why-btn').addEventListener('click', () => {
   why.hidden = !why.hidden;
   $('#cat-why-btn').setAttribute('aria-expanded', String(!why.hidden));
 });
-// Naam gewijzigd: misschien staat hij nu (niet meer) op de ken-ik-al-lijst.
+// Naam gewijzigd: misschien staat hij nu (niet meer) op de Productgids.
 form.elements.name.addEventListener('change', () => { if (editing) renderDialogCat(); });
 
 form.addEventListener('submit', async (e) => {
@@ -2181,12 +2158,13 @@ form.addEventListener('submit', async (e) => {
     imageId = m.uid();
     await photos.add(imageId, ed.newBlob);
   }
+  // Gidsproduct: categorie en lijkt op komen uit de gids, die blijven zoals ze zijn.
+  // Eigen product: Lijkt op blijft, alleen "lijkt op zichzelf" is zinloos en wordt leeg.
+  const isGids = !!state.products[ed.id]?.gid;
   const cat = form.elements.cat.value;
-  // Lijkt op blijft, ook als de naam op de ken-ik-al-lijst staat; alleen
-  // "lijkt op zichzelf" is zinloos en wordt leeg.
   const like = m.compact(form.elements.like.value) === m.compact(name) ? '' : form.elements.like.value;
   const choices = spotChoices();
-  m.updateProduct(state, ed.id, { name, cat, like, imageId, ...(ed.resetCount ? { useCount: 0 } : {}) });
+  m.updateProduct(state, ed.id, { name, ...(isGids ? {} : { cat, like }), imageId, ...(ed.resetCount ? { useCount: 0 } : {}) });
   applySpotChoices(state, ed.id, choices);
   changed();
 });
@@ -2203,7 +2181,7 @@ $('#product-delete').addEventListener('click', () => {
   deleteWithUndo(ed.id);
 });
 
-// Verwijderen met Terugzetten in de melding (Wijzigen en Jouw producten).
+// Verwijderen met Terugzetten in de melding (Wijzigen en Aangepast en eigen).
 function deleteWithUndo(id) {
   const p = state.products[id];
   if (!p) return;
@@ -2231,110 +2209,35 @@ function hideToast() {
   try { t.hidePopover(); } catch { /* al dicht, of geen popover */ }
 }
 
-// ---------- Jouw producten (⚙ → Producten) ----------
-// Al je producten (Vaak, A–Z of Plek, zoals het paneel) met zoeken; ✎ opent Wijzigen (daar ook Product verwijderen).
-// Na elke wijziging tekent render() de lijst opnieuw (renderProducts).
-const productsDlg = $('#products-dialog');
-const productsQ = $('#products-q');
-function openProducts() {
-  productsQ.value = '';
-  renderProducts();
-  productsDlg.style.height = '';
-  productsDlg.showModal();
-  productsDlg.querySelector('.products-list').scrollTop = 0;
-}
-$('#products-open').addEventListener('click', openProducts);
-$('#products-close').addEventListener('click', () => productsDlg.close());
-productsQ.addEventListener('input', renderProducts);
-closeOnBackdrop(productsDlg);
-
-function renderProducts() {
-  const all = m.allProducts(state);
-  const q = m.fold(productsQ.value);
-  const shown = q ? all.filter((p) => m.fold(p.name).includes(q) || m.fold(p.like || '').includes(q)) : all;
+// ---------- Aangepast en eigen (⚙ → Producten) ----------
+// Eén lijst: gidsproducten waaraan je iets veranderde (omschrijving of foto) en je
+// eigen producten (varianten en wat niet in de gids staat), op naam (m.adjustedAndOwn).
+// Per rij: foto, naam, wat het is ("eigen · lijkt op Slamix" of "uit de gids: Slamix"),
+// ✎ Wijzigen, en "Terug naar gids" (gidsproduct) of "Verwijderen" (eigen product).
+// Na elke wijziging tekent render() de lijst opnieuw.
+function renderOwnList() {
+  const list = m.adjustedAndOwn(state);
   const on = onListIds();
-  // Zelfde sorteerkeuze als het paneel (sortChoice); eerst zoeken, dan sorteren.
-  const storeId = shopStoreId();
-  const sort = sortChoice('#products-sort', storeId);
-  const row = (p) => h('li', { class: 'row product-row' }, h('div', { class: 'row-main' },
+  $('#own-count').textContent = list.length ? `(${list.length})` : '';
+  $('#own-empty').hidden = list.length > 0;
+  const pill = (text, label, onclick) => h('button', { type: 'button', class: 'pill-sm', 'aria-label': label, onclick }, text);
+  $('#own-list').replaceChildren(...list.map((p) => h('li', { class: 'row product-row' }, h('div', { class: 'row-main' },
     p.imageId ? thumb(p.imageId) : null,
     h('span', { class: 'name' }, h('span', { class: 'name-text' }, p.name),
-      labelLine(category(p.cat).name, on.has(p.id) ? 'op je lijstje' : '', p.todo ? 'nog nakijken' : '')),
-    sort === 'freq' ? boughtText(p) : null,
-    editBtn(p.id, p.name)));
-  $('#products-count').textContent = `(${all.length})`;
-  $('#products-empty').hidden = all.length > 0;
-  $('#products-list').replaceChildren(...(all.length && !shown.length
-    ? [h('li', { class: 'cat-empty' }, `Geen product gevonden met "${productsQ.value.trim()}".`)]
-    : sortedRows(shown, sort, storeId, row)));
+      labelLine(p.gid ? `uit de gids: ${p.gid}` : p.like ? `eigen · lijkt op ${p.like}` : 'eigen', on.has(p.id) ? 'op je lijstje' : '')),
+    p.gid ? pill('Terug naar gids', `${p.name} terug naar de gids`, () => resetWithAsk(p))
+      : pill('Verwijderen', `${p.name} verwijderen`, () => deleteWithUndo(p.id)),
+    editBtn(p.id, p.name)))));
 }
 
-// Knoppen in ⚙ → Producten: Dubbele producten (N) en Nakijken (N) alleen als er
-// iets te doen is; Producten met het aantal. Bij elke render bijgewerkt.
-function renderProductButtons() {
-  const todo = m.todoProducts(state).length;
-  const todoBtn = document.getElementById('todo-open');
-  todoBtn.hidden = !todo;
-  todoBtn.textContent = `Nakijken (${todo})`;
-  const dups = duplicates().length;
-  const dupsBtn = document.getElementById('dups-open');
-  dupsBtn.hidden = !dups;
-  dupsBtn.textContent = `Dubbele producten (${dups})`;
-  document.getElementById('products-open').textContent = `Producten (${liveProductCount()})`;
-  if (document.getElementById('products-dialog').open) renderProducts();
-  if (dupsDlg.open) renderDups();
-}
-
-// ---------- Dubbele producten (⚙ → Producten) ----------
-// m.findDuplicates vergelijkt elk paar producten (bij 400 producten ~80.000
-// paren). Daarom onthouden zolang de producten niet veranderen: de sleutel is
-// het aantal records plus de laatste updatedAt.
-let dupCache = { key: '', list: [] };
-function duplicates() {
-  const ps = Object.values(state.products);
-  const key = `${ps.length}|${Math.max(0, ...ps.map((p) => p.updatedAt || 0))}`;
-  if (dupCache.key !== key) dupCache = { key, list: m.findDuplicates(state) };
-  return dupCache.list;
-}
-
-const dupsDlg = $('#dups-dialog');
-function openDups() {
-  renderDups();
-  dupsDlg.showModal();
-  dupsDlg.querySelector('.dups-list').scrollTop = 0;
-}
-$('#dups-open').addEventListener('click', openDups);
-$('#dups-close').addEventListener('click', () => dupsDlg.close());
-closeOnBackdrop(dupsDlg);
-
-// Per paar een kaart: 1 en 2 met categorie, × gekocht en "op je lijstje", en
-// de pillen Houd 1 / Houd 2 / Beide. Een keuze geldt meteen (changed) en de
-// melding onderin heeft Terugzetten (undoMerge / markNotDuplicate uit).
-function renderDups() {
-  const list = duplicates();
-  const on = onListIds();
-  $('#dups-count').textContent = list.length ? `(${list.length})` : '';
-  $('#dups-empty').hidden = list.length > 0;
-  const side = (p, n) => h('div', { class: 'dup-side' }, h('span', { class: 'dup-num', 'aria-hidden': 'true' }, n),
-    h('span', { class: 'name' }, h('span', { class: 'name-text' }, p.name),
-      labelLine(category(p.cat).name, `${p.useCount || 0}× gekocht`, on.has(p.id) ? 'op je lijstje' : '')));
-  const keep = (p, other) => {
-    const rec = m.mergeProducts(state, p.id, other.id);
-    changed();
-    showToast(`Samengevoegd: ${p.name}.`, 'Terugzetten', () => { m.undoMerge(state, rec); changed(); });
-  };
-  const both = (a, b) => {
-    m.markNotDuplicate(state, a.id, b.id);
-    changed();
-    showToast('Allebei gehouden.', 'Terugzetten', () => { m.markNotDuplicate(state, a.id, b.id, false); changed(); });
-  };
-  const pill = (text, label, onclick) => h('button', { type: 'button', class: 'pill-sm', 'aria-label': label, onclick }, text);
-  $('#dups-list').replaceChildren(...list.map(({ a, b }) => h('li', { class: 'imp-row dup-row' },
-    side(a, '1'), side(b, '2'),
-    h('div', { class: 'dup-actions' },
-      pill('Houd 1', `${a.name} houden`, () => keep(a, b)),
-      pill('Houd 2', `${b.name} houden`, () => keep(b, a)),
-      pill('Beide', `${a.name} en ${b.name} allebei houden`, () => both(a, b))))));
+// Gidsproduct terug naar de gids: eigen omschrijving en eigen foto vervallen (na een vraag,
+// want de foto is daarna echt weg). Plekken, teller en hoeveelheden blijven.
+async function resetWithAsk(p) {
+  if (!confirm(`${p.name} terugzetten naar de gids (${p.gid})?${p.imageId ? ' Je eigen foto wordt verwijderd.' : ''}`)) return;
+  const before = m.resetToGids(state, p.id);
+  if (before?.imageId) { await photos.remove(before.imageId).catch(() => {}); urlCache.delete(before.imageId); }
+  changed();
+  showToast(`${p.gid} staat weer zoals in de gids.`);
 }
 
 render();
@@ -2474,7 +2377,7 @@ $('#restore-text').addEventListener('input', restoreCheck);
 $('#restore-confirm').addEventListener('input', restoreCheck);
 $('#restore-go').addEventListener('click', () => {
   if (!restoreSrc || $('#restore-confirm').value.trim().toUpperCase() !== 'TERUGZETTEN') return;
-  state = m.restoreState(restoreSrc, Date.now(), autoCat);
+  state = m.restoreState(restoreSrc, Date.now(), autoCat, GIDS);
   localStorage.removeItem(STORE_KEY);
   visit = null;
   restoreDlg.close();

@@ -1277,3 +1277,9 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 /* Importvenster: knoppen blijven onderaan in beeld, ook bij een lange lijst */
 #import-dialog .dialog-actions { position: sticky; bottom: 0; padding: 8px 0; background: var(--card); }
+
+/* Wijzigen, gidsproduct: "Uit de Productgids: Slamix" met Gidsnaam terugzetten en + Variant */
+.gids-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: var(--fs-small); color: var(--muted); }
+.gids-row[hidden] { display: none; }
+.gids-row .gids-from b { color: var(--text); }
+.gids-row #variant-add { margin-left: auto; }

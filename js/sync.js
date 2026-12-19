@@ -10,6 +10,7 @@
 import { KEY } from './env.js';
 import * as m from './model.js';
 import { catalogCat } from './catalog.js';
+import { GIDS } from './gids.js';
 import { getClient, dutch } from './account.js';
 import { getBackend } from './settings.js';
 
@@ -41,7 +42,7 @@ function sortKeys(v) {
 // Gedeelde state kan van een apparaat met een oudere versie komen (schema 1):
 // eerst omzetten naar het huidige schema, dan pas vergelijken of samenvoegen.
 function normalize(s) {
-  return sortKeys(m.merge(m.normalizeState(s, catalogCat), m.newState()));
+  return sortKeys(m.merge(m.normalizeState(s, catalogCat, GIDS), m.newState()));
 }
 const mergeAll = (a, b) => sortKeys(m.merge(sortKeys(a), sortKeys(b)));
 

@@ -161,7 +161,7 @@
       <button id="install-app" type="button" class="primary wide install-app" hidden>Padvinker installeren</button>
       <nav id="settings-tiles" class="settings-tiles" aria-label="Instellingen">
         <button type="button" class="settings-tile stores" data-page="stores"><span class="st-icon" aria-hidden="true">🏪</span><span class="st-name">Winkels en plekken</span><span class="st-sub">Winkels, plekken en de volgorde</span></button>
-        <button type="button" class="settings-tile products" data-page="products"><span class="st-icon" aria-hidden="true">🧺</span><span class="st-name">Producten</span><span class="st-sub">Wijzigen, nakijken en lijst plakken</span></button>
+        <button type="button" class="settings-tile products" data-page="products"><span class="st-icon" aria-hidden="true">🧺</span><span class="st-name">Producten</span><span class="st-sub">Aangepast en eigen, lijst plakken</span></button>
         <button type="button" class="settings-tile copy" data-page="copy"><span class="st-icon" aria-hidden="true">💾</span><span class="st-name">Kopie</span><span class="st-sub">Bewaren, terugzetten en opnieuw beginnen</span></button>
         <button type="button" class="settings-tile family" data-page="family"><span class="st-icon" aria-hidden="true">👪</span><span class="st-name">Delen met je gezin</span><span class="st-sub">Opslag, account en gezin</span></button>
       </nav>
@@ -199,21 +199,17 @@
       </section>
       </div>
 
-      <!-- Jouw producten: Dubbele producten (openDups), Nakijken (openTodo), Producten (openProducts) en Categorieën nalopen (openReview), zie app.js. -->
+      <!-- Producten: één lijst "Aangepast en eigen" (renderOwnList in app.js) en Lijst plakken.
+           De Productgids zelf (catalog.js) staat vast in de app; hier staat alleen wat jij
+           eraan veranderde en je eigen producten. -->
       <div id="group-products" class="settings-group products" data-page="products">
         <h2 class="group-title"><span aria-hidden="true">🧺</span> Producten</h2>
-      <!-- Je producten: knoppen naar de vensters. Kopie en Opnieuw beginnen staan
-           sinds 1.6.5.1 in een eigen onderdeel (#group-copy).
-           Nakijken (N): alleen als er producten met todo zijn (na plakken). -->
       <section class="panel fixed" data-key="products">
-        <h2 class="panel-title">Jouw producten</h2>
-        <p class="hint">Zoek, wijzig of verwijder een product. Of loop na waar elk product op lijkt: dan weet ik beter waar het in de winkel ligt.</p>
+        <h2 class="panel-title">Aangepast en eigen <span id="own-count" class="count"></span></h2>
+        <p class="hint">Producten uit de Productgids waaraan je iets veranderde (omschrijving of foto), en je eigen producten, zoals varianten. Tik ✎ om te wijzigen.</p>
+        <ul id="own-list" class="list products-list"></ul>
+        <p id="own-empty" class="hint" hidden>Nog niets aangepast. Alles komt uit de Productgids.</p>
         <div class="products-actions">
-          <!-- Alleen zichtbaar als er dubbele producten zijn (renderProductButtons). -->
-          <button id="dups-open" type="button" hidden>Dubbele producten</button>
-          <button id="todo-open" type="button" class="primary" hidden>Nakijken</button>
-          <button id="products-open" type="button">Producten</button>
-          <button id="review-open" type="button">Categorieën nalopen…</button>
           <button id="import-open" type="button">Lijst plakken…</button>
         </div>
       </section>
@@ -344,7 +340,7 @@
        Lijkt op en Categorie (elk één regel, uitleg achter ⓘ), per winkel de plek als
        rij chips om te vegen (renderSpotPickers in app.js), × gekocht, en onderaan vast
        🗑 (verwijderen, met Terugzetten in de melding) en Bewaren.
-       Lijkt op: zeggen op welk product uit de ken-ik-al-lijst dit lijkt; de categorie
+       Lijkt op: zeggen op welk product uit de Productgids dit lijkt; de categorie
        komt daarvan. Zelf een categorie kiezen kan ook (app.js, ui-like.js). -->
   <dialog id="product-dialog" class="qty-card edit-card" aria-labelledby="edit-title">
     <form method="dialog" class="edit-form">
@@ -369,13 +365,21 @@
         <button type="button" id="photo-remove" class="link-btn" hidden>Weghalen</button>
         <input id="photo-input" type="file" accept="image/*" class="file-hidden" tabindex="-1" aria-hidden="true">
       </div>
+      <!-- Gidsproduct (product.gid): uit welk gidsartikel het komt, "Gidsnaam terugzetten"
+           (als je een eigen omschrijving gaf) en "+ Variant" (eigen product dat erop lijkt,
+           bijv. Slamix Italiaans). Lijkt op en Categorie staan er dan niet: die komen uit de gids. -->
+      <div id="gids-row" class="gids-row" hidden>
+        <span class="gids-from">Uit de Productgids: <b id="gids-name"></b></span>
+        <button type="button" id="gids-reset-name" class="link-btn" hidden>Gidsnaam terugzetten</button>
+        <button type="button" id="variant-add" class="pill-sm">+ Variant</button>
+      </div>
       <div class="edit-row like-field" id="like-field">
         <span class="field-label">Lijkt op</span>
         <input type="hidden" name="like">
         <div id="dlg-like" class="edit-chip"></div>
         <button type="button" id="cat-why-btn" class="link-btn help-btn edit-i" aria-expanded="false" aria-controls="cat-why" aria-label="Waarom lijkt op?">ⓘ</button>
       </div>
-      <div class="edit-row soort-field">
+      <div class="edit-row soort-field" id="soort-field">
         <span class="field-label">Categorie</span>
         <input type="hidden" name="cat">
         <div id="dlg-cat" class="edit-chip"></div>
@@ -437,32 +441,8 @@
     </form>
   </dialog>
 
-  <!-- Dubbele producten (⚙ → Producten): per paar een kaart met Houd 1 / Houd 2 /
-       Beide. Een keuze geldt meteen, met Terugzetten in de melding (app.js, openDups). -->
-  <dialog id="dups-dialog" class="sheet products-sheet" aria-label="Dubbele producten">
-    <div class="sheet-body">
-      <div class="sheet-head"><h2 class="sheet-title">Dubbele producten <span id="dups-count" class="count"></span></h2><button type="button" id="dups-close" class="close-x" aria-label="Sluiten">✕&#xFE0E;</button></div>
-      <p class="hint">Deze producten lijken hetzelfde. Kies welke je houdt: de andere gaat erin op (aantal keer gekocht, plekken en foto gaan mee). Zijn het echt twee producten, kies dan <i>Beide</i>; dan vraag ik het niet meer.</p>
-      <ul id="dups-list" class="list products-list dups-list"></ul>
-      <p id="dups-empty" class="hint" hidden>Geen dubbele producten meer.</p>
-    </div>
-  </dialog>
-
-  <!-- Jouw producten (⚙ → Producten): al je producten (Vaak/A–Z/Plek), zoeken, ✎ = Wijzigen
-       (daar ook Product verwijderen). Bottom sheet op volle hoogte (app.js). -->
-  <dialog id="products-dialog" class="sheet products-sheet" aria-label="Jouw producten">
-    <div class="sheet-body">
-      <div class="sheet-head"><h2 class="sheet-title">Jouw producten <span id="products-count" class="count"></span></h2><button type="button" id="products-close" class="close-x" aria-label="Sluiten">✕&#xFE0E;</button></div>
-      <!-- Zelfde sorteerkeuze als het paneel Jouw producten (één instelling, app.js). -->
-      <div class="products-sort-row"><span class="seg" id="products-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="freq" title="Vaakst gekocht eerst">Vaak</button><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="aisle" title="Op volgorde van de plekken in de winkel">Plek</button></span></div>
-      <input id="products-q" class="cat-q" type="search" placeholder="Zoek in je producten" autocomplete="off" autocapitalize="off" aria-label="Zoek in je producten">
-      <ul id="products-list" class="list products-list"></ul>
-      <p id="products-empty" class="hint" hidden>Nog geen producten. Typ iets in de zoekbalk of plak je lijst.</p>
-    </div>
-  </dialog>
-
   <!-- Korte melding onderin met Terugzetten (na verwijderen). Een popover, zodat
-       hij ook boven een open venster (Jouw producten) te zien is. -->
+       hij ook boven een open venster te zien is. -->
   <!-- Hoeveel: vanaf de pil op een producttegel (openQtyDialog in app.js).
        Suggesties = eigen geschiedenis, dan standaardwaarden (m.qtySuggestions). -->
   <!-- Hoeveelheid: compacte kaart bovenaan, over het zoekveld heen (openQtyDialog in
@@ -487,7 +467,7 @@
   <div id="toast" class="toast" role="status" popover="manual"></div>
 
   <!-- Plak je boodschappenlijst: 1 Plakken, 2 Nakijken, 3 Klaar (app.js, match.js).
-       Elk product wordt opgezocht in de ken-ik-al-lijst (catalog.js). Verwerken
+       Elk product wordt opgezocht in de Productgids (catalog.js). Verwerken
        slaat meteen op; in stap 2 kijk je na (✓ Klopt), of later via ⚙ → Nakijken.
        Ook gebruikt voor Nakijken en Categorieën nalopen (Instellingen). -->
   <dialog id="import-dialog">
@@ -497,7 +477,7 @@
         <li data-s="1">Plakken</li><li data-s="2">Nakijken</li><li data-s="3">Klaar</li>
       </ol>
       <div id="import-step1" class="dialog-form-body">
-        <p class="hint">Plak je lijst. Ik zoek elk product op in mijn <b>ken-ik-al-lijst</b>, jij kijkt het na, en dan staat alles klaar.</p>
+        <p class="hint">Plak je lijst. Ik zoek elk product op in mijn <b>Productgids</b>, jij kijkt het na, en dan staat alles klaar.</p>
         <textarea id="import-text" rows="8" aria-label="Je lijst" placeholder="Melk 2 liter&#10;- pindakaas&#10;☐ eieren 10&#10;kattenvoer (groot pak)"></textarea>
         <div class="imp-howto">
           <p><b>Zo ziet je lijst eruit</b></p>
@@ -506,7 +486,7 @@
             <li>Wat erachter staat (<i>2 liter</i>, <i>10</i>, <i>groot pak</i>) bewaar ik bij <b>Hoeveel</b>. Dat hoort bij het product; het is geen aantal keer.</li>
             <li>Streepjes, bolletjes, vinkjes en nummers vooraan haal ik zelf weg. Kopjes sla ik over.</li>
           </ul>
-          <p class="hint">Waarom de ken-ik-al-lijst? Kies je een product daaruit, dan weet ik meteen wat voor product het is. Dat helpt mij bij bepalen waar het in de winkel ligt: je lijst staat sneller in de goede volgorde, en plekken toewijzen gaat makkelijker. Noem je iets anders, of staat het er niet in? Dan vraag ik op welk product het lijkt.</p>
+          <p class="hint">Waarom de Productgids? Kies je een product daaruit, dan weet ik meteen wat voor product het is. Dat helpt mij bij bepalen waar het in de winkel ligt: je lijst staat sneller in de goede volgorde, en plekken toewijzen gaat makkelijker. Noem je iets anders, of staat het er niet in? Dan vraag ik op welk product het lijkt.</p>
         </div>
       </div>
       <div id="import-step2" class="dialog-form-body" hidden>
@@ -594,9 +574,9 @@
       </section>
       <section data-step="list" class="wiz-step" hidden>
         <h2>Heb je al een boodschappenlijst?</h2>
-        <p>Dan hoef je niet alles opnieuw te typen. Ik zoek elk product op in mijn <b>ken-ik-al-lijst</b>: zo weet ik wat het is, en dat helpt mij bij bepalen waar het in de winkel ligt.</p>
+        <p>Dan hoef je niet alles opnieuw te typen. Ik zoek elk product op in mijn <b>Productgids</b>: zo weet ik wat het is, en dat helpt mij bij bepalen waar het in de winkel ligt.</p>
         <button type="button" class="choice primary" data-start="paste">Ja, ik plak mijn lijst<span>uit een notitie, to-do-app of OneNote</span></button>
-        <button type="button" class="choice" data-start="type">Nee, ik begin met typen<span>kies uit mijn ken-ik-al-lijst, dat gaat snel</span></button>
+        <button type="button" class="choice" data-start="type">Nee, ik begin met typen<span>kies uit mijn Productgids, dat gaat snel</span></button>
       </section>
       <section data-step="paste" class="wiz-step" hidden>
         <h2>Plak je uitnodiging</h2>

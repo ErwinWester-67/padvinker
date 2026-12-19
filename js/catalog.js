@@ -2054,7 +2054,8 @@ export function matchedAlias(item, query) {
 // Standaardhoeveelheden: van het gangbare artikel met dezelfde naam,
 // anders de laatste 5 van een artikel in dezelfde categorie (= de sectie-standaard).
 export function defaultQty(product) {
-  const c = product && (catalogMatch(product.name) || (product.like && catalogMatch(product.like)));
+  // Gidsproduct: van zijn gidsartikel (gid), ook als je het anders noemt.
+  const c = product && ((product.gid && catalogMatch(product.gid)) || catalogMatch(product.name) || (product.like && catalogMatch(product.like)));
   if (c) return c.qty;
   const d = product?.cat && CATALOG.find((x) => x.cat === product.cat);
   return d ? d.qty.slice(-5) : ['1 stuk', '2 stuks', 'pak'];

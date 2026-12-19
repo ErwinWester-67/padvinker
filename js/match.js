@@ -1,8 +1,8 @@
-// Padvinker - een naam koppelen aan de ken-ik-al-lijst (de catalogus in catalog.js).
+// Padvinker - een naam koppelen aan de Productgids (de catalogus in catalog.js).
 // Gebruikt bij het plakken van een lijst (import) en bij het toevoegen van een
 // eigen product ("Waar lijkt het op?"). Pure functies, te testen met node --test.
 //
-// Waarom: een product uit de ken-ik-al-lijst heeft al de goede soort (categorie).
+// Waarom: een product uit de Productgids heeft al de goede soort (categorie).
 // Die helpt Padvinker bij bepalen waar het in de winkel ligt. Staat een naam er
 // niet precies in, dan stellen we de producten voor die erop lijken; de gebruiker
 // kiest, en de soort komt van dat product (product.like, zie model.js).
@@ -43,7 +43,7 @@ function buildIndex() {
   return { byKey, singles };
 }
 
-// Producten uit de ken-ik-al-lijst die op een naam lijken, beste eerst.
+// Producten uit de Productgids die op een naam lijken, beste eerst.
 // Punten (per artikel telt de hoogste):
 //   100 + 10·n − 10·i  een groep van n woorden (1–3) vanaf woord i staat erin:
 //        "Melk bio halfvol" → Melk (110); langer en eerder wint.
@@ -108,7 +108,7 @@ export function candidates(name, max = 3) {
 
 // Eén geplakte of getypte naam beoordelen:
 //   { kind: 'found', had: true, product }   staat al bij jouw producten
-//   { kind: 'found', had: false, item }     staat op de ken-ik-al-lijst (naam of alias)
+//   { kind: 'found', had: false, item }     staat op de Productgids (naam of alias)
 //   { kind: 'choose', options, strong, full }  lijkt op 1–3 producten uit de lijst;
 //                                           strong = de eerste is duidelijk de beste
 //                                           (begint met dat woord, geen gelijkspel);
@@ -148,7 +148,7 @@ export function doubtOf(c, options) {
   return { kind: 'likely', a };
 }
 
-// Zoeken in de ken-ik-al-lijst (zoekveld bij "Waar lijkt het op?"):
+// Zoeken in de Productgids (zoekveld bij "Waar lijkt het op?"):
 // gewoon zoeken, en als dat niets geeft de voorstellen van candidates().
 // Binnen de treffers eerst namen waarvan een woord met de zoekterm begint, dan
 // samenstellingen die erop eindigen ("olie" → Olijfolie), dan de rest.
