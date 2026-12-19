@@ -996,6 +996,45 @@ export function shopBlocks(groups) {
   return blocks;
 }
 
+// ---------- Sorteren van de lijst (Winkelen en minilijst op Zoeken) ----------
+// mode: 'route' (op looproute, met plekkoppen), 'az' (alfabetisch) of 'soort'
+// (per categorie, in de volgorde van CATEGORIES). Eén gedeelde instelling in de app.
+export const LIST_SORTS = ['route', 'az', 'soort'];
+
+// Lijst-items in de volgorde van de gekozen sortering (zonder koppen).
+export function sortList(state, storeId, items, mode) {
+  if (mode === 'az') return sortByName(items);
+  if (mode === 'soort') return sortByCategory(items);
+  return storeId ? sortForStore(state, storeId, items) : sortByName(items);
+}
+
+// Op categorie (volgorde van CATEGORIES, "anders" laatst), binnen een categorie op naam.
+export function sortByCategory(items) {
+  const idx = new Map(CATEGORIES.map((c, i) => [c.id, i]));
+  const at = (i) => idx.get(category(i.product.cat).id) ?? 999;
+  return [...items].sort((a, b) => at(a) - at(b) || a.product.name.localeCompare(b.product.name, 'nl'));
+}
+
+// Blokken voor Winkelen: [{ label, kind, spotId, items: [{ item, guess }] }] (zie shopBlocks).
+// route: blokken per plek; az: één blok zonder kop; soort: een blok per categorie
+// met de categorienaam als kop (kind 'cat'). Alleen bij route zijn er gokken (guess).
+export function listBlocks(state, storeId, items, mode) {
+  if (mode === 'az') {
+    return items.length ? [{ label: '', kind: 'none', spotId: null, items: sortByName(items).map((item) => ({ item, guess: false })) }] : [];
+  }
+  if (mode === 'soort') {
+    const blocks = [];
+    for (const item of sortByCategory(items)) {
+      const c = category(item.product.cat);
+      let cur = blocks[blocks.length - 1];
+      if (!cur || cur.catId !== c.id) { cur = { label: c.name, kind: 'cat', spotId: null, catId: c.id, items: [] }; blocks.push(cur); }
+      cur.items.push({ item, guess: false });
+    }
+    return blocks;
+  }
+  return shopBlocks(placeGroups(state, storeId, sortForStore(state, storeId, items)));
+}
+
 // ---------- Plekken leren in de winkel (manier B) ----------
 // Je loopt door de winkel en geeft aan bij welke plek je bent; wat je afvinkt,
 // krijgt die plek als eigen plek (ook bij importeren met plek-koppen).

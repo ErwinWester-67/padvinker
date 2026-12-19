@@ -75,12 +75,8 @@ html { scroll-padding-top: calc(var(--tb-h, 64px) + 8px); }
   border: 0; background: none; color: #fff; font-size: 34px; line-height: 48px; border-radius: 12px;
 }
 .topbar-btn:active { background: rgb(255 255 255 / .15); }
-/* "Winkelen n" (lichtgroen) staat op Zoeken naast het zoekveld (.search-row);
-   "Terug naar zoeken" (lichtpaars) staat in Winkelen in een rij direct onder de
-   kopbalk (.view-switch), over de volle breedte en rechts onder ⚙ (zelfde 10px
-   rand als de kopbalk). Beide met een getekend plaatje (.vs-icon). */
+/* De rij onder de kopbalk (.view-switch): winkelkeuze in Winkelen, "‹ Instellingen" op een onderdeel van Instellingen. */
 .view-switch { display: flex; align-items: center; gap: 8px; padding: 10px 10px 0 12px; }
-.view-switch .shop-back { margin-left: auto; } /* altijd rechts, ook zonder winkelknop */
 /* Winkelkeuze (renderStoreBar in app.js): groene knop "Jumbo ▾", even hoog als Terug;
    een tik opent eronder een lijstje met je winkels (.store-menu, huidige met ✓). */
 .store-pick { position: relative; flex: none; }
@@ -108,23 +104,29 @@ html { scroll-padding-top: calc(var(--tb-h, 64px) + 8px); }
   .store-opt:hover { background: var(--tint-shop); }
 }
 .view-switch[hidden] { display: none; }
-.shop-open, .shop-back {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0 12px 0 8px;
-  border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 2px 6px rgb(0 0 0 / .14);
+/* Wisselknop in de kopbalk (#nav-pill): ronde pil, op Zoeken groen ("Winkelen n"), in
+   Winkelen paars ("Lijst maken"); "‹ Terug" in Instellingen heeft dezelfde vorm. */
+.nav-pill {
+  flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px 0 8px;
+  border: 2px solid #8cc26a; border-radius: 999px; background: #dcf3c8; color: #1f4d12;
+  font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 2px 6px rgb(0 0 0 / .14);
 }
-.shop-open { border: 2px solid #8cc26a; background: #dcf3c8; color: #1f4d12; }
-.shop-back { border: 2px solid #b892c4; background: #efe2f4; color: #4a1f50; }
-.shop-open:active, .shop-back:active { transform: scale(.97); }
-.shop-open[hidden], .shop-back[hidden] { display: none; }
+.nav-pill.to-search { border-color: #b892c4; background: #efe2f4; color: #4a1f50; }
+.nav-pill.nav-back { padding: 0 16px; border-color: #b892c4; background: #efe2f4; color: #4a1f50; }
+.nav-pill:active { transform: scale(.97); }
+.nav-pill[hidden] { display: none; }
+.nav-pill + .topbar-btn, .nav-pill + .nav-pill + .topbar-btn { margin-left: 0; }
+.nav-ico { display: inline-flex; }
+.nav-pill .vs-icon { width: 28px; height: 28px; }
+.nav-pill .nav-ico-search, .nav-pill.to-search .nav-ico-cart { display: none; }
+.nav-pill.to-search .nav-ico-search { display: inline-flex; }
+.nav-pill.to-search .tab-count { display: none; }
 .vs-icon { width: 32px; height: 32px; flex: none; }
-.shop-open .tab-count:not(:empty) {
+.nav-pill .tab-count:not(:empty) {
   min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: #3f7d22; color: #fff;
   font-size: var(--fs-small); line-height: 24px; text-align: center;
 }
-@media (hover: hover) {
-  .shop-open:hover { background: #cdeeb2; }
-  .shop-back:hover { background: #e6d2ee; }
-}
+@media (hover: hover) { .nav-pill:hover { filter: brightness(.96); } }
 /* Testsite (env.js IS_TEST): kleine oranje strook onderin de kopbalk (de rij zelf
    blijft één regel, ook op een smalle telefoon). */
 body.is-test .topbar { padding-bottom: 24px; }
@@ -714,14 +716,6 @@ body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
 /* Zoekveld + Winkelen in één rij, even hoog (54px). Het veld krijgt de rest van de breedte. */
 .search-row { display: flex; gap: 8px; align-items: stretch; }
 .search-row .search { flex: 1; min-width: 0; }
-.search-row .shop-open { height: auto; min-height: 54px; border-radius: 14px; }
-/* Smalle telefoon: knop compacter, zodat het veld zo breed mogelijk blijft. */
-@media (max-width: 420px) {
-  .search-row .shop-open { gap: 4px; padding: 0 8px 0 6px; font-size: 15px; }
-  .search-row .vs-icon { width: 28px; height: 28px; }
-}
-/* Zoeken: rechterrand gelijk aan die van de kopbalk (10px), zodat Winkelen recht onder ⚙ eindigt. */
-body[data-view="compose"] main { padding-right: 10px; }
 body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px; }
 .search-top .search input { font-size: 20px; min-height: 54px; }  /* groot, niet te groot; >=16px: geen inzoomen op iPhone */
 .search-top .search-clear { top: 9px; }
@@ -1186,10 +1180,6 @@ dialog.edit-card {
    Overzicht: tegels in de stijl van Zoeken (kleurband links). Op een onderdeel
    (.on-page) alleen die groep (.current) met "‹ Instellingen" erboven. */
 body[data-view="settings"] #shop-stores { display: none; }
-/* Terug naar winkelen: kar in plaats van vergrootglas, groene tint */
-.shop-back .vs-cart, .shop-back.to-shop .vs-search { display: none; }
-.shop-back.to-shop .vs-cart { display: block; }
-.shop-back.to-shop { background: #dcf3c8; border-color: var(--shop); }
 .settings-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0 0 8px; }
 .settings-tile {
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 116px;
@@ -1252,3 +1242,9 @@ body[data-view="settings"]::before {
 .shop-place.unsure .place-pin { font-weight: 700; font-size: 12px; }
 /* Wijzigen: alle plekken in beeld, over meerdere regels (1.6.5.4) */
 .edit-card .edit-spots { flex-wrap: wrap; overflow: visible; }
+
+/* Sorteerbalk Route · A–Z · Soort (Winkelen en minilijst op Zoeken, gedeelde instelling) */
+.list-sort-row { display: flex; margin: 0 0 8px; }
+.list-sort-row .seg { margin-left: 0; width: 100%; }
+.list-sort-row .seg button { flex: 1; padding: 6px 8px; }
+.mini-list .list-sort-row { margin: 0; padding: 6px 8px; background: var(--card); }

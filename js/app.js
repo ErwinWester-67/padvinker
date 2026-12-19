@@ -127,16 +127,17 @@ function showView(name) {
   currentView = name;
   document.body.dataset.view = name; // kleur en tint per scherm (styles.css)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[name] || THEME_COLOR.compose);
-  // Winkelen staat naast het zoekveld (alleen op Zoeken); Terug in de rij onder de
-  // kopbalk, die in Winkelen en Instellingen zichtbaar is. In Instellingen gaat Terug
-  // naar waar je vandaan kwam: "Terug naar winkelen" (kar) of "Terug naar zoeken".
-  $('#shop-open').hidden = name !== 'compose';
-  $('#shop-back').hidden = name === 'compose';
-  $('#view-switch').hidden = name === 'compose';
-  const toShop = name === 'settings' && viewBeforeSettings === 'shop';
-  $('#shop-back-text').textContent = toShop ? 'Terug naar winkelen' : 'Terug naar zoeken';
-  $('#shop-back').classList.toggle('to-shop', toShop);
+  // Kopbalk: één ronde wisselknop (#nav-pill) naast ⚙. Op Zoeken "Winkelen (n)" (groen),
+  // in Winkelen "Lijst maken" (paars). In Instellingen is ⚙ weg en staat er "‹ Terug"
+  // (naar waar je vandaan kwam); de wisselknop is daar ook weg.
+  const inSettings = name === 'settings';
+  $('#nav-pill').hidden = inSettings;
+  $('#nav-pill').classList.toggle('to-search', name === 'shop');
+  $('#nav-pill-text').textContent = name === 'shop' ? 'Lijst maken' : 'Winkelen';
+  $('#settings-open').hidden = inSettings;
+  $('#settings-back').hidden = !inSettings;
   if (name !== 'settings') $('#settings-home').hidden = true; // alleen op een onderdeel van Instellingen
+  updateSwitchRow();
   document.body.classList.remove('mini-open'); // ingeschoven minilijst dicht bij elk ander scherm
   storeMenuOpen = false; // winkellijstje dicht
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
@@ -148,8 +149,13 @@ function showView(name) {
     checkVersion(); // nieuwe versie? dan wordt de pil onderaan groen
   }
 }
-$('#shop-open').addEventListener('click', () => showView('shop'));
-$('#shop-back').addEventListener('click', () => showView(currentView === 'settings' ? viewBeforeSettings : 'compose'));
+// De rij onder de kopbalk (winkelkeuze, "‹ Instellingen") is er alleen in Winkelen en op
+// een onderdeel van Instellingen; in het overzicht van Instellingen zou hij leeg zijn.
+function updateSwitchRow() {
+  $('#view-switch').hidden = currentView === 'compose' || (currentView === 'settings' && $('#settings-home').hidden);
+}
+$('#nav-pill').addEventListener('click', () => showView(currentView === 'shop' ? 'compose' : 'shop'));
+$('#settings-back').addEventListener('click', () => showView(viewBeforeSettings));
 
 const stores = initStores({ getState: () => state, h, changed, getStoreId: () => shopStoreId(), setStoreId: (id) => setStoreId(id) });
 
@@ -166,6 +172,7 @@ function showSettingsPage(page) {
   view.classList.toggle('on-page', !!page);
   for (const g of view.querySelectorAll('.settings-group')) g.classList.toggle('current', g.dataset.page === page);
   $('#settings-home').hidden = !page;
+  updateSwitchRow();
   window.scrollTo(0, 0);
 }
 for (const t of document.querySelectorAll('.settings-tile')) t.addEventListener('click', () => showSettingsPage(t.dataset.page));
@@ -686,11 +693,28 @@ function shopRow(item, guess = false) {
 // Opeenvolgend gegroepeerd: de geleerde volgorde kan plekken mengen, dan komt een
 // plek nog eens terug.
 function shopBlocksEl(items, storeId) {
-  return m.shopBlocks(m.placeGroups(state, storeId, items)).map(({ label, kind, items: its }) =>
+  const mode = listSort();
+  return m.listBlocks(state, storeId, items, mode).map(({ label, kind, items: its }) =>
     h('section', { class: 'shop-block' },
-      label ? h('h3', { class: kind === 'spot' ? 'shop-place' : 'shop-place unsure' },
-        h('span', { class: 'place-pin', 'aria-hidden': 'true' }, kind === 'spot' ? '📍' : '?'), h('span', {}, label)) : null,
+      label ? h('h3', { class: kind === 'spot' || mode === 'soort' ? 'shop-place' : 'shop-place unsure' },
+        mode === 'soort' ? null : h('span', { class: 'place-pin', 'aria-hidden': 'true' }, kind === 'spot' ? '📍' : '?'), h('span', {}, label)) : null,
       h('ul', { class: 'list tiles shop-tiles' }, its.map(({ item, guess }) => shopRow(item, guess)))));
+}
+
+// Sortering van "Nog te halen" (Winkelen) en de minilijst (Zoeken): Route, A–Z of Soort.
+// Eén gedeelde instelling, onthouden op dit toestel (localStorage padvinker.listSort).
+const SORT_KEY = 'padvinker.listSort';
+function listSort() {
+  const v = localStorage.getItem(SORT_KEY);
+  return m.LIST_SORTS.includes(v) ? v : 'route';
+}
+// Zet de gekozen knop in alle sorteerbalken (.list-sort) op .on.
+function renderSortBars() {
+  const cur = listSort();
+  for (const b of document.querySelectorAll('.list-sort button')) b.classList.toggle('on', b.dataset.sort === cur);
+}
+for (const b of document.querySelectorAll('.list-sort button')) {
+  b.addEventListener('click', () => { localStorage.setItem(SORT_KEY, b.dataset.sort); render(); });
 }
 
 // [{ item, label }] → rijen met een tussenregel (.aisle-sep) zodra het label wisselt
@@ -723,13 +747,14 @@ function renderShop() {
   $('#shop-stores').hidden = !list.length;
   $('#shop-panel').hidden = !storeId;
   const items = storeId ? m.listItems(state) : [];
-  const open = m.sortForStore(state, storeId, items.filter((i) => !i.checked));
+  const open = items.filter((i) => !i.checked);
   const done = m.sortByName(items.filter((i) => i.checked));
   $('#shop-empty').hidden = !storeId || open.length > 0;
   $('#shop-count').textContent = open.length ? `(${open.length})` : '';
   $('#list-clear').hidden = items.length === 0; // Leegmaken: alleen als er iets op de lijst staat
   $('#shop-list').replaceChildren(...shopBlocksEl(open, storeId));
   $('#basket').replaceChildren(...done.map((i) => shopRow(i)));
+  renderSortBars();
   renderSpotBar(storeId);
   renderMoveBar(storeId, done.length);
   $('#basket-wrap').hidden = done.length === 0;
@@ -1181,13 +1206,15 @@ function renderMiniList() {
   }, h('span', { class: 'mini-name' }, i.product.name),
   i.qty ? h('span', { class: 'mini-qty' }, i.qty) : null,
   h('span', { class: 'mini-x', 'aria-hidden': 'true' }, '✕')));
-  const rows = (storeId ? m.sortForStore(state, storeId, open) : m.sortByName(open)).map(row);
+  const rows = m.sortList(state, storeId, open, listSort()).map(row);
   $('#mini-items').replaceChildren(...rows);
   $('#mini-empty').hidden = open.length > 0;
   $('#mini-n').textContent = open.length ? `(${open.length})` : '';
   $('#mini-tab-n').textContent = open.length ? String(open.length) : '';
   const store = m.listStores(state).find((s) => s.id === storeId);
-  $('#mini-route').textContent = store ? `route: ${store.name}` : 'op naam';
+  const mode = listSort();
+  $('#mini-route').textContent = mode === 'az' ? 'A–Z' : mode === 'soort' ? 'per soort' : store ? `route: ${store.name}` : 'op naam';
+  renderSortBars();
 }
 // Telefoon: lipje opent/sluit het paneel; tik ernaast sluit het.
 $('#mini-tab').addEventListener('click', () => document.body.classList.toggle('mini-open'));
