@@ -42,3 +42,23 @@ test('listBlocks soort: een blok per categorie met de categorienaam als kop', ()
   assert.ok(b.every((x) => x.kind === 'cat' && x.label));
   assert.equal(b.reduce((n, x) => n + x.items.length, 0), 5);
 });
+
+// Plek vergeten (per product) en alle plekken wissen (per winkel).
+test('forgetPlace: plek en geleerde volgorde weg voor één product; clearSpots: alle plekken, volgorde blijft', () => {
+  const s = m.newState();
+  const st = m.addStore(s, 'Jumbo');
+  const sp = m.addSpot(s, st.id, 'Gangpad 4');
+  const a = m.addProduct(s, { name: 'Kaas', cat: 'kaas' }, 1);
+  const b = m.addProduct(s, { name: 'Melk', cat: 'zuivel' }, 1);
+  m.setProductSpot(s, st.id, a.id, sp.id, 2);
+  m.setProductSpot(s, st.id, b.id, sp.id, 2);
+  s.placement[Object.keys(s.placement).find((k) => s.placement[k].productId === b.id)].pos = 0.4;
+  assert.ok(m.hasPlace(s, st.id, a.id));
+  assert.equal(m.forgetPlace(s, st.id, a.id, 3), true);
+  assert.ok(!m.hasPlace(s, st.id, a.id));
+  assert.equal(m.forgetPlace(s, st.id, a.id, 4), false); // niets meer te vergeten
+  assert.equal(m.spotCount(s, st.id), 1);
+  m.clearSpots(s, st.id, 5);
+  assert.equal(m.spotCount(s, st.id), 0);
+  assert.equal(m.getPlacement(s, st.id, b.id).pos, 0.4); // volgorde blijft
+});

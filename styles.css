@@ -1314,3 +1314,7 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
 }
 .qty-more .danger-link { margin: 0; padding: 4px 0; }
 .qty-more .link-btn { font-size: var(--fs-small); font-weight: 600; padding: 4px 0; }
+
+/* Wijzigen: "Plek vergeten" onder de plek van een winkel */
+.spot-forget { margin: 2px 0 0; font-size: var(--fs-small); color: var(--muted); }
+.spot-forget .link-btn { font-size: var(--fs-small); padding: 2px 0; }

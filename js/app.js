@@ -1950,12 +1950,15 @@ function spotChoices() {
   return [...$('#spot-pickers').querySelectorAll('.spot-picker')].map((box) => ({
     storeId: box.dataset.store,
     value: box.dataset.value,
+    forget: box.dataset.forget === '1', // "Plek vergeten" aangetikt (pas bij Bewaren)
   }));
 }
 
 // Keuzes toepassen op st (de echte state bij Bewaren, of een kopie voor "Ligt volgens mij bij").
 function applySpotChoices(st, productId, choices) {
-  for (const { storeId, value } of choices) {
+  for (const { storeId, value, forget } of choices) {
+    // Plek vergeten: vastgelegde plek én geleerde volgorde weg; daarna eventueel de gekozen plek.
+    if (forget) { m.forgetPlace(st, storeId, productId); if (!value) continue; }
     const cur = m.getPlacement(st, storeId, productId)?.spotId || '';
     const spotId = value.startsWith('new:') ? m.findOrAddSpot(st, storeId, value.slice(4)).id : value;
     if (spotId !== cur) m.setProductSpot(st, storeId, productId, spotId || null);
@@ -1974,7 +1977,10 @@ function renderSpotPickers() {
   box.replaceChildren(...m.listStores(state).map((s, i) => {
     const saved = m.getPlacement(state, s.id, id)?.spotId || '';
     const value = prev.get(s.id)?.value ?? saved;
-    const choose = (v) => { picker.dataset.value = v; renderSpotPickers(); };
+    const forget = prev.get(s.id)?.forget ?? false;
+    // Een plek kiezen heft "Plek vergeten" op (een eigen plek wist de geleerde volgorde toch al).
+    const choose = (v) => { picker.dataset.value = v; picker.dataset.forget = ''; renderSpotPickers(); };
+    const setForget = (on) => { picker.dataset.forget = on ? '1' : ''; if (on) picker.dataset.value = ''; renderSpotPickers(); };
     const chip = (v, text) => h('button', {
       type: 'button', class: `chip${v === value ? ' on' : ''}`, 'aria-pressed': String(v === value),
       onclick: () => choose(v),
@@ -1995,12 +2001,21 @@ function renderSpotPickers() {
       (editing.newSpots[s.id] || []).map((n) => chip(`new:${n}`, `${n} (nieuw)`)),
       h('button', { type: 'button', class: 'chip ghost', onclick: addNew }, '+ Nieuw'));
     // Onbekend: alleen "plek nog onbekend" (zelfde label als in de lijst), zonder voorloper.
-    const pv = spotPreview({ storeId: s.id, value });
-    const picker = h('div', { class: 'spot-picker', 'data-store': s.id, 'data-value': value },
+    const pv = spotPreview({ storeId: s.id, value, forget });
+    // "Plek vergeten": alleen als Padvinker voor dit product in deze winkel iets weet
+    // (vastgelegde plek of geleerde volgorde). Aangetikt: melding met Ongedaan maken.
+    const forgetRow = forget
+      ? h('p', { class: 'spot-forget' }, 'Plek en geleerde volgorde worden vergeten bij Bewaren. ',
+        h('button', { type: 'button', class: 'link-btn', onclick: () => setForget(false) }, 'Ongedaan maken'))
+      : m.hasPlace(state, s.id, id)
+        ? h('p', { class: 'spot-forget' }, h('button', { type: 'button', class: 'link-btn', onclick: () => setForget(true) }, 'Plek vergeten'))
+        : null;
+    const picker = h('div', { class: 'spot-picker', 'data-store': s.id, 'data-value': value, 'data-forget': forget ? '1' : '' },
       h('div', { class: 'edit-sub' }, h('span', { class: 'field-label' }, `Plek in ${s.name}`),
         i === 0 ? h('button', { type: 'button', class: 'link-btn help-btn edit-i', 'aria-label': 'Hoe werkt de volgorde?', title: 'Hoe werkt de volgorde?', onclick: () => helpSheet.showModal() }, 'ⓘ') : null),
       band,
-      h('p', { class: 'spot-now' }, pv.classList.contains('unknown') ? null : 'Ligt volgens mij bij: ', pv));
+      h('p', { class: 'spot-now' }, pv.classList.contains('unknown') ? null : 'Ligt volgens mij bij: ', pv),
+      forgetRow);
     return picker;
   }));
 }

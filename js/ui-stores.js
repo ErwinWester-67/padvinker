@@ -50,6 +50,18 @@ export function initStores(ctx) {
     ctx.changed();
   });
 
+  // Alle plekken van producten wissen: elk product in deze winkel weer zonder plek
+  // (Padvinker gokt weer via lijkt op en categorie). De plekken zelf en de geleerde
+  // volgorde blijven; die laatste heeft een eigen knop hierboven.
+  $('#spots-clear').addEventListener('click', () => {
+    const s = store();
+    if (!s) return;
+    const n = m.spotCount(st(), storeId);
+    if (!confirm(`De plek van ${n} ${n === 1 ? 'product' : 'producten'} in ${s.name} wordt gewist (zelf gekozen of in de winkel vastgelegd). Padvinker gokt de plek dan weer en leert opnieuw.\n\nDe plekken zelf (zoals gangpaden) en de geleerde volgorde blijven staan. Doorgaan?`)) return;
+    m.clearSpots(st(), storeId);
+    ctx.changed();
+  });
+
   $('#store-delete').addEventListener('click', () => {
     if (!store() || !confirm(`Winkel "${store().name}" met alle plekken weghalen?`)) return;
     m.deleteStore(st(), storeId);
@@ -179,6 +191,12 @@ export function initStores(ctx) {
     $('#learned-hint').textContent = learned
       ? `Padvinker heeft van ${learned} ${learned === 1 ? 'artikel' : 'artikelen'} geleerd waar ${learned === 1 ? 'het ligt' : 'ze liggen'}, uit de volgorde waarin je afvinkt.`
       : 'Nog niets geleerd. Padvinker leert van de volgorde waarin je in de winkel afvinkt.';
+    const placed = m.spotCount(st(), storeId);
+    $('#spots-clear').textContent = `Alle plekken van producten in ${store().name} wissen…`;
+    $('#spots-clear').disabled = !placed;
+    $('#spots-clear-hint').textContent = placed
+      ? `${placed} ${placed === 1 ? 'product heeft' : 'producten hebben'} een plek in ${store().name}, zelf gekozen of in de winkel vastgelegd.`
+      : 'Nog geen producten met een plek.';
     $('#spots-store').textContent = `In ${store().name}, van ingang naar kassa. Deze volgorde bepaalt de volgorde van je winkellijst.`;
     const spots = store().spots;
     const per = productsPerSpot();

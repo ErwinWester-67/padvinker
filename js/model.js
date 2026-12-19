@@ -787,6 +787,34 @@ function median(xs) {
 export function learnedCount(state, storeId) {
   return live(state.placement).filter((p) => p.storeId === storeId && p.pos != null).length;
 }
+// Plek vergeten (Wijzigen → "Plek vergeten"): voor één product in één winkel de eigen
+// of in de winkel vastgelegde plek (spotId) én de geleerde volgorde (pos) wissen.
+// Daarna gokt Padvinker weer (lijkt op, categorie) en leert opnieuw. Geeft true als er
+// iets was. Het record blijft (leeg), zodat de sync het ook op andere telefoons ziet.
+export function forgetPlace(state, storeId, productId, t = Date.now()) {
+  const pl = getPlacement(state, storeId, productId);
+  if (!pl || (pl.spotId == null && pl.pos == null)) return false;
+  upsertPlacement(state, storeId, productId, { spotId: null, pos: null }, t);
+  return true;
+}
+// Iets vastgelegd of geleerd voor dit product in deze winkel? (toont "Plek vergeten")
+export function hasPlace(state, storeId, productId) {
+  const pl = getPlacement(state, storeId, productId);
+  return !!pl && !pl.deleted && (pl.spotId != null || pl.pos != null);
+}
+
+// Alle plekken van producten in een winkel wissen (⚙ → Winkels en plekken → "Alle
+// plekken van producten wissen…"): spotId leeg; de geleerde volgorde (pos) blijft
+// (die heeft een eigen knop, clearLearned). De plekken zelf (Gangpad 4) blijven bestaan.
+export function spotCount(state, storeId) {
+  return live(state.placement).filter((p) => p.storeId === storeId && p.spotId != null).length;
+}
+export function clearSpots(state, storeId, t = Date.now()) {
+  for (const p of Object.values(state.placement)) {
+    if (p.storeId === storeId && p.spotId != null) Object.assign(p, { spotId: null, updatedAt: t });
+  }
+}
+
 export function clearLearned(state, storeId, t = Date.now()) {
   for (const p of Object.values(state.placement)) {
     if (p.storeId === storeId && p.pos != null) Object.assign(p, { pos: null, updatedAt: t });
