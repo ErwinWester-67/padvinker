@@ -781,6 +781,7 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
 .tile-photo-wrap { position: relative; align-self: flex-start; display: block; }
 .tile-photo-wrap[hidden] { display: none; }
 .tile-photo { display: block; width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
+.tile-photo-wrap.gids .tile-photo { object-fit: contain; border-radius: 0; } /* doorzichtig productplaatje uit de gids */
 .tile-photo-wrap .tile-check { top: -6px; right: -8px; width: 22px; height: 22px; font-size: 13px; box-shadow: 0 0 0 2px var(--card); }
 /* Lange woorden afbreken met een koppelteken (Nederlands: html lang="nl"), niet midden
    in een woord zonder teken. Ruimte rechts voor het ✓ alleen als het product op de lijst staat en er geen foto is (dan heeft de tekst de volle breedte). */

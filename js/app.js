@@ -6,6 +6,7 @@ import { CATALOG, catalogItem, catalogMatch, matchedAlias, catalogCat, searchCat
 import { category, categoryByText, OTHER, CATEGORIES, GROUPS, catColor } from './categories.js';
 import { searchAll, filterByCat, groupOf, countGroups, countCats, filterByGroup, inGroup } from './search.js';
 import { GROUP_ICONS } from './group-icons.js';
+import { gidsPlaatje } from './gids-plaatjes.js';
 import { pickCategory } from './ui-category.js';
 import { pickLike } from './ui-like.js';
 import { catChip, spotText, labelLine } from './ui-labels.js';
@@ -620,6 +621,20 @@ function toggleInShop(item) {
 
 const justSet = (productId) => !!visit?.assigned.some((r) => r.productId === productId);
 
+// Plaatje uit de productgids als terugval voor een tegel zonder eigen foto.
+// p = product of artikel ({ name, like? }). Een eigen foto (imageId) gaat altijd voor.
+// Het plaatje is doorzichtig en staat in .gids (object-fit: contain), niet bijgesneden.
+// Laadt het niet (offline, nog niet in de cache), dan blijft de tegel gewoon zonder foto.
+function gidsFoto(p, img, photo, tile, check) {
+  const src = gidsPlaatje(p.name) || (p.like ? gidsPlaatje(p.like) : null);
+  if (!src) return;
+  img.onload = () => {
+    photo.hidden = false; photo.classList.add('gids'); tile.classList.add('has-photo');
+    if (check) photo.append(check);
+  };
+  img.src = src;
+}
+
 // Eén tegel in Winkelen, even groot als de tegels op Zoeken (raster .tiles):
 // kleurband van de categorie, naam, foto (als die er is) en de hoeveelheid als pil.
 // Tik = in/uit je mandje; lang indrukken = Wijzigen. In het mandje: lichter, naam
@@ -640,7 +655,7 @@ function shopRow(item, guess = false) {
       img.src = url; photo.hidden = false; tile.classList.add('has-photo');
       if (check) photo.append(check);
     });
-  }
+  } else queueMicrotask(() => gidsFoto(item.product, img, photo, tile, check));
   const tile = h('li', {
     class: 'tile shop-tile shop-row' + (guess ? ' guess' : '') + (item.checked ? ' checked' : '') + (showCheck ? ' on' : '') + (selecting ? ' selecting' : '') + (picked ? ' picked' : ''),
     role: 'button', tabindex: '0', style: `--cat: ${catColor(item.product.cat)}`,
@@ -904,7 +919,7 @@ function productTile(x, on) {
       img.src = url; photo.hidden = false; tile.classList.add('has-photo');
       if (check) photo.append(check);
     });
-  }
+  } else queueMicrotask(() => gidsFoto(x, img, photo, tile, check));
   const tile = h('div', {
     class: item ? 'tile on' : 'tile', role: 'button', tabindex: '0', style: `--cat: ${catColor(x.cat)}`,
     'aria-pressed': String(!!item), 'aria-label': item ? `${x.name} van de lijst halen` : `${x.name} op de lijst zetten`,

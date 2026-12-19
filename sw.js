@@ -7,7 +7,7 @@
 // Testsite (/padvinker-test/) en echte app staan op hetzelfde domein en delen dus
 // de cache-opslag. Daarom een eigen naamfamilie per site: 'padvinker-vN' of
 // 'padvinker-test-vN'. Bij een release alleen het nummer (VN) ophogen.
-const VN = 90;
+const VN = 91;
 const TEST = self.location.pathname.includes('/padvinker-test/');
 const CACHE = `${TEST ? 'padvinker-test-v' : 'padvinker-v'}${VN}`;
 // Opruimen alleen binnen de eigen familie: de echte app wist nooit de cache van
@@ -15,9 +15,12 @@ const CACHE = `${TEST ? 'padvinker-test-v' : 'padvinker-v'}${VN}`;
 const MINE = TEST ? /^padvinker-test-v\d+$/ : /^padvinker-v\d+$/;
 const SHELL = [
   './', 'index.html', 'handleiding.html', 'supabase/schema.sql', 'styles.css', 'manifest.webmanifest',
-  'js/app.js', 'js/model.js', 'js/categories.js', 'js/catalog.js', 'js/import.js', 'js/match.js', 'js/ui-stores.js', 'js/ui-labels.js', 'js/ui-category.js', 'js/ui-like.js', 'js/store-local.js', 'js/settings.js', 'js/account.js', 'js/ui-settings.js', 'js/sync.js', 'js/photos.js', 'js/onboarding.js', 'js/version.js', 'js/env.js', 'js/search.js', 'js/group-icons.js', 'js/vendor/supabase.js',
+  'js/app.js', 'js/model.js', 'js/categories.js', 'js/catalog.js', 'js/import.js', 'js/match.js', 'js/ui-stores.js', 'js/ui-labels.js', 'js/ui-category.js', 'js/ui-like.js', 'js/store-local.js', 'js/settings.js', 'js/account.js', 'js/ui-settings.js', 'js/sync.js', 'js/photos.js', 'js/onboarding.js', 'js/version.js', 'js/env.js', 'js/search.js', 'js/group-icons.js', 'js/gids-plaatjes.js', 'js/vendor/supabase.js',
   'icons/icon.svg', 'icons/pin.svg', 'icons/bg-boodschappen.svg', 'icons/bg-tandwielen.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
+// Plaatjes uit de productgids: niet vooraf binnengehaald (270 stuks), maar bij gebruik
+// bewaard in een eigen cache die een nieuwe app-versie niet leegmaakt (plaatjes veranderen zelden).
+const IMG_CACHE = `${TEST ? 'padvinker-test-img' : 'padvinker-img'}`;
 const NETWORK_TIMEOUT = 3000;
 const SHELL_URLS = new Set(SHELL.map((u) => new URL(u, self.location).href));
 
@@ -50,6 +53,7 @@ self.addEventListener('fetch', (e) => {
   // versienummer van de site (checkVersion in app.js, "Updaten naar versie …").
   if (url.searchParams.has('fresh')) return;
   url.search = ''; url.hash = '';
+  if (/\/img\/gids\/[^/]+\.webp$/.test(url.pathname)) { e.respondWith(imgCache(req)); return; }
   const shell = req.mode === 'navigate' || SHELL_URLS.has(url.href);
   e.respondWith(shell ? cacheFirst(req) : networkFirst(req));
 });
@@ -75,4 +79,14 @@ async function networkFirst(req) {
       (req.mode === 'navigate' ? await cache.match('index.html') : null);
     return hit || Response.error();
   }
+}
+
+// Gidsplaatje: eerst de eigen cache, anders ophalen en bewaren.
+async function imgCache(req) {
+  const cache = await caches.open(IMG_CACHE);
+  const hit = await cache.match(req);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok) cache.put(req, res.clone());
+  return res;
 }
