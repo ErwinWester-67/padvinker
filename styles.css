@@ -1254,7 +1254,11 @@ body[data-view="settings"]::before {
 .list-sort-row { display: flex; margin: 0 0 8px; }
 .list-sort-row .seg { margin-left: 0; width: 100%; }
 .list-sort-row .seg button { flex: 1; padding: 6px 8px; }
-.mini-list .list-sort-row { margin: 0; padding: 6px 8px; background: var(--card); }
+/* In de minilijst: rechts van de rode kantlijn (32px, zoals de rijen) en precies één regel
+   hoog (28px), zodat de tekst eronder op de lijnen blijft staan. */
+.mini-list .list-sort-row { height: 28px; margin: 0; padding: 0 8px 0 32px; align-items: center; }
+.mini-list .list-sort-row .seg { background: var(--card); }
+.mini-list .list-sort-row .seg button { padding: 0 6px; line-height: 22px; }
 
 /* ---------- Vaste knoppen (geen knoppen onderaan lange lijsten) ---------- */
 /* Winkelen: "Klaar met boodschappen" als vaste balk onderaan, alleen met iets in je mandje. */
@@ -1283,3 +1287,19 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
 .gids-row[hidden] { display: none; }
 .gids-row .gids-from b { color: var(--text); }
 .gids-row #variant-add { margin-left: auto; }
+/* Smalle telefoon (Erwin, 1.7.1): titel, wisselknop en ⚙ moeten samen in de kopbalk
+   passen; "Winkelen (19)" duwde ⚙ half uit beeld. Knop en ⚙ compacter, kleinere
+   tussenruimte. Is het nog smaller, dan valt het woord "Padvinker" weg (het logo blijft). */
+@media (max-width: 430px) {
+  .topbar { gap: 4px; padding-left: 10px; padding-right: 6px; }
+  .topbar h1 { gap: 6px; font-size: 18px; }
+  .topbar .logo { width: 26px; height: 26px; }
+  .nav-pill { gap: 4px; height: 40px; padding: 0 10px 0 6px; font-size: 15px; }
+  .nav-pill .vs-icon { width: 24px; height: 24px; }
+  .nav-pill .tab-count:not(:empty) { min-width: 22px; height: 22px; line-height: 22px; padding: 0 5px; }
+  .nav-pill.nav-back { padding: 0 12px; }
+  .topbar-btn { width: 40px; height: 40px; font-size: 30px; line-height: 40px; }
+}
+@media (max-width: 350px) {
+  .topbar .app-name { display: none; }
+}
