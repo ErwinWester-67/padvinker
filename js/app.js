@@ -1082,8 +1082,9 @@ const START_PRODUCTS = ['Melk', 'Brood', 'Eieren', 'Kaas', 'Boter', 'Bananen', '
   'Komkommer', 'Uien', 'Aardappelen', 'Pasta', 'Rijst', 'Koffie', 'Thee', 'Yoghurt', 'Pindakaas',
   'Wc-papier', 'Afwasmiddel', 'Water'];
 const liveProductCount = () => Object.values(state.products).filter((p) => !p.deleted).length;
-// Alle gekochte producten (m.boughtProducts, vaakst eerst). Eerst zoveel als op één
-// scherm passen (fitTiles); de rest achter "Meer tonen (n)" in de vaste regel onder het
+// Alle gekochte producten (m.boughtProducts, vaakst eerst). Eerst de eerste MAX_HITS (80;
+// Erwin: op de telefoon mag het veel meer zijn dan één scherm), scrollen voor de rest
+// daarvan; wat erna komt achter "Meer tonen (n)" in de vaste regel onder het
 // zoekveld (#search-actions). Na een tik daarop (showAllFor = HOME_KEY) staan ze er
 // allemaal, ook terwijl je tegels aantikt; typen zet showAllFor terug (q input).
 // Minder dan 6 gekocht: aangevuld met basisproducten tot 12, zonder Meer tonen.
@@ -1095,7 +1096,7 @@ function renderHome(on) {
     .map((n) => m.findProductByName(state, n) || catalogItem(n) || { name: n, cat: autoCat(n) });
   $('#often-title').textContent = bought.length ? 'Vaak gekocht' : 'Veel gekocht';
   const all = [...bought, ...extra];
-  const shown = showAllFor === HOME_KEY ? all : all.slice(0, fitTiles(all.length, 0, 0).o);
+  const shown = showAllFor === HOME_KEY ? all : all.slice(0, MAX_HITS);
   $('#often').replaceChildren(...shown.map((x) => productTile(x, on)));
   const more = all.length - shown.length;
   $('#search-actions').replaceChildren(...(more > 0 ? [h('button', {
