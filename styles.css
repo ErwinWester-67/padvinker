@@ -986,7 +986,6 @@ dialog.like-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-ins
   margin: 0 0 12px; padding: 10px 12px; border-radius: 14px;
   background: var(--card); border: 2px solid var(--shop-text, var(--brand)); box-shadow: 0 2px 10px rgb(0 0 0 / .1);
 }
-.route-title { margin: 0; font-size: var(--fs-body); font-weight: 700; }
 .route-step, .spot-bar .hint { margin: 0; font-size: var(--fs-small); }
 .route-step b { font-weight: 700; }
 .spot-bar .inline-form { margin: 0; }
@@ -1221,7 +1220,7 @@ body[data-view="settings"] #shop-stores { display: none; }
 .settings-crumb { align-self: center; padding: 6px 2px; }
 
 /* ---------- Sluit-✕ rechtsboven: rood en wat dikker (1.6.5.2) ----------
-   Hoeveelheid, Wijzigen, welkomstvenster en Route vastleggen (.close-x). Niet de ✕
+   Hoeveelheid, Wijzigen en welkomstvenster (.close-x). Niet de ✕
    in het zoekveld of in het lijstje rechts: die halen iets weg, ze sluiten niets. */
 .close-x {
   flex: none; width: 34px; height: 34px; padding: 0; display: grid; place-items: center;
@@ -1231,10 +1230,12 @@ body[data-view="settings"] #shop-stores { display: none; }
 }
 .close-x:active { background: color-mix(in srgb, var(--danger) 22%, transparent); }
 .wiz-close.close-x { width: 36px; height: 36px; }
-/* Kop van Route vastleggen: titel, ⓘ en ✕ op één regel */
-.route-head { display: flex; align-items: center; gap: 6px; }
-.route-head .route-title { flex: 1; }
-.route-head .help-btn { font-size: 20px; padding: 2px 6px; }
+/* Regel "📍 Route vastleggen" (v1.8.0): blijft staan en klapt het kader open en dicht.
+   Pijltje ▸ = dicht, gedraaid naar beneden = open (aria-expanded, renderSpotBar). */
+.route-toggle { padding-left: 0; text-align: left; }
+.route-toggle::after { content: "▸"; display: inline-block; margin-left: 6px; transition: transform .15s; }
+.route-toggle[aria-expanded="true"] { font-weight: 700; }
+.route-toggle[aria-expanded="true"]::after { transform: rotate(90deg); }
 
 /* ---------- Instellingen: eigen kleur staalblauw + tandwielen (1.6.5.2) ----------
    Kopbalk, knoppen en links in staalblauw (--settings); achtergrond = lichte
@@ -1270,6 +1271,38 @@ body[data-view="settings"]::before {
 .mini-list .list-sort-row { height: 28px; margin: 0; padding: 0 8px 0 32px; align-items: center; }
 .mini-list .list-sort-row .seg { background: var(--card); }
 .mini-list .list-sort-row .seg button { padding: 0 6px; line-height: 22px; }
+
+/* ---------- Winkelen als klassiek lijstje (v1.8.0, shopLine in app.js) ----------
+   Schakelaar ▦/☰ rechts naast de sortering. Het lijstje is één vel lijnpapier met rode
+   kantlijn, zoals de minilijst op Lijst maken, maar met regels van minstens 44px zodat
+   je in de winkel goed kunt tikken. Elke regel heeft zijn eigen lijn (geen vast patroon
+   op de achtergrond), dus een lange naam past gewoon over twee regels. */
+#shop-panel .list-sort-row { gap: 8px; }
+#shop-panel .list-sort { flex: 1; width: auto; min-width: 0; }
+.list-sort-row .shop-view { flex: none; width: auto; }
+.list-sort-row .shop-view button { flex: none; width: 44px; display: grid; place-items: center; padding: 6px 0; }
+.shop-view svg { display: block; width: 20px; height: 20px; }
+.shop-blocks.as-list, #basket.shop-lines {
+  gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 2px 10px rgb(0 0 0 / .12);
+  background: linear-gradient(90deg, transparent 42px, var(--margin-line) 42px 44px, transparent 44px), var(--card);
+}
+.shop-blocks.as-list:empty { display: none; }
+/* Kopje van een plek: rechts van de kantlijn, op zijn eigen lijn (geen stippellijn) */
+.as-list .shop-place { margin: 0; padding: 10px 12px 4px 54px; border-bottom: 1px solid var(--ruling); }
+.as-list .shop-place::after { display: none; }
+/* Regel: rondje links van de kantlijn, dan naam, "net vastgelegd" en de hoeveelheid */
+.shop-line {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px 6px 8px;
+  border-bottom: 1px solid var(--ruling); line-height: 1.3;
+}
+.shop-block:last-child .shop-line:last-child, #basket .shop-line:last-child { border-bottom: 0; }
+.shop-line .check { width: 26px; height: 26px; margin-right: 12px; }
+.line-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.line-guess { color: var(--muted); font-weight: 700; }
+.line-qty { flex: none; max-width: 45%; text-align: right; overflow-wrap: anywhere; font-size: var(--fs-small); color: var(--muted); }
+.shop-line.checked .line-name { color: var(--muted); }
+.shop-line.picked { outline: 2px solid var(--shop-text); outline-offset: -2px; }
+@media (hover: hover) { .shop-line:hover { background: color-mix(in srgb, var(--shop) 8%, transparent); } }
 
 /* ---------- Vaste knoppen (geen knoppen onderaan lange lijsten) ---------- */
 /* Winkelen: "Klaar met boodschappen" als vaste balk onderaan, alleen met iets in je mandje. */
@@ -1346,7 +1379,7 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
   background: var(--shop); color: #fff; box-shadow: 0 0 0 2px var(--card);
 }
 .tile.on:not(.shop-tile) .tile-text { padding-right: 24px; }
-/* Sterren (alle tegels, ook in Winkelen; starsEl in app.js): links op de bovenrand, half erboven (mag de tegel erboven een
+/* Sterren (alleen tegels op Lijst maken; starsEl in app.js): links op de bovenrand, half erboven (mag de tegel erboven een
    beetje overlappen), zonder pilletje, met een kleine slagschaduw. Alleen verdiende sterren, geen lege.
    left: 12px = gelijk met het begin van de naam (Erwin, v1.7.11), los van het ✓ rechts. */
 .tile-stars {

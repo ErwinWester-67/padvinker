@@ -312,7 +312,7 @@ const curSpot = () => (spotMode() ? state.stores[visit.storeId]?.spots[visit.spo
 function setSpotMode(on) {
   if (!visit) return;
   localStorage.setItem(SPOTMODE_KEY + visit.storeId, on ? '1' : '0');
-  visit.spotIndex = 0;
+  // visit.spotIndex blijft staan: klap je in en weer open, dan sta je nog op dezelfde plek.
   // Nog geen plekken: meteen het invulveld voor de eerste plek.
   visit.routeForm = on && !state.stores[visit.storeId].spots.length ? 'new' : null;
 }
@@ -329,8 +329,10 @@ helpSheet.addEventListener('click', (e) => { if (e.target === helpSheet) helpShe
 // bezoek nog niets hebt afgevinkt.
 function renderSpotBar(storeId) {
   const on = !!storeId && spotMode();
-  // Aan: de knop "📍 Route vastleggen" verdwijnt; stoppen met de rode ✕ in het kader.
-  $('#shop-tools').hidden = !storeId || on;
+  // De regel "📍 Route vastleggen" blijft altijd staan: een tik klapt het kader open
+  // (vastleggen aan) of weer dicht (uit). Het pijltje ▸/▾ volgt aria-expanded (styles.css).
+  $('#shop-tools').hidden = !storeId;
+  $('#spot-mode').setAttribute('aria-expanded', String(on));
   $('#spot-bar').hidden = !on;
   $('#spot-mini').hidden = !on;
   if (!on) return;
@@ -429,8 +431,7 @@ $('#route-mini').addEventListener('wheel', (e) => {
   e.preventDefault();
 }, { passive: false });
 window.addEventListener('resize', updateMiniArrows);
-$('#spot-mode').addEventListener('click', () => { setSpotMode(true); changed(); });
-$('#route-stop').addEventListener('click', () => { setSpotMode(false); changed(); });
+$('#spot-mode').addEventListener('click', () => { setSpotMode(!spotMode()); changed(); });
 // Toevoegen: nieuwe plek direct na de huidige (leeg = "Plek N"), en daar sta je
 // dan. Bewaren: de gekozen plek krijgt de nieuwe naam.
 $('#route-form').addEventListener('submit', (e) => {
@@ -661,7 +662,7 @@ function gidsFoto(p, img, photo, tile, check) {
   img.src = src;
 }
 
-// Sterren op een tegel, overal waar tegels staan (Lijst maken en Winkelen): hoe vaak gekocht
+// Sterren op een tegel, alleen op Lijst maken (v1.8.0: niet meer in Winkelen): hoe vaak gekocht
 // rond het gemiddelde (m.buyStars). Alleen de verdiende (★ tot ★★★), geen lege; nooit
 // gekocht = null. avg = m.boughtAverage(state); meegeven als je veel tegels tekent.
 function starsEl(p, avg = m.boughtAverage(state)) {
@@ -669,17 +670,64 @@ function starsEl(p, avg = m.boughtAverage(state)) {
   return n ? h('span', { class: 'tile-stars', 'aria-hidden': 'true', title: `${p.useCount}× gekocht` }, '★'.repeat(n)) : null;
 }
 
-// Eén tegel in Winkelen, even groot als de tegels op Zoeken (raster .tiles):
-// kleurband van de categorie, naam, foto (als die er is) en de hoeveelheid als pil.
-// Tik = in/uit je mandje; lang indrukken = Wijzigen. In het mandje: lichter, naam
-// doorgestreept, ✓ in limoen en eventueel "net vastgelegd" (plek in dit bezoek).
-// De plek staat in het kopje van het blok (shopBlocksEl), niet op de tegel zelf.
-// guess = de plek is een gok: lichtere kleurband (.guess).
+// Weergave van Winkelen: 'tiles' (tegels, standaard) of 'list' (klassiek lijstje).
+// Onthouden op dit toestel (localStorage padvinker.shopView), dus ieder gezinslid kiest
+// zelf. De sortering (listSort) staat hier los van en geldt voor beide weergaven.
+const SHOPVIEW_KEY = `${KEY}shopView`;
+const shopView = () => (localStorage.getItem(SHOPVIEW_KEY) === 'list' ? 'list' : 'tiles');
+for (const b of document.querySelectorAll('#shop-view button')) {
+  b.addEventListener('click', () => { localStorage.setItem(SHOPVIEW_KEY, b.dataset.view); render(); });
+}
+
+// Gedeeld door tegel (shopRow) en regel (shopLine): de status en de attributen met wat
+// een tik doet. Tik = in/uit je mandje; lang indrukken = Wijzigen (longPress, zelf koppelen).
 // Verplaatsen (visit.moving): tik selecteert; gekozen = ✓ en een rand.
-function shopRow(item, guess = false) {
+// cls = eigen klassen van de vorm; guess = de plek is een gok (.guess).
+function shopItemAttrs(item, guess, cls) {
   const selecting = !!visit?.moving && item.checked;
   const picked = selecting && visit.moving.has(item.id);
   const showCheck = selecting ? picked : item.checked;
+  return { showCheck, attrs: {
+    class: `${cls} shop-row` + (guess ? ' guess' : '') + (item.checked ? ' checked' : '') + (showCheck ? ' on' : '') + (selecting ? ' selecting' : '') + (picked ? ' picked' : ''),
+    role: 'button', tabindex: '0',
+    'aria-pressed': String(selecting ? picked : item.checked),
+    'aria-label': item.checked ? `${item.product.name} terug uit je mandje` : `${item.product.name} in je mandje`,
+    onclick: (e) => {
+      const el = e.currentTarget;
+      if (el.dataset.long === '1') { el.dataset.long = ''; return; } // was lang indrukken
+      if (!selecting && openTilePhoto(e)) return; // eigen foto groot (alleen op tegels, niet tijdens Verplaatsen)
+      toggleInShop(item);
+    },
+    onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleInShop(item); } },
+  } };
+}
+
+// "net vastgelegd": in je mandje, met een plek die je in dit bezoek hebt vastgelegd.
+const justSetEl = (item) => (item.checked && justSet(item.productId) ? h('span', { class: 'tile-note' }, 'net vastgelegd') : null);
+
+// Eén regel van het klassieke lijstje in Winkelen: rondje (✓ = in je mandje), naam en
+// rechts de hoeveelheid. Geen foto. guess = de plek is een gok: grijs "?" achter de naam
+// (een tegel heeft daarvoor de lichtere kleurband).
+function shopLine(item, guess = false) {
+  const { showCheck, attrs } = shopItemAttrs(item, guess, 'shop-line');
+  const line = h('li', attrs,
+    h('span', { class: 'check', 'aria-hidden': 'true' }, showCheck ? '✓' : ''),
+    h('span', { class: 'line-name' }, h('span', { class: 'name-text' }, item.product.name),
+      guess ? h('span', { class: 'line-guess', title: 'Plek nog niet zeker' }, ' ?') : null),
+    justSetEl(item),
+    item.qty ? h('span', { class: 'line-qty' }, item.qty) : null);
+  longPress(line, () => editProduct(item.productId));
+  return line;
+}
+
+// Eén tegel in Winkelen, even groot als de tegels op Zoeken (raster .tiles):
+// kleurband van de categorie, naam, foto (als die er is) en de hoeveelheid als pil.
+// In het mandje: lichter, naam doorgestreept, ✓ in limoen en eventueel "net vastgelegd".
+// De plek staat in het kopje van het blok (shopBlocksEl), niet op de tegel zelf.
+// guess = de plek is een gok: lichtere kleurband (.guess). Geen sterren (Erwin, v1.8.0):
+// die helpen bij het kiezen op Lijst maken, niet in de winkel.
+function shopRow(item, guess = false) {
+  const { showCheck, attrs } = shopItemAttrs(item, guess, 'tile shop-tile');
   const img = h('img', { class: 'tile-photo', alt: '' });
   const photo = h('span', { class: 'tile-photo-wrap', hidden: true }, img);
   const check = showCheck ? h('span', { class: 'tile-check', 'aria-hidden': 'true' }, '✓') : null;
@@ -690,22 +738,11 @@ function shopRow(item, guess = false) {
       if (check) photo.append(check);
     });
   } else queueMicrotask(() => gidsFoto(item.product, img, photo, tile, check));
-  const tile = h('li', {
-    class: 'tile shop-tile shop-row' + (guess ? ' guess' : '') + (item.checked ? ' checked' : '') + (showCheck ? ' on' : '') + (selecting ? ' selecting' : '') + (picked ? ' picked' : ''),
-    role: 'button', tabindex: '0', style: `--cat: ${catColor(item.product.cat)}`,
-    'aria-pressed': String(selecting ? picked : item.checked),
-    'aria-label': item.checked ? `${item.product.name} terug uit je mandje` : `${item.product.name} in je mandje`,
-    onclick: (e) => {
-      if (tile.dataset.long === '1') { tile.dataset.long = ''; return; } // was lang indrukken
-      if (!selecting && openTilePhoto(e)) return; // eigen foto groot (niet tijdens Verplaatsen)
-      toggleInShop(item);
-    },
-    onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleInShop(item); } },
-  }, h('span', { class: 'tile-text' }, item.product.name),
+  const tile = h('li', { ...attrs, style: `--cat: ${catColor(item.product.cat)}` },
+  h('span', { class: 'tile-text' }, item.product.name),
   photo,
   check,
-  starsEl(item.product),
-  item.checked && justSet(item.productId) ? h('span', { class: 'tile-note' }, 'net vastgelegd') : null,
+  justSetEl(item),
   item.qty ? h('span', { class: 'pill-sm qty-pill set' }, item.qty) : null);
   longPress(tile, () => editProduct(item.productId));
   return tile;
@@ -721,13 +758,18 @@ function shopRow(item, guess = false) {
 // Elke gok heeft een lichtere kleurband (shopRow guess).
 // Opeenvolgend gegroepeerd: de geleerde volgorde kan plekken mengen, dan komt een
 // plek nog eens terug.
+// Tegels of lijstje (shopView): zelfde blokken, alleen de producten eronder zien er
+// anders uit (shopRow of shopLine).
 function shopBlocksEl(items, storeId) {
   const mode = listSort();
+  const asList = shopView() === 'list';
   return m.listBlocks(state, storeId, items, mode).map(({ label, kind, items: its }) =>
     h('section', { class: 'shop-block' },
       label ? h('h3', { class: kind === 'spot' || mode === 'soort' ? 'shop-place' : 'shop-place unsure' },
         mode === 'soort' ? null : h('span', { class: 'place-pin', 'aria-hidden': 'true' }, kind === 'spot' ? '📍' : '?'), h('span', {}, label)) : null,
-      h('ul', { class: 'list tiles shop-tiles' }, its.map(({ item, guess }) => shopRow(item, guess)))));
+      h('ul', { class: asList ? 'list shop-lines' : 'list tiles shop-tiles' },
+        // Het "?" alleen onder een 📍-kopje: onder een grijs kopje staat het al in de kop.
+        its.map(({ item, guess }) => (asList ? shopLine(item, guess && kind === 'spot') : shopRow(item, guess))))));
 }
 
 // Sortering van "Nog te halen" (Winkelen) en de minilijst (Zoeken): Route, A–Z of Soort.
@@ -768,8 +810,17 @@ function renderShop() {
   $('#shop-empty').hidden = !storeId || open.length > 0;
   $('#shop-count').textContent = open.length ? `(${open.length})` : '';
   $('#list-clear').hidden = items.length === 0; // Leegmaken: alleen als er iets op de lijst staat
+  // Weergave: knoppen ▦/☰ bijwerken, en lijst én mandje in de gekozen vorm tekenen.
+  const asList = shopView() === 'list';
+  for (const b of document.querySelectorAll('#shop-view button')) {
+    const on = b.dataset.view === shopView();
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+  $('#shop-list').classList.toggle('as-list', asList);
   $('#shop-list').replaceChildren(...shopBlocksEl(open, storeId));
-  $('#basket').replaceChildren(...done.map((i) => shopRow(i)));
+  $('#basket').className = asList ? 'list shop-lines' : 'list tiles shop-tiles';
+  $('#basket').replaceChildren(...done.map((i) => (asList ? shopLine(i) : shopRow(i))));
   renderSortBars();
   renderSpotBar(storeId);
   renderMoveBar(storeId, done.length);

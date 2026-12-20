@@ -101,17 +101,13 @@
       <!-- Route vastleggen (manier B): tik aan waar je staat; wat je afvinkt, krijgt die plek.
            Getekend door renderSpotBar in app.js. De uitleg (.route-more) staat er tot je
            in dit bezoek iets afvinkt; daarna blijven de plekken en stap 2 staan. -->
+      <!-- Deze regel blijft altijd staan: tik = kader eronder open (vastleggen aan),
+           nog eens tikken = dicht (uit). -->
       <div id="shop-tools" class="shop-tools" hidden>
-        <button id="spot-mode" type="button" class="link-btn">📍 Route vastleggen</button>
+        <button id="spot-mode" type="button" class="link-btn route-toggle" aria-expanded="false" aria-controls="spot-bar">📍 Route vastleggen</button>
         <button type="button" class="link-btn help-btn" data-help aria-label="Hoe werkt de volgorde?" title="Hoe werkt de volgorde?">ⓘ</button>
       </div>
       <div id="spot-bar" class="spot-bar" hidden>
-        <!-- Kop: titel, ⓘ (Hoe werkt de volgorde?) en rode ✕ = stoppen met route vastleggen. -->
-        <div class="route-head">
-          <h3 class="route-title">Route vastleggen</h3>
-          <button type="button" class="link-btn help-btn" data-help aria-label="Hoe werkt de volgorde?" title="Hoe werkt de volgorde?">ⓘ</button>
-          <button id="route-stop" type="button" class="close-x" aria-label="Stoppen met route vastleggen" title="Stoppen met route vastleggen">✕&#xFE0E;</button>
-        </div>
         <p class="route-step route-more">1. Tik hieronder aan waar je nu staat, of voeg een nieuwe plek toe.</p>
         <p id="route-empty" class="hint" hidden>Nog geen plekken. Voeg de plek toe waar je nu staat, bijvoorbeeld Ingang of Groente.</p>
         <form id="route-form" class="inline-form" hidden>
@@ -137,9 +133,11 @@
       </div>
       <section id="shop-panel" class="panel fixed">
         <h2 class="panel-title">Nog te halen <span id="shop-count" class="count"></span><button id="list-clear" type="button" class="pill-sm danger list-clear" hidden>Leegmaken</button></h2>
-        <div class="list-sort-row"><span class="seg list-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="route">Route</button><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="soort">Soort</button></span></div>
+        <div class="list-sort-row"><span class="seg list-sort" role="group" aria-label="Sorteren"><button type="button" data-sort="route">Route</button><button type="button" data-sort="az">A–Z</button><button type="button" data-sort="soort">Soort</button></span>
+          <!-- Weergave: tegels of klassiek lijstje (shopView in app.js), onthouden per toestel. -->
+          <span id="shop-view" class="seg shop-view" role="group" aria-label="Weergave"><button type="button" data-view="tiles" aria-label="Tegels" title="Tegels"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg></button><button type="button" data-view="list" aria-label="Lijstje" title="Lijstje"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h.01M4 12h.01M4 18h.01M9 6h11M9 12h11M9 18h11"/></svg></button></span></div>
         <p id="shop-empty" class="empty" hidden>Niets meer te halen: je boodschappenlijst is af.</p>
-        <!-- Blokken per plek: kopje + tegels (shopBlocksEl in app.js). -->
+        <!-- Blokken per plek: kopje + tegels of regels (shopBlocksEl in app.js). -->
         <div id="shop-list" class="shop-blocks"></div>
       </section>
       <section id="basket-wrap" class="panel" data-key="basket" hidden>
@@ -640,28 +638,22 @@
     </div>
   </dialog>
 
-<!-- Uitleg (ⓘ): de keten product → plek → volgorde. Zelfde tekst als
-       handleiding.html#volgorde; pas ze samen aan. De labels zijn dezelfde HTML als
-       spotText() in ui-labels.js maakt (tekst uit m.placeText). -->
+<!-- Uitleg (ⓘ in Winkelen): bewust kort (Erwin, v1.8.0). Alle details, zoals de labels
+       en herstellen, staan in handleiding.html#volgorde. -->
   <dialog id="help-sheet" class="sheet help-sheet" aria-label="Hoe werkt de volgorde?">
     <div class="sheet-body">
-      <h2 class="sheet-title">Hoe Padvinker de volgorde bepaalt</h2>
+      <h2 class="sheet-title">Zo werkt de volgorde</h2>
       <div class="help-text">
-        <ol class="help-chain">
-          <li><b>Product</b>: wat je koopt, bijv. Sesamolie.</li>
-          <li><b>Plek</b> <span class="spot-text">Gangpad 4</span>: waar het ligt in een winkel. Een gangpad, maar ook de kassa of "Bij het bier"; de naam kies je zelf.</li>
-          <li><b>Volgorde</b>: van je afvinken leert Padvinker de precieze volgorde, ook zonder plekken.</li>
-        </ol>
-        <p>Een nieuw product zet Padvinker bij een product dat erop lijkt: Sesamolie komt bij Olijfolie.</p>
-        <h3>Twee manieren, vrij te combineren</h3>
-        <p><b>Zelf aangeven</b>: bij Wijzigen kies je per winkel een plek.</p>
-        <p><b>Route vastleggen</b>: tik in de winkel op <i>📍 Route vastleggen</i>. Tik in de balk met plekken aan waar je staat, of voeg met <i>+</i> de plek toe waar je nu bent. Wat je daarna afvinkt, onthoudt Padvinker bij die plek. Loop je verder, tik dan de volgende plek aan. In je mandje staat dan <i>net vastgelegd</i>. Vergeten een plek aan te tikken? Bij <i>Klaar met boodschappen</i> zie je per plek wat is vastgelegd en vink je uit wat niet klopt, of zet je met <i>Verplaatsen naar een andere plek…</i> een paar producten op de goede plek.</p>
-        <h3>Wat de labels betekenen</h3>
+        <p>Padvinker zet je lijst op volgorde van jouw route door de winkel. Dat leert hij vanzelf van je afvinken.</p>
+        <h3>Sneller goed? Geef plekken aan</h3>
         <ul class="help-labels">
-          <li><span class="spot-text">Gangpad 4</span> eigen plek, of geleerd van je afvinken</li>
-          <li><span class="spot-text">Gangpad 4 (zoals Olijfolie)</span> bij een product dat erop lijkt</li>
-          <li><span class="spot-text">Gangpad 4 (gok)</span> waar producten van dezelfde categorie liggen</li>
-          <li><span class="spot-text unknown">plek nog onbekend</span> op volgorde van de categorie; de plek leert Padvinker vanzelf</li>
+          <li><b>📍 Route vastleggen:</b> tik aan waar je staat en vink af wat je daar pakt.</li>
+          <li><b>Wijzigen:</b> houd een product ingedrukt en kies de plek.</li>
+        </ul>
+        <h3>Op je lijst</h3>
+        <ul class="help-labels">
+          <li><b>📍 Kaas</b> – hier ligt het.</li>
+          <li><b>? Kaas</b> – dat denk ik, maar ik weet het nog niet zeker.</li>
         </ul>
         <p class="hint">Meer in de <a href="handleiding.html#volgorde" target="_blank" rel="noopener">handleiding</a>.</p>
       </div>
