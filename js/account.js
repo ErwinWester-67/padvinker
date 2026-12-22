@@ -398,7 +398,7 @@ export async function checkSetup(step = () => {}) {
 
 async function requireClient() {
   const c = await getClient();
-  if (!c) throw new Error('Vul eerst bij "Waar bewaren we onze lijst?" het projectadres en de sleutel in.');
+  if (!c) throw new Error('Vul eerst bij "Waar wordt onze lijst bewaard?" het projectadres en de sleutel in.');
   return c;
 }
 
@@ -416,7 +416,7 @@ export function dutch(error) {
   const len = msg.match(/at least (\d+) characters/i);
   if (len) return `Het wachtwoord moet minstens ${len[1]} tekens hebben.`;
   if (/weak|pwned|leaked/i.test(msg)) return 'Dit wachtwoord is te zwak of komt voor in gelekte lijsten. Kies een ander.';
-  if (/invalid api key|no api key/i.test(msg)) return 'De publieke sleutel klopt niet. Controleer hem bij "Waar bewaren we onze lijst?".';
+  if (/invalid api key|no api key/i.test(msg)) return 'De publieke sleutel klopt niet. Controleer hem bij "Waar wordt onze lijst bewaard?".';
   if (/rate limit|too many/i.test(msg)) return 'Te veel pogingen achter elkaar. Wacht even en probeer het opnieuw.';
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
     return 'Geen verbinding met de opslag. Controleer je internet en het projectadres. (Slaapt het project? Wie het Supabase-project beheert, kan het daar wekken.)';

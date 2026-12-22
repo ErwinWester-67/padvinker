@@ -1,4 +1,4 @@
-// Padvinker - scherm Instellingen: "Waar bewaren we onze lijst?", Account en Gezin.
+// Padvinker - scherm Instellingen: "Waar wordt onze lijst bewaard?", Account en Gezin.
 import { getBackend, setBackend, clearBackend, validateBackend, makeLink, parseLink } from './settings.js';
 import { accountStatus, signIn, signUp, signOut, resetClient,
   loadFamily, inviteMember, cancelInvite, removeMember, leaveFamily, memberSecret, checkSetup,
@@ -45,7 +45,7 @@ export function inviteMail(link, { again = false, auto = false } = {}) {
     '',
     'Heb je Padvinker nog niet? Tik op de link en volg de stappen om de app op je beginscherm te zetten.',
     '',
-    'Staat Padvinker al op je beginscherm? Houd je vinger op de link en kies Kopieer link. Open Padvinker en tik op ⚙ → Delen met je gezin → Waar bewaren we onze lijst? → Uitnodiging plakken.',
+    'Staat Padvinker al op je beginscherm? Houd je vinger op de link en kies Kopieer link. Open Padvinker en tik op ⚙ → Delen met je gezin → Waar wordt onze lijst bewaard? → Uitnodiging plakken.',
     '',
     'Deze link is alleen voor jou bedoeld; stuur hem niet door.',
   ].join('\n');
@@ -81,7 +81,7 @@ export function initSettings({ expand = () => {} }) {
     el.hidden = !text;
   }
 
-  // ---------- Waar bewaren we onze lijst? ----------
+  // ---------- Waar wordt onze lijst bewaard? ----------
   // (Terug uit Instellingen: de knop rechtsboven, zie showView in app.js.)
 
   $('#backend-edit').addEventListener('click', () => { editingBackend = true; render(); });

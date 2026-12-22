@@ -1,4 +1,4 @@
-// Padvinker - "Waar bewaren we onze lijst?": projectadres en publieke sleutel
+// Padvinker - "Waar wordt onze lijst bewaard?": projectadres en publieke sleutel
 // van het Supabase-project van het gezin. Wordt alleen op dit apparaat bewaard
 // (localStorage), nooit in de broncode.
 

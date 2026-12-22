@@ -2428,7 +2428,7 @@ const onboarding = initOnboarding({
   hasStore,
   addStore: addFirstStore,
   onLinked: () => { adapter.reset(); sync.restart(); if (currentView === 'settings') settings.render(); },
-  // Eigenaar: naar Instellingen, bij Waar bewaren we onze lijst → Geavanceerd.
+  // Eigenaar: naar Instellingen, bij Waar wordt onze lijst bewaard → Geavanceerd.
   onOwner: () => {
     sessionStorage.setItem(`${KEY}collapsed.backend`, '0');
     viewBeforeSettings = 'compose';
