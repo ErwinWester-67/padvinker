@@ -68,7 +68,10 @@ begin
     if hh is null then
       insert into public.households (name) values ('Ons gezin') returning id into hh;
     end if;
-    update public.list          set household_id = hh where household_id is null;
+    -- De lijst heeft een bewaker (list_before_update): bij elke wijziging moet
+    -- het versienummer precies 1 omhoog. Daarom hier ook version + 1; de
+    -- apparaten halen de lijst daarna één keer opnieuw op.
+    update public.list          set household_id = hh, version = version + 1 where household_id is null;
     update public.members       set household_id = hh where household_id is null;
     update public.invites       set household_id = hh where household_id is null;
     update public.member_logins set household_id = hh where household_id is null;
