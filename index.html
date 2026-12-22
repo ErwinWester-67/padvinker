@@ -412,6 +412,18 @@
        🗑 (verwijderen, met Terugzetten in de melding) en Bewaren.
        Lijkt op: zeggen op welk product uit de Productgids dit lijkt; de categorie
        komt daarvan. Zelf een categorie kiezen kan ook (app.js, ui-like.js). -->
+  <!-- Handleiding binnen de app (v1.10.2): handleiding.html in een ingebed venster
+       over het hele scherm, met ‹ Terug. Zo laadt de app niet opnieuw (op de iPhone
+       bleef hij na "Terug naar Padvinker" soms hangen). Openen: elke link naar
+       handleiding.html (openGuide in app.js). -->
+  <section id="guide-view" class="guide-view" hidden aria-label="Handleiding">
+    <header class="topbar">
+      <h1><img class="logo" src="icons/pin.svg" alt="">Handleiding</h1>
+      <button id="guide-close" type="button" class="nav-pill nav-back">‹ Terug</button>
+    </header>
+    <iframe id="guide-frame" title="Handleiding"></iframe>
+  </section>
+
   <dialog id="product-dialog" class="qty-card edit-card" aria-labelledby="edit-title">
     <form method="dialog" class="edit-form">
       <div class="qty-head">

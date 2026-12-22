@@ -412,6 +412,15 @@
 
   <script type="module">
     const $ = (s) => document.querySelector(s);
+
+    // In de app (ingebed venster, zie #guide-view in index.html): de app heeft
+    // zelf een kopbalk met ‹ Terug, dus die van de handleiding en de links
+    // "Terug naar Padvinker" weg. Links naar buiten (GitHub, Supabase) openen in
+    // een nieuw venster: veel sites laten zich niet in een ingebed venster tonen.
+    if (window.self !== window.top) {
+      document.body.classList.add('in-app');
+      for (const a of document.querySelectorAll('a[href^="http"]')) { a.target = '_blank'; a.rel = 'noopener'; }
+    }
     const say = (el, text, kind) => { el.textContent = text; el.className = `form-msg ${kind}`; el.hidden = !text; };
     const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
     const sqlText = (s) => s.replace(/'/g, "''");   // aanhalingsteken veilig in SQL

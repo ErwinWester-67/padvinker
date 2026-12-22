@@ -33,7 +33,30 @@ if (IS_TEST) {
 }
 // Opgeslagen data kan van een oudere versie zijn (schema 1): bij het laden omzetten,
 // en koppelen aan de Productgids (GIDS, zie migrateGids in model.js).
-let state = m.normalizeState(await loadState(), catalogCat, GIDS);
+// Lukt het niet om de gegevens op dit toestel te openen (iPhone: IndexedDB reageert
+// soms niet, zie store-local.js), dan een duidelijke melding en NIET verder
+// starten: met een lege lijst verder zou bij het eerste bewaren de echte lijst
+// overschrijven. "Opnieuw proberen" laadt de pagina opnieuw.
+function showStartError() {
+  const box = document.createElement('div');
+  box.className = 'start-error';
+  box.setAttribute('role', 'alert');
+  const p = document.createElement('p');
+  p.textContent = 'Padvinker kan je gegevens op dit toestel niet openen. Sluit de app helemaal af en open hem opnieuw. Je gegevens blijven bewaard.';
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'primary'; btn.textContent = 'Opnieuw proberen';
+  btn.addEventListener('click', () => location.reload());
+  box.append(p, btn);
+  document.body.append(box);
+}
+let loaded;
+try {
+  loaded = await loadState();
+} catch (err) {
+  showStartError();
+  throw err;
+}
+let state = m.normalizeState(loaded, catalogCat, GIDS);
 
 // ---------- Opslaan (kort vertraagd) ----------
 // scheduleSave: alleen bewaren (de focus blijft waar hij is);
@@ -2727,3 +2750,32 @@ updateBtn.addEventListener('click', async () => {
   await checkVersion(true);
   if (newVersion) installUpdate();
 });
+
+// ---------- Handleiding binnen de app (v1.10.2) ----------
+// Elke link naar handleiding.html (📖 Handleiding, "Handleiding" bij Controleer,
+// "Meer in de handleiding", …) opent de handleiding in #guide-view: een ingebed
+// venster over het hele scherm, met ‹ Terug. Zo hoeft de app niet opnieuw te
+// laden; op de iPhone bleef hij daarna soms hangen (zie store-local.js).
+// De losse pagina handleiding.html blijft werken voor links van buiten.
+const guideView = $('#guide-view');
+const guideFrame = $('#guide-frame');
+function openGuide(hash = '') {
+  guideFrame.src = `handleiding.html${hash}`;
+  guideView.hidden = false;
+  document.body.classList.add('guide-open');
+}
+function closeGuide() {
+  guideView.hidden = true;
+  document.body.classList.remove('guide-open');
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('a[href]');
+  if (!a) return;
+  const url = new URL(a.getAttribute('href'), location.href);
+  if (url.origin !== location.origin || !url.pathname.endsWith('/handleiding.html')) return;
+  e.preventDefault();
+  a.closest('dialog')?.close();   // een venster (bijv. uitleg volgorde) zou de handleiding bedekken
+  openGuide(url.hash);
+});
+$('#guide-close').addEventListener('click', closeGuide);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !guideView.hidden) closeGuide(); });

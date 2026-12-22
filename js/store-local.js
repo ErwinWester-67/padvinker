@@ -4,20 +4,49 @@
 
 import { DB_NAME } from './env.js'; // 'padvinker', of 'padvinker-test' op de testsite
 const DB_VERSION = 1;
+const OPEN_TIMEOUT_MS = 3000;   // per poging (normaal opent hij in een fractie van een seconde)
+const OPEN_TRIES = 3;
 let dbPromise = null;
+
+// Eén poging om de database te openen.
+function openOnce() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('state')) db.createObjectStore('state');
+      if (!db.objectStoreNames.contains('images')) db.createObjectStore('images');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+const TIMEOUT = 'timeout';
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error(TIMEOUT)), ms))]);
+
+// Openen met tijdslimiet. Op de iPhone (app op het beginscherm) reageert
+// IndexedDB soms niet na het opnieuw laden van de pagina: open() geeft dan nooit
+// antwoord en de app bleef eindeloos wachten (half scherm, knoppen dood).
+// Daarom: na OPEN_TIMEOUT_MS opnieuw proberen, en tussendoor indexedDB.databases()
+// aanroepen; dat "maakt IndexedDB wakker" (bekende omweg voor deze WebKit-fout).
+// Lukt het na OPEN_TRIES pogingen niet, dan een fout: app.js toont dan een melding
+// en gaat NIET verder met een lege lijst (die zou de echte gegevens overschrijven).
+async function openWithRetry() {
+  for (let i = 1; ; i++) {
+    try {
+      return await withTimeout(openOnce(), OPEN_TIMEOUT_MS);
+    } catch (err) {
+      if (err?.message !== TIMEOUT || i >= OPEN_TRIES) throw err;
+      try { await withTimeout(Promise.resolve(indexedDB.databases?.()), 1000); } catch { /* geen nood */ }
+    }
+  }
+}
 
 function openDb() {
   if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains('state')) db.createObjectStore('state');
-        if (!db.objectStoreNames.contains('images')) db.createObjectStore('images');
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
+    dbPromise = openWithRetry();
+    dbPromise.catch(() => { dbPromise = null; });   // later opnieuw kunnen proberen
   }
   return dbPromise;
 }
