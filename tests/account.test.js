@@ -2,8 +2,9 @@
 //   node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inviteError, inChunks, listRow } from '../js/account.js';
+import { inviteError, inChunks, listRow, signUpOptions } from '../js/account.js';
 import { listFilter } from '../js/sync.js';
+import { makeLink, parseLink } from '../js/settings.js';
 
 test('inviteError: al uitgenodigd door dit gezin is goed', () => {
   assert.equal(inviteError(null), null);
@@ -31,4 +32,27 @@ test('listRow is gelijk aan listFilter in sync.js', () => {
   for (const info of [null, { household: null }, { household: 'h1' }]) {
     assert.deepEqual(listRow(info), listFilter(info));
   }
+});
+
+// Uitnodigingscode (database 2.0): gaat mee in de koppellink en bij het
+// aanmaken van een account als user_metadata.code naar de poortwachter.
+const B = { url: 'https://abcdefghijklmnop.supabase.co', key: 'sb_publishable_test1234567890' };
+
+test('koppellink: uitnodigingscode gaat heen en terug', () => {
+  const link = makeLink(B, 'https://x.nl/padvinker/', 'Jan@Voorbeeld.nl', { inviteCode: 'Ab-_12' });
+  const p = parseLink(link);
+  assert.equal(p.email, 'jan@voorbeeld.nl');
+  assert.equal(p.inviteCode, 'Ab-_12');
+  assert.equal(p.login, false);
+});
+
+test('koppellink: zonder code of zonder e-mailadres geen code', () => {
+  assert.equal(parseLink(makeLink(B, 'https://x.nl/', 'jan@voorbeeld.nl')).inviteCode, '');
+  assert.equal(parseLink(makeLink(B, 'https://x.nl/', '', { inviteCode: 'abc' })).inviteCode, '');
+});
+
+test('signUpOptions: code alleen meesturen als die er is', () => {
+  assert.equal(signUpOptions(''), undefined);
+  assert.equal(signUpOptions(undefined), undefined);
+  assert.deepEqual(signUpOptions('abc'), { data: { code: 'abc' } });
 });

@@ -46,6 +46,7 @@ create table if not exists public.opslag (
 alter table public.members       add column if not exists household_id uuid references public.households (id) on delete cascade;
 alter table public.invites       add column if not exists household_id uuid references public.households (id) on delete cascade;
 alter table public.invites       add column if not exists role text not null default 'member';
+alter table public.invites       add column if not exists code text;   -- geheime code voor de koppellink
 alter table public.member_logins add column if not exists household_id uuid references public.households (id) on delete cascade;
 alter table public.list          add column if not exists household_id uuid references public.households (id) on delete cascade;
 
@@ -187,6 +188,11 @@ create or replace function public.invites_before_insert() returns trigger
   language plpgsql security definer set search_path = '' as $$
 begin
   new.email := lower(trim(new.email));
+  -- Geheime code voor de koppellink: zonder deze code kan niemand zich voor
+  -- dit e-mailadres aanmelden (zie hook_alleen_uitgenodigd).
+  if new.code is null then
+    new.code := rtrim(translate(encode(extensions.gen_random_bytes(18), 'base64'), '+/', '-_'), '=');
+  end if;
   if exists (select 1 from public.members where email = new.email) then
     raise exception 'Dit e-mailadres hoort al bij een gezin.' using errcode = '23505';
   end if;
@@ -386,9 +392,11 @@ $$;
 
 -- Overzicht van alle gezinnen voor de beheerder: alleen naam, gezinshoofd,
 -- aantal leden en datums. Nooit de inhoud van een lijst.
+-- (Andere kolommen dan in een eerdere versie: eerst weghalen.)
+drop function if exists public.admin_households();
 create or replace function public.admin_households()
   returns table (id uuid, name text, created_at timestamptz, owner_email text,
-                 invited_owner text, members int, updated_at timestamptz, eigen boolean)
+                 invited_owner text, invite_code text, members int, updated_at timestamptz, eigen boolean)
   language plpgsql stable security definer set search_path = '' as $$
 begin
   if not public.is_admin() then
@@ -398,6 +406,7 @@ begin
     select h.id, h.name, h.created_at,
            (select m.email from public.members m where m.household_id = h.id and m.role = 'owner' limit 1),
            (select i.email from public.invites i where i.household_id = h.id and i.role = 'owner' limit 1),
+           (select i.code from public.invites i where i.household_id = h.id and i.role = 'owner' limit 1),
            (select count(*)::int from public.members m where m.household_id = h.id),
            (select l.updated_at from public.list l where l.household_id = h.id),
            h.id = public.my_household()
@@ -497,6 +506,43 @@ create or replace function public.opslag_info() returns jsonb
 $$;
 revoke execute on function public.opslag_info() from public;
 grant  execute on function public.opslag_info() to anon, authenticated;
+
+-- ---------------------------------------------------------------- poortwachter (2.0: met code)
+
+-- Alleen uitgenodigde e-mailadressen mogen een account aanmaken, en vanaf 2.0
+-- alleen met de geheime code uit de koppellink (de app stuurt die mee bij
+-- Account aanmaken). Zo kan niemand zich vóór de echte persoon aanmelden.
+-- In het dashboard hoeft niets te veranderen: de hook wijst naar deze functie.
+create or replace function public.hook_alleen_uitgenodigd(event jsonb) returns jsonb
+  language plpgsql security definer set search_path = '' as $$
+declare
+  em          text := lower(event -> 'user' ->> 'email');
+  meegestuurd text := event -> 'user' -> 'user_metadata' ->> 'code';   -- code uit de koppellink
+  inv         record;
+begin
+  -- Al lid (account bestaat eigenlijk al): niets tegen te houden.
+  if exists (select 1 from public.members where email = em) then
+    return '{}'::jsonb;
+  end if;
+  select i.code as c into inv from public.invites i where i.email = em;
+  if not found then
+    return jsonb_build_object('error', jsonb_build_object(
+      'http_code', 403,
+      'message', 'Dit e-mailadres is niet uitgenodigd voor deze Padvinker-lijst.'));
+  end if;
+  -- Uitnodiging met code (vanaf 2.0): alleen met de juiste code uit de link.
+  -- Oude uitnodiging zonder code: zoals vroeger.
+  if inv.c is null or inv.c = meegestuurd then
+    return '{}'::jsonb;
+  end if;
+  return jsonb_build_object('error', jsonb_build_object(
+    'http_code', 403,
+    'message', 'Deze uitnodiging is niet geldig. Gebruik de link uit je uitnodiging.'));
+end;
+$$;
+grant usage on schema public to supabase_auth_admin;
+grant execute on function public.hook_alleen_uitgenodigd(jsonb) to supabase_auth_admin;
+revoke execute on function public.hook_alleen_uitgenodigd(jsonb) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- rechten op functies
 

@@ -62,8 +62,10 @@ create table if not exists public.invites (
   invited_by   uuid references auth.users (id) on delete set null,
   created_at   timestamptz not null default now(),
   household_id uuid not null references public.households (id) on delete cascade,
-  role         text not null default 'member' check (role in ('owner', 'member'))
+  role         text not null default 'member' check (role in ('owner', 'member')),
+  code         text   -- geheime code voor de koppellink (invites_before_insert)
 );
+alter table public.invites add column if not exists code text;
 
 -- De hele lijst van een gezin als één JSON-document, met een versienummer
 -- zodat twee apparaten die tegelijk opslaan elkaars werk niet overschrijven.
@@ -209,6 +211,11 @@ create or replace function public.invites_before_insert() returns trigger
   language plpgsql security definer set search_path = '' as $$
 begin
   new.email := lower(trim(new.email));
+  -- Geheime code voor de koppellink: zonder deze code kan niemand zich voor
+  -- dit e-mailadres aanmelden (zie hook_alleen_uitgenodigd).
+  if new.code is null then
+    new.code := rtrim(translate(encode(extensions.gen_random_bytes(18), 'base64'), '+/', '-_'), '=');
+  end if;
   if exists (select 1 from public.members where email = new.email) then
     raise exception 'Dit e-mailadres hoort al bij een gezin.' using errcode = '23505';
   end if;
@@ -345,21 +352,35 @@ create policy "padvinker fotos verwijderen" on storage.objects
 
 -- ---------------------------------------------------------------- poortwachter
 
--- Alleen uitgenodigde e-mailadressen mogen een account aanmaken.
+-- Alleen uitgenodigde e-mailadressen mogen een account aanmaken, en alleen
+-- met de geheime code uit de koppellink (de app stuurt die mee).
 -- Aanzetten in het dashboard: Authentication -> Hooks -> Before User Created
 -- -> Postgres -> public.hook_alleen_uitgenodigd.
 create or replace function public.hook_alleen_uitgenodigd(event jsonb) returns jsonb
   language plpgsql security definer set search_path = '' as $$
 declare
-  em text := lower(event -> 'user' ->> 'email');
+  em          text := lower(event -> 'user' ->> 'email');
+  meegestuurd text := event -> 'user' -> 'user_metadata' ->> 'code';   -- code uit de koppellink
+  inv         record;
 begin
-  if exists (select 1 from public.invites where email = em)
-     or exists (select 1 from public.members where email = em) then
+  -- Al lid (account bestaat eigenlijk al): niets tegen te houden.
+  if exists (select 1 from public.members where email = em) then
+    return '{}'::jsonb;
+  end if;
+  select i.code as c into inv from public.invites i where i.email = em;
+  if not found then
+    return jsonb_build_object('error', jsonb_build_object(
+      'http_code', 403,
+      'message', 'Dit e-mailadres is niet uitgenodigd voor deze Padvinker-lijst.'));
+  end if;
+  -- Uitnodiging met code (vanaf 2.0): alleen met de juiste code uit de link.
+  -- Oude uitnodiging zonder code: zoals vroeger.
+  if inv.c is null or inv.c = meegestuurd then
     return '{}'::jsonb;
   end if;
   return jsonb_build_object('error', jsonb_build_object(
     'http_code', 403,
-    'message', 'Dit e-mailadres is niet uitgenodigd voor deze Padvinker-lijst.'));
+    'message', 'Deze uitnodiging is niet geldig. Gebruik de link uit je uitnodiging.'));
 end;
 $$;
 grant usage on schema public to supabase_auth_admin;
@@ -457,9 +478,11 @@ $$;
 
 -- Overzicht van alle gezinnen voor de beheerder: alleen naam, gezinshoofd,
 -- aantal leden en datums. Nooit de inhoud van een lijst.
+-- (Andere kolommen dan in een eerdere versie: eerst weghalen.)
+drop function if exists public.admin_households();
 create or replace function public.admin_households()
   returns table (id uuid, name text, created_at timestamptz, owner_email text,
-                 invited_owner text, members int, updated_at timestamptz, eigen boolean)
+                 invited_owner text, invite_code text, members int, updated_at timestamptz, eigen boolean)
   language plpgsql stable security definer set search_path = '' as $$
 begin
   if not public.is_admin() then
@@ -469,6 +492,7 @@ begin
     select h.id, h.name, h.created_at,
            (select m.email from public.members m where m.household_id = h.id and m.role = 'owner' limit 1),
            (select i.email from public.invites i where i.household_id = h.id and i.role = 'owner' limit 1),
+           (select i.code from public.invites i where i.household_id = h.id and i.role = 'owner' limit 1),
            (select count(*)::int from public.members m where m.household_id = h.id),
            (select l.updated_at from public.list l where l.household_id = h.id),
            h.id = public.my_household()
@@ -604,5 +628,8 @@ begin
     insert into public.list (household_id) values (hh);
     insert into public.invites (email, household_id, role) values (eigenaar, hh, 'owner')
       on conflict (email) do nothing;
+    -- De eigenaar maakt zelf het account aan, zonder koppellink: geen code.
+    -- (Alleen deze ene uitnodiging; het project kent verder nog niemand.)
+    update public.invites set code = null where email = eigenaar;
   end if;
 end $$;

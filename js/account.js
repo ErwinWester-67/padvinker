@@ -67,9 +67,14 @@ export async function signIn(email, password) {
   if (error) throw new Error(dutch(error));
 }
 
-export async function signUp(email, password) {
+// inviteCode = de code uit de koppellink (vanaf database 2.0). Gaat mee als
+// gebruikersgegeven; de poortwachter in de database (hook_alleen_uitgenodigd)
+// laat het account alleen toe als de code bij de uitnodiging hoort.
+export const signUpOptions = (inviteCode) => (inviteCode ? { data: { code: inviteCode } } : undefined);
+
+export async function signUp(email, password, inviteCode = '') {
   const c = await requireClient();
-  const { data, error } = await c.auth.signUp({ email: cleanEmail(email), password });
+  const { data, error } = await c.auth.signUp({ email: cleanEmail(email), password, options: signUpOptions(inviteCode) });
   if (error) throw new Error(dutch(error));
   if (!data.session) {
     throw new Error('Account gemaakt, maar Supabase wil eerst een bevestiging per mail. Zet in Supabase "Confirm email" uit (Authentication → Sign In / Providers → Email).');
@@ -78,13 +83,13 @@ export async function signUp(email, password) {
 
 // Gezinslid met een geheim wachtwoord uit de uitnodigingslink: inloggen, en
 // bestaat het account nog niet, dan aanmaken. Het gezinslid ziet het nooit.
-export async function signInWithSecret(email, secret) {
+export async function signInWithSecret(email, secret, inviteCode = '') {
   const c = await requireClient();
   email = cleanEmail(email);
   const first = await c.auth.signInWithPassword({ email, password: secret });
   if (!first.error) return;
   if (!/invalid login credentials/i.test(first.error.message)) throw new Error(dutch(first.error));
-  const { data, error } = await c.auth.signUp({ email, password: secret });
+  const { data, error } = await c.auth.signUp({ email, password: secret, options: signUpOptions(inviteCode) });
   if (error) {
     if (/already registered|already exists/i.test(error.message)) {
       throw new Error('Er bestaat al een account met dit e-mailadres, met een ander wachtwoord. Vraag het gezinshoofd om je opnieuw uit te nodigen, of log in via Instellingen met je eigen wachtwoord.');
@@ -115,7 +120,8 @@ export async function loadFamily() {
   if (!session) throw new Error('Je bent niet ingelogd.');
   const [mem, inv, logins] = await Promise.all([
     c.from('members').select('user_id,email,role,joined_at').order('joined_at'),
-    c.from('invites').select('email,created_at').order('created_at'),
+    // '*': vanaf 2.0 met code (voor de koppellink); oudere projecten hebben die kolom niet.
+    c.from('invites').select('*').order('created_at'),
     c.from('member_logins').select('email,secret'),
   ]);
   if (mem.error) throw new Error(dutch(mem.error));
@@ -403,6 +409,7 @@ function cleanEmail(email) {
 // Foutmeldingen van Supabase in gewone taal.
 export function dutch(error) {
   const msg = String(error?.message || error || '');
+  if (/uitnodiging is niet geldig/i.test(msg)) return 'Deze uitnodiging is niet geldig. Open de link uit je uitnodiging opnieuw, of vraag om een nieuwe uitnodiging.';
   if (/niet uitgenodigd/i.test(msg)) return 'Dit e-mailadres is niet uitgenodigd. Vraag het gezinshoofd om je uit te nodigen.';
   if (/invalid login credentials/i.test(msg)) return 'E-mailadres of wachtwoord klopt niet.';
   if (/already registered|already exists/i.test(msg)) return 'Er bestaat al een account met dit e-mailadres. Kies Inloggen.';

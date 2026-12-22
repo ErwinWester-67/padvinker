@@ -171,7 +171,7 @@ export function initSettings({ expand = () => {} }) {
     btn.disabled = true;
     msg($('#login-msg'), signupMode ? 'Account aanmaken…' : 'Inloggen…');
     try {
-      if (signupMode) await signUp($('#login-email').value, $('#login-pw').value);
+      if (signupMode) await signUp($('#login-email').value, $('#login-pw').value);   // zonder code: eigen opslag (EIGENAAR)
       else await signIn($('#login-email').value, $('#login-pw').value);
       $('#login-pw').value = '';
       msg($('#login-msg'), '');
@@ -273,7 +273,7 @@ export function initSettings({ expand = () => {} }) {
           el('div', { class: 'row-main' },
             el('span', { class: 'who' }, x.email),
             el('button', { type: 'button', class: 'icon-btn', title: 'Uitnodiging intrekken', 'aria-label': `Uitnodiging voor ${x.email} intrekken`, onclick: () => doCancel(x.email) }, '✕\uFE0E')),
-          sendRow(x.email, { secret: fam.secrets[x.email], invite: true }, 'Uitnodiging sturen via:'))));
+          sendRow(x.email, { secret: fam.secrets[x.email], invite: true, inviteCode: x.code || '' }, 'Uitnodiging sturen via:'))));
     }
   }
 
@@ -377,9 +377,11 @@ export function initSettings({ expand = () => {} }) {
     }
   }
 
-  function inviteLink(email, { again = false, secret = '' } = {}) {
+  // inviteCode: alleen bij een openstaande uitnodiging (database 2.0); zonder
+  // die code laat de database geen nieuw account toe.
+  function inviteLink(email, { again = false, secret = '', inviteCode = '' } = {}) {
     const b = getBackend();
-    return b ? makeLink(b, location.origin + location.pathname, email, { login: again && !secret, secret }) : null;
+    return b ? makeLink(b, location.origin + location.pathname, email, { login: again && !secret, secret, inviteCode }) : null;
   }
 
   // ✉ Mail: opent het mailprogramma met ontvanger, onderwerp en tekst ingevuld.
@@ -395,8 +397,8 @@ export function initSettings({ expand = () => {} }) {
   async function shareInvite(email, opts = {}) {
     opts = await withSecret(email, opts);
     if (!opts) return;
-    const { again = false, secret = '' } = opts;
-    const link = inviteLink(email, { again, secret });
+    const { again = false, secret = '', inviteCode = '' } = opts;
+    const link = inviteLink(email, { again, secret, inviteCode });
     if (!link) return;
     const text = inviteText(link, { again, auto: !!secret });
     try {

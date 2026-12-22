@@ -102,15 +102,17 @@ export function initAdmin() {
 
   // Koppellink voor een gezinshoofd. again = het account bestaat al (wizard
   // begint bij Inloggen); anders Account aanmaken met eigen wachtwoord.
-  const ownerLink = (email, again) =>
-    makeLink(getBackend(), location.origin + location.pathname, email, { login: again });
+  // code = uitnodigingscode (admin_households.invite_code) bij een nog niet
+  // aangemeld gezinshoofd: zonder die code laat de database geen account toe.
+  const ownerLink = (email, again, code = '') =>
+    makeLink(getBackend(), location.origin + location.pathname, email, { login: again, inviteCode: code });
 
-  function mail(email, hhName, again) {
-    const { subject, body } = ownerInviteMail(ownerLink(email, again), hhName, { again });
+  function mail(email, hhName, again, code) {
+    const { subject, body } = ownerInviteMail(ownerLink(email, again, code), hhName, { again });
     location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
-  async function share(email, hhName, again) {
-    const { body } = ownerInviteMail(ownerLink(email, again), hhName, { again });
+  async function share(email, hhName, again, code) {
+    const { body } = ownerInviteMail(ownerLink(email, again, code), hhName, { again });
     try {
       if (navigator.share) await navigator.share({ title: 'Uitnodiging Padvinker', text: body });
       else { await navigator.clipboard.writeText(body); msg('Uitnodiging gekopieerd. Plak hem in een bericht of mail.', 'ok'); }
@@ -118,11 +120,11 @@ export function initAdmin() {
       if (err?.name !== 'AbortError') msg(`Delen lukte niet. Kopieer deze tekst en stuur hem zelf:\n${body}`);
     }
   }
-  const sendRow = (email, hhName, again, label) => el('div', { class: 'send-row' },
+  const sendRow = (email, hhName, again, label, code = '') => el('div', { class: 'send-row' },
     el('span', { class: 'send-label' }, label),
-    el('button', { type: 'button', class: 'small-btn', onclick: () => mail(email, hhName, again) }, '✉\uFE0E Mail'),
+    el('button', { type: 'button', class: 'small-btn', onclick: () => mail(email, hhName, again, code) }, '✉\uFE0E Mail'),
     el('span', { class: 'send-or' }, 'of'),
-    el('button', { type: 'button', class: 'small-btn', onclick: () => share(email, hhName, again) }, 'Delen…'));
+    el('button', { type: 'button', class: 'small-btn', onclick: () => share(email, hhName, again, code) }, 'Delen…'));
 
   async function renderUsage() {
     const box = $('#usage-box');
@@ -146,7 +148,7 @@ export function initAdmin() {
         el('span', { class: 'who' }, el('b', {}, r.name), r.eigen ? ' (jouw gezin)' : '',
           el('span', { class: 'role' }, householdDetail(r)))),
       // Nog niet aangemeld: uitnodiging (opnieuw) sturen.
-      !r.owner_email && r.invited_owner ? sendRow(r.invited_owner, r.name, false, 'Uitnodiging sturen via:') : null,
+      !r.owner_email && r.invited_owner ? sendRow(r.invited_owner, r.name, false, 'Uitnodiging sturen via:', r.invite_code || '') : null,
       // Aangemeld (niet je eigen gezin): link, tijdelijk wachtwoord, verwijderen.
       r.owner_email && !r.eigen ? sendRow(r.owner_email, r.name, true, 'Link opnieuw sturen via:') : null,
       !r.eigen ? el('div', { class: 'button-row hh-actions' },

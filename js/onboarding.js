@@ -178,7 +178,7 @@ export function initOnboarding(ctx) {
     msg($('#wiz-paste-msg'), `✓ Uitnodiging herkend voor ${invite.email}. Bezig met koppelen…`, 'ok');
     try {
       await link();
-      await signInWithSecret(invite.email, invite.secret);
+      await signInWithSecret(invite.email, invite.secret, invite.inviteCode);
       ctx.onLinked();
       step('done');
     } catch (err) {
@@ -242,7 +242,7 @@ export function initOnboarding(ctx) {
     btn.disabled = true;
     msg($('#wiz-msg'), signupMode ? 'Account aanmaken…' : 'Inloggen…');
     try {
-      if (signupMode) await signUp($('#wiz-email').value, $('#wiz-pw').value);
+      if (signupMode) await signUp($('#wiz-email').value, $('#wiz-pw').value, invite?.inviteCode || '');
       else await signIn($('#wiz-email').value, $('#wiz-pw').value);
       $('#wiz-pw').value = '';
       ctx.onLinked();
