@@ -2006,7 +2006,7 @@ function renderTabCount() {
 const dlg = $('#product-dialog');
 const form = dlg.querySelector('form');
 // Soort: een chip die het categorie-sheet opent (waarde in een verborgen veld).
-let editing = null; // { id, imageId, newBlob, removed, resetCount, newSpots: { storeId: [naam] } }
+let editing = null; // { id, imageId, newBlob, removed, resetCount, newSpots: { storeId: [naam] }, telling: fotoTelling() of undefined }
 
 // ---------- Plek kiezen in de dialog (manier A: zelf aangeven) ----------
 // Per winkel een rij chips: "Automatisch" (Padvinker gokt via producten die
@@ -2209,6 +2209,9 @@ async function editProduct(id) {
   const p = state.products[id];
   // clearOrder: winkels (storeId) waarvan de geleerde volgorde bij Bewaren gewist wordt.
   editing = { id, imageId: p.imageId, newBlob: null, removed: false, resetCount: false, newSpots: {}, clearOrder: new Set() };
+  // Foto-limiet: het aantal foto's alvast op de achtergrond ophalen, zodat een
+  // tik op 📷 meteen kan melden dat de fotomap vol is (zie #photo-pick).
+  if (getBackend()) { const ed = editing; fotoTelling().then((t) => { ed.telling = t; }); }
   showBought(p.useCount || 0);
   form.elements.name.value = p.name;
   form.elements.name.setCustomValidity('');
@@ -2268,18 +2271,23 @@ closeOnBackdrop(dlg, () => {
 // Foto-limiet (Padvinker-opslag, database 2.1): is de fotomap van het gezin
 // vol, dan geen nieuwe foto. Een foto vervangen mag (de oude gaat weg).
 // Offline of niet te bepalen: toelaten (de database controleert ook nog).
+// Wordt het een extra foto? Niet als het product al een foto heeft (vervangen)
+// of als er in dit venster al een nieuwe gekozen is.
+const isNewPhoto = (ed) => !(ed.imageId && !ed.removed) && !ed.newBlob;
+const fotoMapVolMelding = (t) =>
+  alert(`Jullie fotomap is vol (${t.fotos} van ${t.max} foto's). Haal eerst een foto weg bij een ander product, of vervang een bestaande foto.`);
+
+// Vangnet na het kiezen: was het aantal bij de tik nog niet bekend (trage
+// verbinding), dan hier alsnog controleren.
 $('#photo-input').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   e.target.value = '';   // dezelfde foto nog eens kiezen geeft weer een change
   if (!file || !editing) return;
   const ed = editing;
-  const isNew = !(ed.imageId && !ed.removed) && !ed.newBlob;
-  if (getBackend() && isNew) {
+  if (getBackend() && isNewPhoto(ed)) {
     const t = await fotoTelling();
-    if (fotoMapVol(t, true)) {
-      alert(`Jullie fotomap is vol (${t.fotos} van ${t.max} foto's). Haal eerst een foto weg bij een ander product, of vervang een bestaande foto.`);
-      return;
-    }
+    if (t) ed.telling = t;
+    if (fotoMapVol(t, true)) { fotoMapVolMelding(t); return; }
   }
   if (editing !== ed) return;   // venster intussen gesloten
   editing.newBlob = await resizeImage(file);
@@ -2287,7 +2295,13 @@ $('#photo-input').addEventListener('change', async (e) => {
   showDialogPhoto(URL.createObjectURL(editing.newBlob));
 });
 // Knop en vierkantje openen allebei de bestandskiezer (iPhone: foto maken of kiezen).
-for (const sel of ['#photo-pick', '#photo-square']) $(sel).addEventListener('click', () => $('#photo-input').click());
+// Is de fotomap vol (aantal opgehaald bij het openen van het venster), dan eerst
+// de melding en geen camera. Geen await hier: de iPhone opent de kiezer alleen
+// direct na de tik.
+for (const sel of ['#photo-pick', '#photo-square']) $(sel).addEventListener('click', () => {
+  if (editing && isNewPhoto(editing) && fotoMapVol(editing.telling, true)) { fotoMapVolMelding(editing.telling); return; }
+  $('#photo-input').click();
+});
 
 $('#photo-remove').addEventListener('click', () => {
   if (!editing) return;
