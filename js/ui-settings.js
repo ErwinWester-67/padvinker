@@ -358,8 +358,9 @@ export function initSettings({ expand = () => {} }) {
     return el('div', { class: 'send-row' },
       el('span', { class: 'send-label' }, label),
       el('button', { type: 'button', class: 'small-btn', 'aria-label': `✉ Mail naar ${email}`, onclick: () => mailInvite(email, opts) }, '✉\uFE0E Mail'),
+      el('button', { type: 'button', class: 'small-btn', 'aria-label': `Delen met ${email} via een app`, onclick: () => shareInvite(email, opts) }, 'Delen…'),
       el('span', { class: 'send-or' }, 'of'),
-      el('button', { type: 'button', class: 'small-btn', 'aria-label': `Delen met ${email} via een app`, onclick: () => shareInvite(email, opts) }, 'Delen…'));
+      el('button', { type: 'button', class: 'small-btn', 'aria-label': `Link voor ${email} kopiëren`, onclick: () => copyInvite(email, opts) }, 'Link kopiëren'));
   }
 
   // Nog geen geheim (oude uitnodiging, of lid met eigen wachtwoord)? Dan nu
@@ -412,13 +413,28 @@ export function initSettings({ expand = () => {} }) {
     }
   }
 
+  // Link kopiëren: alleen de koppellink op het klembord (handig op een pc,
+  // waar het Windows-deelvenster geen tekst kan kopiëren).
+  async function copyInvite(email, opts = {}) {
+    opts = await withSecret(email, opts);
+    if (!opts) return;
+    const link = inviteLink(email, opts);
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      msg($('#family-msg'), `Link voor ${email} gekopieerd. Plak hem in een bericht of mail.`, 'ok');
+    } catch {
+      msg($('#family-msg'), `Kopiëren lukte niet. Selecteer deze link en kopieer hem zelf:\n${link}`, 'info');
+    }
+  }
+
   $('#invite-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
       const { email } = await inviteMember($('#invite-email').value);
       $('#invite-email').value = '';
       await renderFamily();
-      msg($('#family-msg'), `${email} is uitgenodigd. Stuur de uitnodiging: klik hierboven op ✉ Mail of op Delen…`, 'ok');
+      msg($('#family-msg'), `${email} is uitgenodigd. Stuur de uitnodiging: klik hierboven op ✉ Mail, Delen… of Link kopiëren`, 'ok');
     } catch (err) {
       msg($('#family-msg'), err.message, 'error');
     }

@@ -6,7 +6,7 @@
 // Wat de beheerder hier kan:
 //   - gebruik zien tegenover het gratis plan (rpc usage_info);
 //   - een nieuw gezin maken en het gezinshoofd uitnodigen (create_household,
-//     daarna ✉ Mail of Delen… met een koppellink; het gezinshoofd kiest zelf
+//     daarna ✉ Mail, Delen… of Link kopiëren met een koppellink; het gezinshoofd kiest zelf
 //     een wachtwoord in de welkomstwizard);
 //   - per gezin: link opnieuw sturen, tijdelijk wachtwoord, gezin verwijderen.
 import { getBackend, makeLink } from './settings.js';
@@ -120,11 +120,23 @@ export function initAdmin() {
       if (err?.name !== 'AbortError') msg(`Delen lukte niet. Kopieer deze tekst en stuur hem zelf:\n${body}`);
     }
   }
+  // Link kopiëren: alleen de koppellink op het klembord, voor wie op een pc
+  // geen mail wil openen (het Windows-deelvenster kan geen tekst kopiëren).
+  async function copyLink(email, again, code) {
+    const link = ownerLink(email, again, code);
+    try {
+      await navigator.clipboard.writeText(link);
+      msg(`Link voor ${email} gekopieerd. Plak hem in een bericht of mail.`, 'ok');
+    } catch {
+      msg(`Kopiëren lukte niet. Selecteer deze link en kopieer hem zelf:\n${link}`);
+    }
+  }
   const sendRow = (email, hhName, again, label, code = '') => el('div', { class: 'send-row' },
     el('span', { class: 'send-label' }, label),
     el('button', { type: 'button', class: 'small-btn', onclick: () => mail(email, hhName, again, code) }, '✉\uFE0E Mail'),
+    el('button', { type: 'button', class: 'small-btn', onclick: () => share(email, hhName, again, code) }, 'Delen…'),
     el('span', { class: 'send-or' }, 'of'),
-    el('button', { type: 'button', class: 'small-btn', onclick: () => share(email, hhName, again, code) }, 'Delen…'));
+    el('button', { type: 'button', class: 'small-btn', onclick: () => copyLink(email, again, code) }, 'Link kopiëren'));
 
   async function renderUsage() {
     const box = $('#usage-box');
@@ -185,7 +197,7 @@ export function initAdmin() {
       $('#hh-new-name').value = '';
       $('#hh-new-email').value = '';
       await load();
-      msg(`Gezin "${name}" is gemaakt. Stuur de uitnodiging: klik bij het gezin op ✉ Mail of Delen….`, 'ok');
+      msg(`Gezin "${name}" is gemaakt. Stuur de uitnodiging: klik bij het gezin op ✉ Mail, Delen… of Link kopiëren.`, 'ok');
     } catch (err) { msg(err.message, 'error'); }
   });
 
