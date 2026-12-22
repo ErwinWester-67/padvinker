@@ -2,7 +2,7 @@
 import { getBackend, setBackend, clearBackend, validateBackend, makeLink, parseLink } from './settings.js';
 import { accountStatus, signIn, signUp, signOut, resetClient,
   loadFamily, inviteMember, cancelInvite, removeMember, leaveFamily, memberSecret, checkSetup,
-  householdInfo, renameHousehold, changePassword, deleteHousehold } from './account.js';
+  householdInfo, renameHousehold, changePassword, deleteHousehold, fotoTelling } from './account.js';
 import { getHousehold } from './sync.js';
 import { privacyParagraphs, storageLabel } from './privacy.js';
 
@@ -230,10 +230,10 @@ export function initSettings({ expand = () => {} }) {
   // ---------- Gezin ----------
   async function renderFamily() {
     const panel = $('#family-panel');
-    let fam;
+    let fam, fotos;
     try {
       // Gezinsgegevens apart: bij een fout (bijv. oud project) toch de leden tonen.
-      [fam, hhInfo] = await Promise.all([loadFamily(), householdInfo().catch(() => null)]);
+      [fam, hhInfo, fotos] = await Promise.all([loadFamily(), householdInfo().catch(() => null), fotoTelling()]);
     } catch (err) {
       panel.hidden = false;
       msg($('#family-msg'), err.message, 'error');
@@ -245,6 +245,7 @@ export function initSettings({ expand = () => {} }) {
     renderCard();
     renderReset();
     renderHousehold(iAmOwner);
+    renderFotos(fotos);
     // Gezinslid: alleen zien wie er meedoen; beheren doet de eigenaar.
     $('#family-title').textContent = iAmOwner ? 'Gezin' : 'Wie doen mee';
     $('#family-count').textContent = `(${fam.members.length})`;
@@ -295,6 +296,18 @@ export function initSettings({ expand = () => {} }) {
     $('#pw-open').hidden = !iAmOwner;
     if (!iAmOwner) $('#pw-form').hidden = true;
     $('#hh-delete-box').hidden = !(iAmOwner && hh && !hhInfo.admin);
+  }
+
+  // "Foto's: 212 van 300" (Padvinker-opslag, database 2.1). Alleen als er een
+  // limiet is; telling = fotoTelling() (null = onbekend: niets tonen).
+  function renderFotos(telling) {
+    const box = $('#hh-fotos');
+    const show = !!(telling && telling.max != null);
+    box.hidden = !show;
+    if (!show) return;
+    const vol = telling.fotos >= telling.max;
+    box.textContent = `Foto's: ${telling.fotos} van ${telling.max}` + (vol ? ' · de fotomap is vol' : '');
+    box.classList.toggle('warn', vol);
   }
 
   $('#hh-name-form').addEventListener('submit', async (e) => {

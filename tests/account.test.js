@@ -2,7 +2,7 @@
 //   node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inviteError, inChunks, listRow, signUpOptions } from '../js/account.js';
+import { inviteError, inChunks, listRow, signUpOptions, fotoMapVol } from '../js/account.js';
 import { listFilter } from '../js/sync.js';
 import { makeLink, parseLink } from '../js/settings.js';
 
@@ -55,4 +55,13 @@ test('signUpOptions: code alleen meesturen als die er is', () => {
   assert.equal(signUpOptions(''), undefined);
   assert.equal(signUpOptions(undefined), undefined);
   assert.deepEqual(signUpOptions('abc'), { data: { code: 'abc' } });
+});
+
+// Foto-limiet (database 2.1): alleen een NIEUWE foto in een volle map weigeren.
+test('fotoMapVol: vol, niet vol, vervangen en geen limiet', () => {
+  assert.equal(fotoMapVol({ fotos: 300, max: 300 }, true), true);
+  assert.equal(fotoMapVol({ fotos: 299, max: 300 }, true), false);
+  assert.equal(fotoMapVol({ fotos: 300, max: 300 }, false), false);   // vervangen mag
+  assert.equal(fotoMapVol({ fotos: 999, max: null }, true), false);   // eigen opslag
+  assert.equal(fotoMapVol(null, true), false);                        // onbekend: toelaten
 });

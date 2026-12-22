@@ -1,2 +1,2 @@
 // Versie van de app. Bij elke release samen met CACHE in sw.js ophogen.
-export const VERSION = '1.9.1';
+export const VERSION = '1.10.0';

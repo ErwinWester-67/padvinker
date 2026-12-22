@@ -12,10 +12,11 @@
   <header class="topbar">
     <h1><img class="logo" src="icons/pin.svg" alt="">Padvinker</h1>
     <p class="tagline">handleiding</p>
+    <!-- Terug naar de app: in de vaste kopbalk, zodat hij bij het scrollen in beeld blijft. -->
+    <a href="./" class="nav-pill nav-back guide-back">‹ Terug naar Padvinker</a>
   </header>
 
   <main class="guide">
-    <p><a href="./" class="back-link">← Terug naar Padvinker</a></p>
 
     <nav class="panel guide-toc" aria-label="Inhoud">
       <h2>Inhoud</h2>
@@ -66,8 +67,8 @@
 
       <h3 id="winkelen">Winkelen</h3>
       <ul>
-        <li>Tik op <b>Winkelen</b>. Je lijst staat op de volgorde van je route, per plek een blok: een klein kopje met 📍 en de naam van de plek, met daaronder de producten als tegels (net zo groot als bij Zoeken). Weet Padvinker de plek van een product nog niet zeker, dan heeft de tegel een lichtere kleurband links. Is de plek nog helemaal onbekend, dan staat het onder een grijs kopje met <b>?</b> en de categorie (bijvoorbeeld <i>? Pasta en rijst</i>), op de plek in je route waar die categorie waarschijnlijk ligt. Vink je het af met <i>Route vastleggen</i> aan, dan onthoudt Padvinker waar het ligt.</li>
-        <li><b>Tegels of lijstje.</b> Rechts naast <i>Route</i>, <i>A–Z</i> en <i>Soort</i> staan twee knopjes: tegels, of een klassiek lijstje met één product per regel. De sortering en de kopjes zijn in beide hetzelfde. In het lijstje staat een grijs <b>?</b> achter een product als Padvinker nog niet zeker weet of het bij die plek ligt. Padvinker onthoudt je keuze op dit toestel; je gezinsleden kiezen zelf.</li>
+        <li>Tik op <b>Winkelen</b>. Je lijst staat op de volgorde van je route, per plek een blok: een klein kopje met 📍 en de naam van de plek, met daaronder je producten, één per regel. Weet Padvinker de plek van een product nog niet zeker, dan staat er een grijs <b>?</b> achter. Is de plek nog helemaal onbekend, dan staat het onder een grijs kopje met <b>?</b> en de categorie (bijvoorbeeld <i>? Pasta en rijst</i>), op de plek in je route waar die categorie waarschijnlijk ligt. Vink je het af met <i>Route vastleggen</i> aan, dan onthoudt Padvinker waar het ligt.</li>
+        <li><b>Lijstje of tegels.</b> Winkelen begint als een klassiek lijstje. Rechts naast <i>Route</i>, <i>A–Z</i> en <i>Soort</i> staan twee knopjes: lijstje of tegels (net zo groot als bij Zoeken). De sortering en de kopjes zijn in beide hetzelfde. Bij tegels heeft een product waarvan Padvinker de plek nog niet zeker weet een lichtere kleurband links. Padvinker onthoudt je keuze op dit toestel; je gezinsleden kiezen zelf.</li>
         <li><b>Winkel kiezen.</b> Linksboven staat een groene knop met je winkel, bijvoorbeeld <b>Jumbo ▾</b>. Tik erop en kies een andere winkel; je lijst krijgt meteen de volgorde van die winkel.</li>
         <li><b>Terug naar zoeken</b> staat rechtsboven.</li>
         <li><b>Afvinken.</b> Tik een product aan als je het in je mandje doet. Het gaat naar <i>In je mandje</i>. Van je afvinken leert Padvinker de volgorde van je route.</li>
@@ -265,8 +266,9 @@
 
       <h3 id="privacy">Wie kan jullie lijst zien?</h3>
       <p>Jullie lijst en foto's staan in de Padvinker-opslag: een beveiligde online database bij Supabase. Andere gezinnen kunnen jullie lijst niet zien: dat regelt de database zelf.</p>
-      <p>De beheerder van Padvinker (Erwin Wester) kan technisch wel alles inzien: jullie lijst, foto's en e-mailadressen. In de app ziet de beheerder alleen jullie gezinsnaam, het gezinshoofd en het aantal leden.</p>
+      <p>De beheerder van Padvinker (Erwin Wester) kan technisch wel alles inzien: jullie lijst, foto's en e-mailadressen. In de app ziet de beheerder alleen jullie gezinsnaam, het gezinshoofd, het aantal leden en het aantal foto's.</p>
       <p>Liever dat niemand kan meekijken? Kies dan voor eigen opslag: een eigen gratis Supabase-project (zie <a href="#eigenaar">hoofdstuk 5</a>). Overstappen kan later met een <a href="#kopie">kopie</a>.</p>
+      <p><b>Hoeveel foto's?</b> Elk gezin kan in de Padvinker-opslag tot 300 eigen foto's bewaren (de beheerder kan dat aantal aanpassen). Bij ⚙ → Delen met je gezin → Gezin zie je hoeveel jullie er hebben, bijvoorbeeld <i>Foto's: 212 van 300</i>. Is de fotomap vol, dan kun je geen nieuwe foto toevoegen; een bestaande foto vervangen kan wel. Haal anders eerst een foto weg bij een product dat je niet meer nodig hebt. Bij eigen opslag geldt geen limiet.</p>
       <p class="hint">In de app vind je deze uitleg bij ⚙ → Delen met je gezin → Waar wordt onze lijst bewaard? → <b>ⓘ Wie kan dit zien?</b>.</p>
 
       <h3 id="gezinshoofd-start">Beginnen als gezinshoofd</h3>
@@ -294,7 +296,7 @@
       <p>De beheerder van de Padvinker-opslag ziet bij ⚙ de tegel <b>🏘 Gezinnen</b>:</p>
       <ul>
         <li><b>Gebruik</b>: database en foto's tegenover het gratis plan (500 MB en 1 GB). Vanaf 80% wordt het balkje rood.</li>
-        <li><b>Gezinnen</b>: per gezin de naam, het gezinshoofd, het aantal leden en wanneer de lijst voor het laatst is bijgewerkt. Nooit de inhoud van een lijst.</li>
+        <li><b>Gezinnen</b>: per gezin de naam, het gezinshoofd, het aantal leden, het aantal foto's en wanneer de lijst voor het laatst is bijgewerkt. Nooit de inhoud van een lijst.</li>
         <li><b>Nieuw gezin</b>: gezinsnaam en e-mailadres van het gezinshoofd → <b>Gezin maken</b> → stuur de uitnodiging met <b>✉ Mail</b>, <b>Delen…</b> of <b>Link kopiëren</b>.</li>
         <li>Per gezin: <b>Link opnieuw sturen</b>, <b>Tijdelijk wachtwoord</b> (geef het zelf door, bijvoorbeeld telefonisch) en <b>Gezin verwijderen…</b> (typ de gezinsnaam).</li>
       </ul>
@@ -401,6 +403,7 @@
           <span class="expect">"Success". Je lijst en je gezinsleden blijven bewaard; je kunt een update gerust vaker uitvoeren.</span></li>
       </ol>
       <p><b>Update 2.0</b> (<code>supabase/update-2.0.sql</code>, bij Padvinker 1.9.0) maakt plaats voor meerdere gezinnen en geeft het gezinshoofd Gezinsnaam, Wachtwoord wijzigen en Gezin opheffen. Bij eigen opslag laat je het blok <b>BEHEERDER</b> onderaan zoals het is. Zonder deze update blijft Padvinker werken zoals eerst. Je lijst en foto's gaan mee.</p>
+      <p><b>Update 2.1</b> (<code>supabase/update-2.1.sql</code>, bij Padvinker 1.10.0) zet in de Padvinker-opslag een grens op het aantal foto's per gezin (standaard 300). Eerst moet update 2.0 gedraaid zijn. Een andere grens kies je in de SQL Editor met <code>update public.opslag set max_fotos = 500 where id = 1;</code> (of <code>null</code> voor geen grens). Bij eigen opslag doet deze update niets merkbaars.</p>
       <p class="hint">Begin je een nieuw project, dan hoef je de updates niet te doen: de SQL uit stap 2 bevat alles.</p>
     </section>
 

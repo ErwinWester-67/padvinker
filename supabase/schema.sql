@@ -38,12 +38,16 @@ create table if not exists public.admins (
 );
 
 -- Eén rij met gegevens over deze opslag: gedeeld (Padvinker-opslag) of niet,
--- en de naam van de beheerder voor de uitleg "Wie kan dit zien?".
+-- de naam van de beheerder voor de uitleg "Wie kan dit zien?", en hoeveel
+-- foto's één gezin mag hebben (max_fotos; alleen bij de Padvinker-opslag,
+-- null = geen limiet). Wijzigen: update public.opslag set max_fotos = 500 where id = 1;
 create table if not exists public.opslag (
   id        int primary key default 1 check (id = 1),
   gedeeld   boolean not null default false,
-  beheerder text
+  beheerder text,
+  max_fotos int default 300 check (max_fotos is null or max_fotos >= 0)
 );
+alter table public.opslag add column if not exists max_fotos int default 300;
 
 -- Wie bij welk gezin hoort. Eén account = één gezin.
 create table if not exists public.members (
@@ -336,9 +340,39 @@ create policy "padvinker fotos lezen" on storage.objects
     bucket_id = 'fotos' and (public.foto_van_mijn_gezin(name) or public.is_admin())
   );
 
+-- Aantal foto's in de map van een gezin. Alleen voor de functies hieronder.
+create or replace function public.fotos_in_map(hh uuid) returns int
+  language sql stable security definer set search_path = '' as $$
+  select count(*)::int from storage.objects o
+   where o.bucket_id = 'fotos' and (storage.foldername(o.name))[1] = hh::text;
+$$;
+
+-- De limiet die nu geldt: max_fotos bij de Padvinker-opslag, anders null.
+create or replace function public.foto_limiet() returns int
+  language sql stable security definer set search_path = '' as $$
+  select case when o.gedeeld then o.max_fotos end from public.opslag o where o.id = 1;
+$$;
+
+-- Mag deze foto erbij? Ja als er geen limiet is, als het een bestaande foto
+-- vervangt, of als de map van het eigen gezin nog niet vol is.
+create or replace function public.foto_past(pad text) returns boolean
+  language sql stable security definer set search_path = '' as $$
+  select public.foto_limiet() is null
+      or exists (select 1 from storage.objects o where o.bucket_id = 'fotos' and o.name = pad)
+      or public.fotos_in_map(public.my_household()) < public.foto_limiet();
+$$;
+
+-- Voor de app: {"fotos":212,"max":300}; max = null: geen limiet.
+create or replace function public.foto_telling() returns jsonb
+  language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('fotos', public.fotos_in_map(public.my_household()), 'max', public.foto_limiet());
+$$;
+
 drop policy if exists "padvinker fotos toevoegen" on storage.objects;
 create policy "padvinker fotos toevoegen" on storage.objects
-  for insert to authenticated with check (bucket_id = 'fotos' and public.foto_van_mijn_gezin(name));
+  for insert to authenticated with check (
+    bucket_id = 'fotos' and public.foto_van_mijn_gezin(name) and public.foto_past(name)
+  );
 
 drop policy if exists "padvinker fotos wijzigen" on storage.objects;
 create policy "padvinker fotos wijzigen" on storage.objects
@@ -482,7 +516,8 @@ $$;
 drop function if exists public.admin_households();
 create or replace function public.admin_households()
   returns table (id uuid, name text, created_at timestamptz, owner_email text,
-                 invited_owner text, invite_code text, members int, updated_at timestamptz, eigen boolean)
+                 invited_owner text, invite_code text, members int, fotos int,
+                 updated_at timestamptz, eigen boolean)
   language plpgsql stable security definer set search_path = '' as $$
 begin
   if not public.is_admin() then
@@ -494,6 +529,7 @@ begin
            (select i.email from public.invites i where i.household_id = h.id and i.role = 'owner' limit 1),
            (select i.code from public.invites i where i.household_id = h.id and i.role = 'owner' limit 1),
            (select count(*)::int from public.members m where m.household_id = h.id),
+           public.fotos_in_map(h.id),
            (select l.updated_at from public.list l where l.household_id = h.id),
            h.id = public.my_household()
       from public.households h
@@ -610,6 +646,10 @@ grant execute on function
   public.usage_info(), public.household_photo_names(uuid), public.delete_household(uuid)
   to authenticated;
 grant execute on function public.ping() to anon, authenticated;
+-- Foto-limiet; fotos_in_map(hh) zou het aantal foto's van elk gezin prijsgeven.
+revoke execute on function public.fotos_in_map(uuid) from public, anon, authenticated;
+revoke execute on function public.foto_limiet(), public.foto_past(text), public.foto_telling() from public, anon;
+grant  execute on function public.foto_limiet(), public.foto_past(text), public.foto_telling() to authenticated;
 
 -- ---------------------------------------------------------------- EIGENAAR
 

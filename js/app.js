@@ -18,6 +18,7 @@ import { createSync, supabaseAdapter } from './sync.js';
 import { getBackend } from './settings.js';
 import { initOnboarding, onInstallAvailable, promptInstall } from './onboarding.js';
 import { createPhotos, supabasePhotos } from './photos.js';
+import { fotoTelling, fotoMapVol } from './account.js';
 import { parsePages, parseLine } from './import.js';
 import { matchRow, searchKnown, candidates, vegaExtra, doubtOf } from './match.js';
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
@@ -673,11 +674,12 @@ function starsEl(p, avg = m.boughtAverage(state)) {
   return n ? h('span', { class: 'tile-stars', 'aria-hidden': 'true', title: `${p.useCount}× gekocht` }, '★'.repeat(n)) : null;
 }
 
-// Weergave van Winkelen: 'tiles' (tegels, standaard) of 'list' (klassiek lijstje).
-// Onthouden op dit toestel (localStorage padvinker.shopView), dus ieder gezinslid kiest
-// zelf. De sortering (listSort) staat hier los van en geldt voor beide weergaven.
+// Weergave van Winkelen: 'list' (klassiek lijstje, standaard sinds 1.10.0) of 'tiles'
+// (tegels). Onthouden op dit toestel (localStorage padvinker.shopView), dus ieder
+// gezinslid kiest zelf; wie ooit bewust tegels koos, houdt tegels. De sortering
+// (listSort) staat hier los van en geldt voor beide weergaven.
 const SHOPVIEW_KEY = `${KEY}shopView`;
-const shopView = () => (localStorage.getItem(SHOPVIEW_KEY) === 'list' ? 'list' : 'tiles');
+const shopView = () => (localStorage.getItem(SHOPVIEW_KEY) === 'tiles' ? 'tiles' : 'list');
 for (const b of document.querySelectorAll('#shop-view button')) {
   b.addEventListener('click', () => { localStorage.setItem(SHOPVIEW_KEY, b.dataset.view); render(); });
 }
@@ -2263,9 +2265,23 @@ closeOnBackdrop(dlg, () => {
   dlg.close();
 });
 
+// Foto-limiet (Padvinker-opslag, database 2.1): is de fotomap van het gezin
+// vol, dan geen nieuwe foto. Een foto vervangen mag (de oude gaat weg).
+// Offline of niet te bepalen: toelaten (de database controleert ook nog).
 $('#photo-input').addEventListener('change', async (e) => {
   const file = e.target.files[0];
+  e.target.value = '';   // dezelfde foto nog eens kiezen geeft weer een change
   if (!file || !editing) return;
+  const ed = editing;
+  const isNew = !(ed.imageId && !ed.removed) && !ed.newBlob;
+  if (getBackend() && isNew) {
+    const t = await fotoTelling();
+    if (fotoMapVol(t, true)) {
+      alert(`Jullie fotomap is vol (${t.fotos} van ${t.max} foto's). Haal eerst een foto weg bij een ander product, of vervang een bestaande foto.`);
+      return;
+    }
+  }
+  if (editing !== ed) return;   // venster intussen gesloten
   editing.newBlob = await resizeImage(file);
   editing.removed = false;
   showDialogPhoto(URL.createObjectURL(editing.newBlob));

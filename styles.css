@@ -267,6 +267,7 @@ select {
   border: 1px solid var(--line); background: var(--card); color: var(--text);
 }
 .hint { color: var(--muted); font-size: var(--fs-small); }
+.hint.warn { color: var(--danger); }   /* bijv. "de fotomap is vol" */
 .spot-nr { width: 24px; text-align: center; color: var(--muted); flex: none; }
 .spot-name {
   flex: 1; min-width: 0; padding: 8px; font: inherit; border-radius: 8px;
@@ -667,6 +668,7 @@ body.welcome-open { overflow: hidden; }
 .guide .panel p { margin: 0; }
 .guide a { color: var(--brand-text, var(--brand)); }
 .back-link { font-weight: 600; text-decoration: none; }
+.guide-back { text-decoration: none; }   /* knop in de kopbalk van de handleiding */
 .guide-toc ol { margin: 0; padding-left: 22px; line-height: 1.8; }
 .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; }
 .steps.big > li { padding-left: 2px; }

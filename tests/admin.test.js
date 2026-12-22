@@ -36,3 +36,9 @@ test('ownerInviteMail: Padvinker-opslag, geen persoonsnaam, link erin', () => {
   assert.doesNotMatch(body, /\n\n\n/, 'geen dubbele lege regels');
   assert.match(ownerInviteMail('L', 'Gezin Jansen', { again: true }).body, /eigen wachtwoord/);
 });
+
+test('householdDetail: aantal foto\'s (database 2.1)', () => {
+  assert.match(householdDetail({ owner_email: 'p@x.nl', members: 2, fotos: 14 }), /2 leden · 14 foto's/);
+  assert.match(householdDetail({ owner_email: 'p@x.nl', members: 2, fotos: 1 }), /· 1 foto$/);
+  assert.doesNotMatch(householdDetail({ owner_email: 'p@x.nl', members: 2 }), /foto/);
+});

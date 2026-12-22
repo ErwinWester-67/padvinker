@@ -1,7 +1,7 @@
 // Padvinker - tegel 🏘 Gezinnen: beheer van de Padvinker-opslag (een gedeeld
 // Supabase-project met meerdere gezinnen). Alleen zichtbaar voor de beheerder
 // (household_info.admin). Toont nooit de inhoud van een lijst: alleen
-// gezinsnaam, gezinshoofd, aantal leden en datums (rpc admin_households).
+// gezinsnaam, gezinshoofd, aantal leden, aantal foto's en datums (rpc admin_households).
 //
 // Wat de beheerder hier kan:
 //   - gebruik zien tegenover het gratis plan (rpc usage_info);
@@ -46,6 +46,7 @@ export function householdDetail(row) {
       : 'Geen gezinshoofd en geen uitnodiging';
   }
   const parts = [row.owner_email, `${row.members} ${row.members === 1 ? 'lid' : 'leden'}`];
+  if (row.fotos != null) parts.push(`${row.fotos} ${row.fotos === 1 ? 'foto' : "foto's"}`);   // vanaf database 2.1
   if (row.updated_at) parts.push(`bijgewerkt ${date(row.updated_at)}`);
   return parts.join(' · ');
 }

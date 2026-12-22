@@ -311,6 +311,25 @@ export async function ownerPassword(householdId) {
 }
 
 // Gebruik t.o.v. het gratis plan: { db_bytes, foto_bytes, fotos, households, members }.
+// Foto's van mijn gezin en de limiet (database 2.1): { fotos, max }, max = null
+// bij eigen opslag. Null als dit niet te bepalen is (niet ingelogd, offline,
+// database van vóór 2.1): dan laat de app het toevoegen gewoon toe.
+export async function fotoTelling() {
+  try {
+    const c = await getClient();
+    if (!c) return null;
+    const { data, error } = await c.rpc('foto_telling');
+    return error ? null : data;
+  } catch {
+    return null;
+  }
+}
+
+// Is de fotomap vol? telling = fotoTelling(). Een foto vervangen telt niet als
+// extra foto (de oude gaat weg), dus alleen bij een nieuwe foto (isNew).
+export const fotoMapVol = (telling, isNew) =>
+  !!(isNew && telling && telling.max != null && telling.fotos >= telling.max);
+
 export async function usageInfo() {
   const c = await requireClient();
   const { data, error } = await c.rpc('usage_info');
@@ -384,6 +403,12 @@ export async function checkSetup(step = () => {}) {
         else add('Database-update 0.11.3', 'ok');
         if (!info.household) add('Database-update 2.0', 'fout', 'Voer supabase/update-2.0.sql uit.', 'bijwerken');
         else add('Database-update 2.0', 'ok');
+        // 2.1: foto-limiet. Bestaat foto_telling? (alleen lezen)
+        if (info.household) {
+          const ft = await c.rpc('foto_telling');
+          if (ft.error && missingFn(ft.error)) add('Database-update 2.1', 'fout', 'Voer supabase/update-2.1.sql uit.', 'bijwerken');
+          else add('Database-update 2.1', 'ok');
+        }
       }
     }
   }
