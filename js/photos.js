@@ -5,6 +5,7 @@
 import { KEY } from './env.js';
 import { getClient } from './account.js';
 import { getBackend } from './settings.js';
+import { getHousehold } from './sync.js';
 
 const QUEUE_KEY = `${KEY}photoQueue`;
 const RETRY_MISSING_MS = 60000;
@@ -122,34 +123,65 @@ export function createPhotos({ local, remote, storage = localStorage }) {
 }
 
 // ---------- Gedeelde opslag: Supabase-bucket "fotos" ----------
-export function supabasePhotos() {
-  const path = (id) => `${id}.jpg`;
+
+// Waar een foto staat. Vanaf database 2.0 in een map per gezin:
+// fotos/<gezin>/<id>.jpg. Daarvoor (en bij een project van vóór 2.0) in de
+// hoofdmap: fotos/<id>.jpg. Geeft { main, old }: main = waar we schrijven,
+// old = de oude plek om nog te proberen (of null).
+export function photoPaths(id, info) {
+  const root = `${id}.jpg`;
+  return info?.household ? { main: `${info.household}/${root}`, old: root } : { main: root, old: null };
+}
+
+const isNotFound = (error) => /not.?found|404|object not found/i.test(`${error?.message} ${error?.statusCode || ''}`);
+
+// opts alleen voor tests: { client, backend, household } (zelfde vorm als de echte).
+export function supabasePhotos(opts = {}) {
+  const baseClient = opts.client || getClient;
+  const backend = opts.backend || getBackend;
+  const household = opts.household || getHousehold;
+
   async function client() {
-    const c = await getClient();
+    const c = await baseClient();
     if (!c) return null;
     const { data: { session } } = await c.auth.getSession();
     return session ? c : null;
   }
   return {
-    async id() { return (await client()) ? getBackend().url : null; },
+    // Nog geen gezin bekend (de synchronisatie is nog niet klaar met
+    // inloggen)? Dan wachten: anders zou een foto in de verkeerde map komen.
+    // Het gezin zit in het id, zodat "al geüpload" per gezin wordt bijgehouden:
+    // na de update naar 2.0 worden de foto's op dit apparaat zo vanzelf
+    // opnieuw in de map van het gezin gezet.
+    async id() {
+      if (!(await client())) return null;
+      const info = household();
+      if (!info) return null;
+      return info.household ? `${backend().url}|${info.household}` : backend().url;
+    },
     async upload(id, blob) {
       const c = await client();
-      const { error } = await c.storage.from('fotos').upload(path(id), blob, { upsert: true, contentType: 'image/jpeg' });
+      const { main } = photoPaths(id, household());
+      const { error } = await c.storage.from('fotos').upload(main, blob, { upsert: true, contentType: 'image/jpeg' });
       if (error) throw error;
     },
+    // Eerst de map van het gezin, dan de oude plek (foto's van vóór 2.0).
     async download(id) {
       const c = await client();
       if (!c) return null;
-      const { data, error } = await c.storage.from('fotos').download(path(id));
-      if (error) {
-        if (/not.?found|404|object not found/i.test(`${error.message} ${error.statusCode || ''}`)) return null;
-        throw error;
-      }
-      return data;
+      const { main, old } = photoPaths(id, household());
+      const { data, error } = await c.storage.from('fotos').download(main);
+      if (!error) return data;
+      if (!isNotFound(error)) throw error;
+      if (!old) return null;
+      const res = await c.storage.from('fotos').download(old);
+      return res.error ? null : res.data;   // geen toegang = voor ons niet te vinden
     },
+    // Beide plekken weghalen; wat er niet is, wordt overgeslagen.
     async remove(id) {
       const c = await client();
-      const { error } = await c.storage.from('fotos').remove([path(id)]);
+      const { main, old } = photoPaths(id, household());
+      const { error } = await c.storage.from('fotos').remove(old ? [main, old] : [main]);
       if (error) throw error;
     },
   };

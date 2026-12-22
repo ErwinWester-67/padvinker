@@ -162,6 +162,8 @@
         <button type="button" class="settings-tile products" data-page="products"><span class="st-icon" aria-hidden="true">🧺</span><span class="st-name">Producten</span><span class="st-sub">Aangepast en eigen, lijst plakken</span></button>
         <button type="button" class="settings-tile copy" data-page="copy"><span class="st-icon" aria-hidden="true">💾</span><span class="st-name">Kopie</span><span class="st-sub">Bewaren, terugzetten en opnieuw beginnen</span></button>
         <button type="button" class="settings-tile family" data-page="family"><span class="st-icon" aria-hidden="true">👪</span><span class="st-name">Delen met je gezin</span><span class="st-sub">Opslag, account en gezin</span></button>
+        <!-- Alleen voor de beheerder van de Padvinker-opslag (js/ui-admin.js). -->
+        <button type="button" class="settings-tile households" data-page="households" hidden><span class="st-icon" aria-hidden="true">🏘</span><span class="st-name">Gezinnen</span><span class="st-sub">Beheer van de Padvinker-opslag</span></button>
       </nav>
 
       <div id="group-stores" class="settings-group stores" data-page="stores">
@@ -248,23 +250,26 @@
         <h2 class="group-title"><span aria-hidden="true">👪</span> Delen met je gezin</h2>
 
       <section class="panel" data-key="backend">
-        <h2 class="panel-title">Waar bewaren we onze lijst? <span class="panel-hint">Gedeeld met je gezin via een eigen Supabase-project.</span></h2>
+        <h2 class="panel-title">Waar bewaren we onze lijst? <span class="panel-hint">Online gedeeld met je gezin.</span></h2>
         <div id="backend-card" class="status-card">
           <p class="status-label">Huidige opslag</p>
           <p id="backend-status" class="status-main"></p>
           <p id="backend-detail" class="status-detail"></p>
           <div id="backend-linked" class="button-row" hidden>
             <button id="check-setup" type="button" class="link-btn">Controleer mijn instellingen</button>
-            <button id="backend-edit" type="button" class="link-btn">Wijzigen (eigenaar)</button>
+            <button id="backend-edit" type="button" class="link-btn">Wijzigen (gezinshoofd)</button>
+            <button id="privacy-open" type="button" class="link-btn" aria-expanded="false" aria-controls="privacy-box" hidden>ⓘ Wie kan dit zien?</button>
           </div>
         </div>
+        <!-- Alleen bij de Padvinker-opslag; tekst uit js/privacy.js. -->
+        <div id="privacy-box" class="privacy-box" hidden></div>
         <div id="backend-setup" class="setup">
           <div id="backend-invite" class="invite-start">
             <button id="backend-paste" type="button" class="primary">Uitnodiging plakken</button>
             <p class="hint">Gekregen van iemand uit je gezin? Kopieer de link uit het bericht en tik hier.</p>
           </div>
           <details id="backend-advanced" class="advanced">
-            <summary>Geavanceerd: zelf invullen (eigenaar)</summary>
+            <summary>Geavanceerd: zelf invullen (gezinshoofd)</summary>
             <p class="hint">Uit Supabase: Connect of Project Settings. Hoe kom ik hieraan? Zie de <a href="handleiding.html#eigenaar">handleiding</a>.</p>
         <label class="field">Projectadres
           <input id="backend-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://xxxx.supabase.co">
@@ -297,7 +302,7 @@
           <label class="field">Wachtwoord
             <input id="login-pw" type="password" autocomplete="current-password" minlength="8" required>
           </label>
-          <p id="login-signup-hint" class="hint" hidden>Kan alleen als de eigenaar je e-mailadres heeft uitgenodigd. Kies een wachtwoord van minstens 8 tekens; je iPhone of iPad kan er een voorstellen en onthouden.</p>
+          <p id="login-signup-hint" class="hint" hidden>Kan alleen als het gezinshoofd je e-mailadres heeft uitgenodigd. Kies een wachtwoord van minstens 8 tekens; je iPhone of iPad kan er een voorstellen en onthouden.</p>
           <p id="login-msg" class="form-msg" hidden></p>
           <div class="button-row">
             <button id="login-submit" class="primary">Inloggen</button>
@@ -311,12 +316,34 @@
             <button id="sync-now" type="button">Nu bijwerken</button>
             <button id="logout" type="button">Uitloggen</button>
             <button id="family-leave" type="button" class="danger-btn" hidden>Gezin verlaten</button>
+            <button id="pw-open" type="button" class="link-btn" hidden>Wachtwoord wijzigen</button>
           </div>
+          <!-- Alleen voor het gezinshoofd (gezinsleden hebben een geheim wachtwoord uit de link). -->
+          <form id="pw-form" class="account-form" hidden>
+            <input type="email" autocomplete="username" id="pw-user" hidden>
+            <label class="field">Nieuw wachtwoord
+              <input id="pw-new" type="password" autocomplete="new-password" minlength="8" required>
+            </label>
+            <p class="hint">Minstens 8 tekens; je iPhone of iPad kan er een voorstellen en onthouden.</p>
+            <p id="pw-msg" class="form-msg" hidden></p>
+            <div class="button-row">
+              <button class="primary">Opslaan</button>
+              <button id="pw-cancel" type="button" class="link-btn">Annuleren</button>
+            </div>
+          </form>
         </div>
       </section>
 
       <section id="family-panel" class="panel" data-key="family" hidden>
         <h2 class="panel-title"><span id="family-title">Gezin</span> <span id="family-count" class="count"></span></h2>
+        <!-- Gezinsnaam (vanaf database 2.0); wijzigen alleen door het gezinshoofd. -->
+        <form id="hh-name-form" class="inline-form" hidden>
+          <label class="field">Gezinsnaam
+            <input id="hh-name" maxlength="60" autocomplete="off" placeholder="Bijv. Gezin Jansen">
+          </label>
+          <button id="hh-name-save" class="primary">Bewaren</button>
+        </form>
+        <p id="hh-name-text" class="hint" hidden></p>
         <ul id="family-members" class="list"></ul>
         <div id="family-owner" class="family-owner" hidden>
           <h3 class="sub-title">Uitgenodigd, nog niet aangemeld</h3>
@@ -329,7 +356,39 @@
           <p class="hint">Stuur de uitnodiging daarna via <b>✉ Mail</b> (een ingevulde mail) of via <b>Delen…</b> (zelf een app kiezen, zoals WhatsApp, Berichten of AirDrop).</p>
         </div>
         <p id="family-msg" class="form-msg" hidden></p>
+        <!-- Gezin opheffen: alleen het gezinshoofd, vanaf database 2.0, niet het gezin van de beheerder. -->
+        <div id="hh-delete-box" hidden>
+          <button id="hh-delete" type="button" class="danger-link">Gezin opheffen…</button>
+        </div>
       </section>
+      </div>
+
+      <!-- Gezinnen: beheer van de Padvinker-opslag, alleen voor de beheerder.
+           Nooit de inhoud van een lijst; alleen naam, gezinshoofd, leden en datums. -->
+      <div id="group-households" class="settings-group households" data-page="households">
+        <h2 class="group-title"><span aria-hidden="true">🏘</span> Gezinnen</h2>
+        <section class="panel fixed" data-key="hh-usage">
+          <h2 class="panel-title">Gebruik <span class="panel-hint">Tegenover het gratis plan van Supabase.</span></h2>
+          <div id="usage-box" class="usage-box"></div>
+        </section>
+        <section class="panel fixed" data-key="hh-list">
+          <h2 class="panel-title">Gezinnen <span id="hh-count" class="count"></span></h2>
+          <ul id="hh-list" class="list"></ul>
+          <p id="hh-msg" class="form-msg" hidden></p>
+        </section>
+        <section class="panel fixed" data-key="hh-new">
+          <h2 class="panel-title">Nieuw gezin</h2>
+          <form id="hh-new-form" class="account-form">
+            <label class="field">Gezinsnaam
+              <input id="hh-new-name" maxlength="60" autocomplete="off" placeholder="Bijv. Gezin Jansen" required>
+            </label>
+            <label class="field">E-mailadres van het gezinshoofd
+              <input id="hh-new-email" type="email" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+            </label>
+            <div class="button-row"><button class="primary">Gezin maken</button></div>
+          </form>
+          <p class="hint">Daarna stuur je de uitnodiging via <b>✉ Mail</b>, <b>Delen…</b> of <b>Link kopiëren</b>. Het gezinshoofd maakt een account met een eigen wachtwoord en nodigt zelf de gezinsleden uit.</p>
+        </section>
       </div>
 
       <!-- Versie en bijwerken: bij het openen van Instellingen kijkt app.js of er een
@@ -582,9 +641,9 @@
       <section data-step="start" class="wiz-step">
         <h2>Welkom bij Padvinker</h2>
         <p class="hint">Je boodschappenlijst, op volgorde van je route door de winkel. Hoe wil je beginnen?</p>
-        <button id="wiz-invited" type="button" class="choice primary">Ik ben uitgenodigd<span>door iemand uit mijn gezin</span></button>
+        <button id="wiz-invited" type="button" class="choice primary">Ik ben uitgenodigd<span>door mijn gezin of door de beheerder van Padvinker</span></button>
         <button id="wiz-own" type="button" class="choice">Ik begin een eigen lijst<span>alleen op dit apparaat; delen kan later</span></button>
-        <button id="wiz-owner" type="button" class="choice">Ik stel het zelf in<span>als eigenaar, met een eigen Supabase-project</span></button>
+        <button id="wiz-owner" type="button" class="choice">Ik regel eigen opslag<span>als gezinshoofd, met een eigen Supabase-project</span></button>
       </section>
       <!-- Eerst een winkel: zonder winkel slaat de wizard "list" over naar deze stap (onboarding.js step). -->
       <section data-step="store" class="wiz-step" hidden>
@@ -613,6 +672,15 @@
         <div class="dialog-actions">
           <button id="wiz-back" type="button">Terug</button>
           <button id="wiz-paste-next" type="button" class="primary" disabled>Verder</button>
+        </div>
+      </section>
+      <!-- Alleen bij de Padvinker-opslag, vóór Account aanmaken (onboarding.js);
+           tekst uit js/privacy.js, dezelfde als in Instellingen. -->
+      <section data-step="privacy" class="wiz-step" hidden>
+        <h2>Wie kan jullie lijst zien?</h2>
+        <div id="wiz-privacy-text" class="privacy-box"></div>
+        <div class="button-row">
+          <button id="wiz-privacy-ok" type="button" class="primary">Begrepen, verder</button>
         </div>
       </section>
       <section data-step="account" class="wiz-step" hidden>

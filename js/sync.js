@@ -186,38 +186,76 @@ export function createSync({ adapter, getState, setState, onStatus = () => {}, a
   return { syncNow, localChanged, restart, status: () => status, _stop: stopListening };
 }
 
+// ---------- Gezin (vanaf database 2.0) ----------
+// Wat household_info teruggaf voor wie nu is ingelogd, of null (niet
+// ingelogd, of een project van vóór 2.0). Velden:
+//   role       'owner' | 'member'
+//   household  id van het gezin (uuid), null bij een project van vóór 2.0
+//   name       gezinsnaam
+//   admin      true als dit de beheerder van de opslag is
+//   shared     true bij de Padvinker-opslag (gedeeld project), false bij eigen opslag
+//   beheerder  naam van de beheerder (alleen bij shared)
+// photos.js gebruikt household voor de fotomap, Instellingen de rest.
+let household = null;
+export const getHousehold = () => household;
+
+// Bestaat de functie niet in de database? Dan is het een project van vóór 2.0.
+export function isMissingRpc(error) {
+  return error?.code === 'PGRST202' || /could not find the function/i.test(String(error?.message || ''));
+}
+
+// Welke rij van de tabel list hoort bij dit gezin: vóór 2.0 altijd id = 1.
+export const listFilter = (info) => (info?.household ? ['household_id', info.household] : ['id', 1]);
+
 // ---------- Adapter: Supabase ----------
-export function supabaseAdapter() {
-  let roleFor = null;   // join_household maar één keer per gebruiker
+// opts alleen voor tests: { client: () => Promise<client>, backend: () => {url} }
+export function supabaseAdapter(opts = {}) {
+  const client = opts.client || getClient;
+  const backend = opts.backend || getBackend;
+  let roleFor = null;   // household_info / join_household maar één keer per gebruiker
   let channel = null;
 
   return {
     async ready() {
-      const c = await getClient();
-      if (!c) return { ok: false, kind: 'uit' };
+      const c = await client();
+      if (!c) { household = null; return { ok: false, kind: 'uit' }; }
       const { data: { session } } = await c.auth.getSession();
-      if (!session) return { ok: false, kind: 'inloggen' };
+      if (!session) { household = null; return { ok: false, kind: 'inloggen' }; }
       if (roleFor !== session.user.id) {
-        const { data: role, error } = await c.rpc('join_household');
-        if (error) throw error;
-        if (role === 'geen-toegang') return { ok: false, kind: 'geen-toegang' };
+        household = null;
+        let info;
+        const res = await c.rpc('household_info');
+        if (res.error && isMissingRpc(res.error)) {
+          // Project van vóór 2.0: zoals vroeger, één gezin in lijst-rij 1.
+          const { data: role, error } = await c.rpc('join_household');
+          if (error) throw error;
+          info = { role, household: null, name: '', admin: false, shared: false, beheerder: null };
+        } else if (res.error) {
+          throw res.error;
+        } else {
+          info = res.data || {};
+        }
+        if (info.role === 'geen-toegang') return { ok: false, kind: 'geen-toegang' };
+        household = info;
         roleFor = session.user.id;
       }
-      return { ok: true, id: `${getBackend().url}|${session.user.id}` };
+      return { ok: true, id: `${backend().url}|${session.user.id}` };
     },
 
     async pull() {
-      const c = await getClient();
-      const { data, error } = await c.from('list').select('state,version').eq('id', 1).single();
+      const c = await client();
+      const [col, val] = listFilter(household);
+      const { data, error } = await c.from('list').select('state,version').eq(col, val).single();
       if (error) throw error;
       return { state: data.state, version: Number(data.version) };
     },
 
     async push(state, version) {
-      const c = await getClient();
+      const c = await client();
+      const [col, val] = listFilter(household);
       const { data, error } = await c.from('list')
         .update({ state, version: version + 1 })
-        .eq('id', 1).eq('version', version)
+        .eq(col, val).eq('version', version)
         .select('version');
       if (error) {
         if (error.code === '40001' || /versieconflict/i.test(error.message)) return { conflict: true };
@@ -229,20 +267,25 @@ export function supabaseAdapter() {
 
     subscribe(cb) {
       let stopped = false;
-      getClient().then((c) => {
+      client().then((c) => {
         if (stopped || !c) return;
+        // Alleen meldingen over de lijst van het eigen gezin (de database laat
+        // sowieso alleen die door; het filter scheelt verkeer).
+        const where = { event: 'UPDATE', schema: 'public', table: 'list' };
+        if (household?.household) where.filter = `household_id=eq.${household.household}`;
         channel = c.channel('padvinker-list')
-          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'list' },
+          .on('postgres_changes', where,
             (payload) => cb(payload?.new?.version != null ? Number(payload.new.version) : null))
           .subscribe();
       });
       return () => {
         stopped = true;
-        if (channel) getClient().then((c) => c && c.removeChannel(channel));
+        if (channel) client().then((c) => c && c.removeChannel(channel));
         channel = null;
       };
     },
 
-    reset() { roleFor = null; },
+    // Na uitloggen of een ander project: gezin opnieuw opvragen.
+    reset() { roleFor = null; household = null; },
   };
 }
