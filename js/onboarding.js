@@ -11,7 +11,8 @@
 //    ziet dezelfde keuzes daarna in de lege lijst (app.js, #start-help).
 import { KEY } from './env.js';
 import { getBackend, setBackend, parseLink } from './settings.js';
-import { resetClient, signUp, signIn, signInWithSecret } from './account.js';
+import { resetClient, signUp, signIn, signInWithSecret, opslagInfo } from './account.js';
+import { privacyParagraphs } from './privacy.js';
 
 const $ = (sel) => document.querySelector(sel);
 const SEEN_KEY = `${KEY}welcomeSeen`;
@@ -196,11 +197,31 @@ export function initOnboarding(ctx) {
       $('#wiz-link').focus();
     }
   });
+  // Verder na het plakken: koppelen, dan Account. Nieuw account in de
+  // Padvinker-opslag (gedeeld project)? Eerst de uitleg "Wie kan jullie lijst
+  // zien?". Bij eigen opslag, of als er al een account is (Inloggen), niet.
   $('#wiz-paste-next').addEventListener('click', async () => {
     if (!invite) return;
-    await link();
-    step('account');
+    const btn = $('#wiz-paste-next');
+    btn.disabled = true;
+    try {
+      await link();
+      const opslag = invite.login ? { gedeeld: false } : await opslagInfo();
+      if (opslag.gedeeld) {
+        $('#wiz-privacy-text').replaceChildren(...privacyParagraphs(opslag.beheerder).map((t) => {
+          const p = document.createElement('p');
+          p.textContent = t;
+          return p;
+        }));
+        step('privacy');
+      } else {
+        step('account');
+      }
+    } finally {
+      btn.disabled = false;
+    }
   });
+  $('#wiz-privacy-ok').addEventListener('click', () => step('account'));
 
   // Account: aanmaken (standaard) of inloggen.
   function setMode(signup) {

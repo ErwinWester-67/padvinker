@@ -1,12 +1,15 @@
 // Padvinker - scherm Instellingen: "Waar bewaren we onze lijst?", Account en Gezin.
 import { getBackend, setBackend, clearBackend, validateBackend, makeLink, parseLink } from './settings.js';
 import { accountStatus, signIn, signUp, signOut, resetClient,
-  loadFamily, inviteMember, cancelInvite, removeMember, leaveFamily, memberSecret, checkSetup } from './account.js';
+  loadFamily, inviteMember, cancelInvite, removeMember, leaveFamily, memberSecret, checkSetup,
+  householdInfo, renameHousehold, changePassword, deleteHousehold } from './account.js';
+import { getHousehold } from './sync.js';
+import { privacyParagraphs, storageLabel } from './privacy.js';
 
 const $ = (sel) => document.querySelector(sel);
 
 const ROLE_TEXT = {
-  owner: 'eigenaar van deze lijst',
+  owner: 'gezinshoofd',
   member: 'lid van het gezin',
 };
 
@@ -70,6 +73,7 @@ export function initSettings({ expand = () => {} }) {
   let syncNow = () => {};
   let lastSync = { kind: 'uit' };
   let editingBackend = false; // gekoppeld, maar de invulvelden toch tonen (Wijzigen)
+  let myEmail = '';           // e-mailadres van wie is ingelogd (renderAccount)
 
   function msg(el, text, kind = 'info') {
     el.textContent = text || '';
@@ -113,6 +117,13 @@ export function initSettings({ expand = () => {} }) {
     } finally {
       btn.disabled = false;
     }
+  });
+
+  // ⓘ Wie kan dit zien? (alleen bij de Padvinker-opslag): uitleg open/dicht.
+  $('#privacy-open').addEventListener('click', () => {
+    const box = $('#privacy-box');
+    box.hidden = !box.hidden;
+    $('#privacy-open').setAttribute('aria-expanded', String(!box.hidden));
   });
 
   // Uitnodiging plakken: hetzelfde venster als bij de eerste start.
@@ -203,9 +214,10 @@ export function initSettings({ expand = () => {} }) {
       return;
     }
     $('#account-in').hidden = false;
+    myEmail = st.email;
     $('#account-who').textContent = `Ingelogd als ${st.email}`;
     if (st.error) msg($('#account-msg'), st.error, 'error');
-    else if (st.role === 'geen-toegang') msg($('#account-msg'), 'Je hebt nog geen toegang tot deze lijst. Vraag de eigenaar om je e-mailadres uit te nodigen.', 'error');
+    else if (st.role === 'geen-toegang') msg($('#account-msg'), 'Je hebt nog geen toegang tot deze lijst. Vraag het gezinshoofd om je e-mailadres uit te nodigen.', 'error');
     else {
       $('#account-who').textContent = `Ingelogd als ${st.email}, ${ROLE_TEXT[st.role] || st.role}.`;
       msg($('#account-msg'), '');
@@ -220,7 +232,8 @@ export function initSettings({ expand = () => {} }) {
     const panel = $('#family-panel');
     let fam;
     try {
-      fam = await loadFamily();
+      // Gezinsgegevens apart: bij een fout (bijv. oud project) toch de leden tonen.
+      [fam, hhInfo] = await Promise.all([loadFamily(), householdInfo().catch(() => null)]);
     } catch (err) {
       panel.hidden = false;
       msg($('#family-msg'), err.message, 'error');
@@ -229,8 +242,9 @@ export function initSettings({ expand = () => {} }) {
     panel.hidden = false;
     const iAmOwner = fam.members.some((x) => x.user_id === fam.me && x.role === 'owner');
     isOwner = iAmOwner;
-    $('#backend-edit').hidden = !iAmOwner;
+    renderCard();
     renderReset();
+    renderHousehold(iAmOwner);
     // Gezinslid: alleen zien wie er meedoen; beheren doet de eigenaar.
     $('#family-title').textContent = iAmOwner ? 'Gezin' : 'Wie doen mee';
     $('#family-count').textContent = `(${fam.members.length})`;
@@ -244,7 +258,7 @@ export function initSettings({ expand = () => {} }) {
       const opts = { again: true, secret: fam.secrets[x.email], member: x.role !== 'owner' && iAmOwner };
       return el('li', { class: 'row family-row' },
         el('div', { class: 'row-main' },
-          el('span', { class: 'who' }, label, el('span', { class: 'role' }, x.role === 'owner' ? 'eigenaar' : 'lid')),
+          el('span', { class: 'who' }, label, el('span', { class: 'role' }, x.role === 'owner' ? 'gezinshoofd' : 'lid')),
           iAmOwner && !isMe
             ? el('button', { type: 'button', class: 'icon-btn', title: 'Uit het gezin halen', 'aria-label': `${x.email} uit het gezin halen`, onclick: () => doRemove(x) }, '✕\uFE0E')
             : null),
@@ -262,6 +276,82 @@ export function initSettings({ expand = () => {} }) {
           sendRow(x.email, { secret: fam.secrets[x.email], invite: true }, 'Uitnodiging sturen via:'))));
     }
   }
+
+  // ---------- Gezinsnaam, wachtwoord en opheffen (gezinshoofd, database 2.0) ----------
+  let hhInfo = null;          // householdInfo() bij de laatste renderFamily
+  let saveCopy = () => {};    // Kopie bewaren (app.js)
+
+  // Wat het gezinshoofd en de leden van het gezin zelf zien:
+  // - gezinshoofd: gezinsnaam wijzigen, Wachtwoord wijzigen, Gezin opheffen…
+  //   (opheffen niet bij het gezin van de beheerder: dat weigert de database ook);
+  // - lid: alleen de gezinsnaam.
+  // Bij een project van vóór 2.0 (household null) geen naam en geen opheffen.
+  function renderHousehold(iAmOwner) {
+    const hh = hhInfo?.household;
+    $('#hh-name-form').hidden = !(iAmOwner && hh);
+    $('#hh-name-text').hidden = !(!iAmOwner && hh);
+    if (hh && document.activeElement !== $('#hh-name')) $('#hh-name').value = hhInfo.name || '';
+    $('#hh-name-text').textContent = hh ? `Gezinsnaam: ${hhInfo.name}` : '';
+    $('#pw-open').hidden = !iAmOwner;
+    if (!iAmOwner) $('#pw-form').hidden = true;
+    $('#hh-delete-box').hidden = !(iAmOwner && hh && !hhInfo.admin);
+  }
+
+  $('#hh-name-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await renameHousehold($('#hh-name').value);
+      msg($('#family-msg'), 'Gezinsnaam bewaard.', 'ok');
+      accountChanged();        // gezin opnieuw opvragen: de statuskaart toont de nieuwe naam
+      await renderFamily();
+    } catch (err) { msg($('#family-msg'), err.message, 'error'); }
+  });
+
+  $('#pw-open').addEventListener('click', () => {
+    $('#pw-form').hidden = false;
+    $('#pw-user').value = myEmail;   // voor de wachtwoordbeheerder van iPhone/iPad
+    msg($('#pw-msg'), '');
+    $('#pw-new').focus();
+  });
+  $('#pw-cancel').addEventListener('click', () => { $('#pw-form').hidden = true; $('#pw-new').value = ''; });
+  $('#pw-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await changePassword($('#pw-new').value);
+      $('#pw-new').value = '';
+      $('#pw-form').hidden = true;
+      msg($('#account-msg'), 'Wachtwoord gewijzigd.', 'ok');
+    } catch (err) { msg($('#pw-msg'), err.message, 'error'); }
+  });
+
+  // Gezin opheffen: eerst een kopie aanbieden, dan de gezinsnaam laten typen.
+  // Daarna is dit apparaat losgekoppeld; de lijst op het apparaat blijft.
+  $('#hh-delete').addEventListener('click', async () => {
+    const info = hhInfo;
+    if (!info?.household) return;
+    const name = info.name || 'Ons gezin';
+    if (confirm('Eerst een kopie van jullie lijst bewaren? Dat raden we aan.\n\nOK = kopie bewaren, Annuleren = zonder kopie verder.')) saveCopy();
+    const typed = prompt(`Gezin opheffen wist in de opslag: de gedeelde lijst, alle foto's, de uitnodigingen en de accounts van alle gezinsleden, ook dat van jou. Op dit apparaat blijft je lijst bewaard. Dit kun je niet ongedaan maken.\n\nTyp de gezinsnaam om te bevestigen: ${name}`);
+    if (typed == null) return;
+    if (typed.trim().toLowerCase() !== name.trim().toLowerCase()) {
+      msg($('#family-msg'), 'Niet opgeheven: de gezinsnaam klopte niet.', 'error');
+      return;
+    }
+    msg($('#family-msg'), 'Bezig met opheffen…');
+    try {
+      await deleteHousehold(info.household);
+    } catch (err) {
+      msg($('#family-msg'), err.message, 'error');
+      return;
+    }
+    msg($('#family-msg'), '');
+    await resetClient();
+    clearBackend();
+    hhInfo = null;
+    accountChanged();
+    msg($('#backend-msg'), 'Het gezin is opgeheven. Je lijst staat nog op dit apparaat.', 'ok');
+    render();
+  });
 
   // "Sturen via: [✉ Mail] of [Delen…]": één keuze, twee manieren.
   function sendRow(email, opts, label) {
@@ -373,17 +463,42 @@ export function initSettings({ expand = () => {} }) {
 
   // Status eerst: gekoppeld (met Delen, Wijzigen en Loskoppelen), of alleen op dit
   // apparaat (met de invulvelden: koppellink, of zelf invullen onder Geavanceerd).
+  // De statuskaart. Het gezin (getHousehold, sync.js) is pas bekend na de
+  // eerste synchronisatie; daarom ook aangeroepen vanuit syncStatus.
+  // Padvinker-opslag: geen projectadres, geen Wijzigen (alleen de beheerder),
+  // wel ⓘ Wie kan dit zien?. Eigen opslag: zoals vroeger.
+  function renderCard() {
+    const b = getBackend();
+    const info = b ? getHousehold() : null;
+    $('#backend-card').classList.toggle('linked', !!b);
+    if (b) {
+      const { main, detail } = storageLabel(info, new URL(b.url).host);
+      $('#backend-status').textContent = main;
+      $('#backend-detail').textContent = detail;
+    } else {
+      $('#backend-status').textContent = '📱 Alleen op dit apparaat';
+      $('#backend-detail').textContent = 'Koppel je lijst om hem met je gezin te delen.';
+    }
+    const shared = !!info?.shared;
+    $('#backend-edit').hidden = !isOwner || (shared && !info.admin);
+    $('#privacy-open').hidden = !shared;
+    if (!shared) $('#privacy-box').hidden = true;
+    if (shared) {
+      $('#privacy-box').replaceChildren(...privacyParagraphs(info.beheerder).map((t) => el('p', {}, t)),
+        el('p', {}, el('a', { href: 'handleiding.html#padvinker-opslag' }, 'Meer in de handleiding')));
+    }
+    $('#privacy-open').setAttribute('aria-expanded', String(!$('#privacy-box').hidden));
+  }
+
   function render() {
     const b = getBackend();
-    $('#backend-card').classList.toggle('linked', !!b);
-    $('#backend-status').textContent = b ? '☁️ Gedeeld met je gezin' : '📱 Alleen op dit apparaat';
-    $('#backend-detail').textContent = b
-      ? `Online in jullie eigen opslag (${new URL(b.url).host}).`
-      : 'Koppel je lijst om hem met je gezin te delen.';
-    $('#backend-edit').hidden = !isOwner;
+    renderCard();
     renderReset();
     $('#backend-linked').hidden = !b;
     $('#backend-setup').hidden = !!b && !editingBackend;
+    // Gekoppeld: geen Uitnodiging plakken meer (ook niet bij Wijzigen); een
+    // ander gezin kiezen kan na Dit apparaat loskoppelen….
+    $('#backend-invite').hidden = !!b;
     $('#backend-cancel').hidden = !b;
     $('#backend-clear').hidden = !b;
     if (b && editingBackend) $('#backend-advanced').open = true;
@@ -422,6 +537,7 @@ export function initSettings({ expand = () => {} }) {
     onSyncNow: (fn) => { syncNow = fn; },
     onPasteInvite: (fn) => { pasteInvite = fn; },
     onReset: (fn) => { resetFn = fn; },
-    syncStatus: (st) => { lastSync = st; showSync(); },
+    onSaveCopy: (fn) => { saveCopy = fn; },
+    syncStatus: (st) => { lastSync = st; showSync(); renderCard(); },
   };
 }

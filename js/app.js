@@ -13,6 +13,7 @@ import { pickLike } from './ui-like.js';
 import { catChip, spotText, labelLine } from './ui-labels.js';
 import { initStores } from './ui-stores.js';
 import { initSettings } from './ui-settings.js';
+import { initAdmin } from './ui-admin.js';
 import { createSync, supabaseAdapter } from './sync.js';
 import { getBackend } from './settings.js';
 import { initOnboarding, onInstallAvailable, promptInstall } from './onboarding.js';
@@ -179,6 +180,7 @@ const stores = initStores({ getState: () => state, h, changed, getStoreId: () =>
 // ---------- Instellingen (⚙) ----------
 let viewBeforeSettings = 'compose';
 const settings = initSettings({ expand: (sel) => openBox(sel) });
+const admin = initAdmin();   // tegel 🏘 Gezinnen (beheerder van de Padvinker-opslag)
 
 // Instellingen: een overzicht met tegels (#settings-tiles); tik = dat onderdeel
 // (.settings-group met data-page) als eigen scherm, met "‹ Instellingen" erboven.
@@ -247,6 +249,7 @@ function showSyncStatus(st) {
     dot.className = `sync-dot ${st.kind}`;
   }
   settings.syncStatus(st);
+  admin.update();   // tegel 🏘 Gezinnen alleen voor de beheerder
 }
 // Bij het opstarten meteen tonen dat we verbinden (de app zelf wacht er niet op).
 if (getBackend()) { $('#sync-dot').hidden = false; $('#sync-dot').classList.add('bezig'); }
@@ -2482,6 +2485,7 @@ function saveCopy() {
 }
 $('#reset-backup').addEventListener('click', saveCopy);
 $('#copy-save').addEventListener('click', saveCopy);
+settings.onSaveCopy(saveCopy);   // ook aangeboden bij Gezin opheffen
 
 // "Laatste kopie: 15 dec 2026" of "Nog geen kopie bewaard op dit apparaat."
 function renderCopyLast() {

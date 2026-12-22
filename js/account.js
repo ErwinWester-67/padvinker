@@ -87,12 +87,12 @@ export async function signInWithSecret(email, secret) {
   const { data, error } = await c.auth.signUp({ email, password: secret });
   if (error) {
     if (/already registered|already exists/i.test(error.message)) {
-      throw new Error('Er bestaat al een account met dit e-mailadres, met een ander wachtwoord. Vraag de eigenaar om je opnieuw uit te nodigen, of log in via Instellingen met je eigen wachtwoord.');
+      throw new Error('Er bestaat al een account met dit e-mailadres, met een ander wachtwoord. Vraag het gezinshoofd om je opnieuw uit te nodigen, of log in via Instellingen met je eigen wachtwoord.');
     }
     throw new Error(dutch(error));
   }
   if (!data.session) {
-    throw new Error('Account gemaakt, maar Supabase wil eerst een bevestiging per mail. De eigenaar moet in Supabase "Confirm email" uitzetten.');
+    throw new Error('Account gemaakt, maar Supabase wil eerst een bevestiging per mail. Wie het Supabase-project beheert, moet daar "Confirm email" uitzetten.');
   }
 }
 
@@ -140,11 +140,22 @@ export async function inviteMember(email) {
   const { data: existing } = await c.from('members').select('email').eq('email', email);
   if (existing && existing.length) throw new Error(`${email} is al lid van het gezin.`);
   const { error } = await c.from('invites').insert({ email, invited_by: session.user.id });
-  if (error && error.code !== '23505') {          // al uitgenodigd: nieuwe link is prima
-    if (error.code === '42501' || /row-level security/i.test(error.message)) throw new Error('Alleen de eigenaar kan mensen uitnodigen.');
-    throw new Error(dutch(error));
-  }
+  const msg = inviteError(error);
+  if (msg) throw new Error(msg);
   return { email, secret: await memberSecret(email, true) };
+}
+
+// Melding bij een mislukte uitnodiging, of null als het goed is.
+// 23505 is "bestaat al": al uitgenodigd door dit gezin is prima (nieuwe link),
+// maar de database (vanaf 2.0) meldt zo ook dat het adres bij een ander gezin hoort.
+export function inviteError(error) {
+  if (!error) return null;
+  if (/ander gezin|hoort al bij een gezin/i.test(error.message || '')) {
+    return 'Dit e-mailadres hoort al bij een ander gezin in deze opslag. Iemand kan maar bij één gezin horen.';
+  }
+  if (error.code === '23505') return null;
+  if (error.code === '42501' || /row-level security/i.test(error.message || '')) return 'Alleen het gezinshoofd kan mensen uitnodigen.';
+  return dutch(error);
 }
 
 // Het geheim van een gezinslid (of uitnodiging); maakt er een als het er nog
@@ -181,7 +192,124 @@ export async function leaveFamily() {
   const { data: { session } } = await c.auth.getSession();
   const { data, error } = await c.from('members').delete().eq('user_id', session.user.id).select('user_id');
   if (error) throw new Error(dutch(error));
-  if (!data || !data.length) throw new Error('Dat lukte niet. De eigenaar kan het gezin niet verlaten.');
+  if (!data || !data.length) throw new Error('Dat lukte niet. Het gezinshoofd kan het gezin niet verlaten.');
+}
+
+// ---------- Gezin (vanaf database 2.0) ----------
+
+const OUTDATED_DB_20 = 'De database moet eerst worden bijgewerkt: plak supabase/update-2.0.sql in Supabase (SQL Editor → Run). Zie de handleiding.';
+
+// Rij van de tabel list voor dit gezin: vóór 2.0 altijd id = 1.
+// (Zelfde regel als listFilter in sync.js; sync.js importeert dit bestand,
+// dus hier een eigen kopie om een kringverwijzing te voorkomen.)
+export const listRow = (info) => (info?.household ? ['household_id', info.household] : ['id', 1]);
+
+// Gegevens over je gezin, zoals sync.js ze ook gebruikt:
+// { role, household, name, admin, shared, beheerder }. Bij een project van
+// vóór 2.0: household null, name '', admin/shared false.
+export async function householdInfo() {
+  const c = await requireClient();
+  const res = await c.rpc('household_info');
+  if (!res.error) return res.data || {};
+  if (!missingFn(res.error)) throw new Error(dutch(res.error));
+  const { data: role, error } = await c.rpc('join_household');
+  if (error) throw new Error(dutch(error));
+  return { role, household: null, name: '', admin: false, shared: false, beheerder: null };
+}
+
+// Is het gekoppelde project de Padvinker-opslag? Werkt ook zonder inloggen
+// (welkomstwizard, vóór Account aanmaken). Geeft { gedeeld, beheerder }.
+// Project van vóór 2.0, of een fout: { gedeeld: false } (dan geen uitleg).
+export async function opslagInfo() {
+  const c = await getClient();
+  if (!c) return { gedeeld: false, beheerder: null };
+  try {
+    const { data, error } = await c.rpc('opslag_info');
+    if (error || !data) return { gedeeld: false, beheerder: null };
+    return { gedeeld: !!data.gedeeld, beheerder: data.beheerder || null };
+  } catch {
+    return { gedeeld: false, beheerder: null };
+  }
+}
+
+// Gezinshoofd wijzigt de gezinsnaam.
+export async function renameHousehold(name) {
+  name = String(name || '').trim();
+  if (!name) throw new Error('Vul een naam in.');
+  if (name.length > 60) throw new Error('De naam mag hooguit 60 tekens hebben.');
+  const info = await householdInfo();
+  if (!info.household) throw new Error(OUTDATED_DB_20);
+  const c = await requireClient();
+  const { data, error } = await c.from('households').update({ name }).eq('id', info.household).select('id');
+  if (error) throw new Error(dutch(error));
+  if (!data || !data.length) throw new Error('Alleen het gezinshoofd kan de naam wijzigen.');
+}
+
+// Eigen wachtwoord wijzigen (gezinshoofd; gezinsleden hebben een geheim
+// wachtwoord uit de link en zien deze knop niet).
+export async function changePassword(password) {
+  const c = await requireClient();
+  const { error } = await c.auth.updateUser({ password });
+  if (error) throw new Error(dutch(error));
+}
+
+// Foto's in porties wissen (Supabase neemt er niet onbeperkt tegelijk).
+export function inChunks(list, size = 100) {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
+// Gezin opheffen: eerst alle foto's van het gezin wissen (kan niet via SQL),
+// dan delete_household (lijst, uitnodigingen, leden en hun accounts).
+// Door het gezinshoofd (eigen gezin) of de beheerder.
+export async function deleteHousehold(householdId) {
+  const c = await requireClient();
+  const names = await c.rpc('household_photo_names', { hh: householdId });
+  if (names.error) throw new Error(missingFn(names.error) ? OUTDATED_DB_20 : dutch(names.error));
+  for (const part of inChunks(names.data || [])) {
+    const { error } = await c.storage.from('fotos').remove(part);
+    if (error) throw new Error(dutch(error));
+  }
+  const { error } = await c.rpc('delete_household', { hh: householdId });
+  if (error) throw new Error(dutch(error));
+}
+
+// ---------- Beheer van de Padvinker-opslag (alleen beheerder) ----------
+
+// Nieuw gezin met een uitnodiging voor het gezinshoofd. Geeft het id terug.
+export async function createHousehold(email, name) {
+  email = cleanEmail(email);
+  if (!EMAIL_RE.test(email)) throw new Error('Vul een geldig e-mailadres in.');
+  const c = await requireClient();
+  const { data, error } = await c.rpc('create_household', { owner_email: email, hh_name: String(name || '').trim() });
+  if (error) throw new Error(missingFn(error) ? OUTDATED_DB_20 : dutch(error));
+  return data;
+}
+
+// Alle gezinnen: [{ id, name, created_at, owner_email, invited_owner,
+// members, updated_at, eigen }]. Nooit de inhoud van een lijst.
+export async function adminHouseholds() {
+  const c = await requireClient();
+  const { data, error } = await c.rpc('admin_households');
+  if (error) throw new Error(missingFn(error) ? OUTDATED_DB_20 : dutch(error));
+  return data || [];
+}
+
+// Tijdelijk wachtwoord voor het gezinshoofd van een ander gezin.
+export async function ownerPassword(householdId) {
+  const c = await requireClient();
+  const { data, error } = await c.rpc('admin_owner_password', { hh: householdId });
+  if (error) throw new Error(dutch(error));
+  return data;
+}
+
+// Gebruik t.o.v. het gratis plan: { db_bytes, foto_bytes, fotos, households, members }.
+export async function usageInfo() {
+  const c = await requireClient();
+  const { data, error } = await c.rpc('usage_info');
+  if (error) throw new Error(missingFn(error) ? OUTDATED_DB_20 : dutch(error));
+  return data;
 }
 
 // ---------- Controleer mijn instellingen ----------
@@ -194,6 +322,7 @@ export async function checkSetup(step = () => {}) {
   const add = (title, state, text = '', help = '') => { const r = { title, state, text, help }; out.push(r); step(r); return r; };
   const skip = (title) => add(title, 'niet', 'Niet gecontroleerd (eerst het punt hierboven oplossen).');
   let role = null;   // eigenaar, lid of onbekend
+  let info = null;   // householdInfo(), zodra ingelogd
   const c = await getClient();
   if (!c) { add('Project gekoppeld', 'fout', 'Dit apparaat is niet gekoppeld.', 'stap6'); return out; }
 
@@ -214,27 +343,31 @@ export async function checkSetup(step = () => {}) {
       for (const t of ['Lid van het gezin', 'Gedeelde lijst', 'Foto-opslag']) skip(t);
     } else {
       add('Ingelogd', 'ok', session.user.email);
-      // 3. Lid van het gezin.
-      const join = await c.rpc('join_household');
-      role = join.error ? null : join.data;
-      if (role === 'owner' || role === 'member') add('Lid van het gezin', 'ok', role === 'owner' ? 'eigenaar' : 'lid');
-      else if (role === 'geen-toegang') add('Lid van het gezin', 'fout', 'Dit e-mailadres is niet uitgenodigd. Vraag de eigenaar om je uit te nodigen.', 'gezinsleden');
-      else add('Lid van het gezin', 'fout', join.error ? dutch(join.error) : 'Onbekend antwoord.', 'stap2');
+      // 3. Lid van het gezin (vanaf 2.0 via household_info, anders join_household).
+      let joinError = null;
+      try { info = await householdInfo(); } catch (err) { joinError = err; }
+      role = info ? info.role : null;
+      const wie = info?.name ? ` van ${info.name}` : '';
+      if (role === 'owner' || role === 'member') add('Lid van het gezin', 'ok', (role === 'owner' ? 'gezinshoofd' : 'lid') + wie);
+      else if (role === 'geen-toegang') add('Lid van het gezin', 'fout', 'Dit e-mailadres is niet uitgenodigd. Vraag het gezinshoofd om je uit te nodigen.', 'gezinsleden');
+      else add('Lid van het gezin', 'fout', joinError ? joinError.message : 'Onbekend antwoord.', 'stap2');
       if (role === 'owner' || role === 'member') {
-        // 4. Gedeelde lijst.
-        const list = await c.from('list').select('version').eq('id', 1).maybeSingle();
+        // 4. Gedeelde lijst (de rij van dit gezin).
+        const [col, val] = listRow(info);
+        const list = await c.from('list').select('version').eq(col, val).maybeSingle();
         if (list.error) add('Gedeelde lijst', 'fout', `De lijst kon niet worden gelezen (${dutch(list.error)}). Voer stap 2 van de handleiding (opnieuw) uit.`, 'stap2');
         else if (!list.data) add('Gedeelde lijst', 'fout', 'De lijst ontbreekt in de database. Voer stap 2 van de handleiding (opnieuw) uit.', 'stap2');
         else add('Gedeelde lijst', 'ok', `versie ${list.data.version}`);
-        // 5. Foto-opslag.
-        const fotos = await c.storage.from('fotos').list('', { limit: 1 });
+        // 5. Foto-opslag (vanaf 2.0 de map van het gezin).
+        const fotos = await c.storage.from('fotos').list(info.household || '', { limit: 1 });
         if (fotos.error) add('Foto-opslag', 'fout', 'De foto-opslag ontbreekt of is niet toegankelijk. Voer stap 2 van de handleiding (opnieuw) uit.', 'stap2');
         else add('Foto-opslag', 'ok');
       } else {
         for (const t of ['Gedeelde lijst', 'Foto-opslag']) skip(t);
       }
-      // 6 en 7. Database-updates (alleen de eigenaar kan dit zien).
-      if (role === 'owner') {
+      // 6 t/m 8. Database-updates (alleen de eigenaar van het project; in de
+      // Padvinker-opslag is dat de beheerder, niet elk gezinshoofd).
+      if (role === 'owner' && (!info.shared || info.admin)) {
         const logins = await c.from('member_logins').select('email', { head: true, count: 'exact' });
         if (logins.error && missingTable(logins.error)) add('Database-update 0.11', 'fout', 'Voer supabase/update-0.11.sql uit.', 'bijwerken');
         else if (logins.error) add('Database-update 0.11', 'fout', dutch(logins.error), 'bijwerken');
@@ -243,11 +376,15 @@ export async function checkSetup(step = () => {}) {
         const ms = await c.rpc('member_secret', { em: '', renew: false });
         if (ms.error && missingFn(ms.error)) add('Database-update 0.11.3', 'fout', 'Voer supabase/update-0.11.3.sql uit.', 'bijwerken');
         else add('Database-update 0.11.3', 'ok');
+        if (!info.household) add('Database-update 2.0', 'fout', 'Voer supabase/update-2.0.sql uit.', 'bijwerken');
+        else add('Database-update 2.0', 'ok');
       }
     }
   }
-  // 8 en 9. Niet van buitenaf te controleren; alleen de eigenaar kan dit in Supabase.
+  // 8 en 9. Niet van buitenaf te controleren; alleen de eigenaar van het
+  // project kan dit in Supabase. In de Padvinker-opslag is dat de beheerder.
   if (role === 'member') return out;
+  if (info?.shared && !info.admin) return out;
   add('Bevestigingsmail uit', 'zelf', 'Zelf nakijken in Supabase: Confirm email moet uit staan.', 'stap3');
   add('Poortwachter aan', 'zelf', 'Zelf nakijken in Supabase: de hook Before User Created met hook_alleen_uitgenodigd.', 'stap4');
   return out;
@@ -266,7 +403,7 @@ function cleanEmail(email) {
 // Foutmeldingen van Supabase in gewone taal.
 export function dutch(error) {
   const msg = String(error?.message || error || '');
-  if (/niet uitgenodigd/i.test(msg)) return 'Dit e-mailadres is niet uitgenodigd. Vraag de eigenaar van de lijst om je uit te nodigen.';
+  if (/niet uitgenodigd/i.test(msg)) return 'Dit e-mailadres is niet uitgenodigd. Vraag het gezinshoofd om je uit te nodigen.';
   if (/invalid login credentials/i.test(msg)) return 'E-mailadres of wachtwoord klopt niet.';
   if (/already registered|already exists/i.test(msg)) return 'Er bestaat al een account met dit e-mailadres. Kies Inloggen.';
   const len = msg.match(/at least (\d+) characters/i);
@@ -275,7 +412,7 @@ export function dutch(error) {
   if (/invalid api key|no api key/i.test(msg)) return 'De publieke sleutel klopt niet. Controleer hem bij "Waar bewaren we onze lijst?".';
   if (/rate limit|too many/i.test(msg)) return 'Te veel pogingen achter elkaar. Wacht even en probeer het opnieuw.';
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
-    return 'Geen verbinding met de opslag. Controleer je internet en het projectadres. (Slaapt het project? De eigenaar kan het wekken in Supabase.)';
+    return 'Geen verbinding met de opslag. Controleer je internet en het projectadres. (Slaapt het project? Wie het Supabase-project beheert, kan het daar wekken.)';
   }
   if (/invalid.*email|email.*invalid/i.test(msg)) return 'Dit e-mailadres is niet geldig.';
   return msg || 'Onbekende fout.';

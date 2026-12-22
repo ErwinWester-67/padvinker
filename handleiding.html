@@ -23,9 +23,10 @@
         <li><a href="#zo-werkt">Zo werkt Padvinker: Zoeken en Winkelen</a></li>
         <li><a href="#volgorde">Producten en plekken</a></li>
         <li><a href="#gezinsleden">Voor gezinsleden</a></li>
-        <li><a href="#eigenaar">Voor de eigenaar: een gedeelde lijst opzetten</a></li>
+        <li><a href="#padvinker-opslag">Meedoen via de Padvinker-opslag</a></li>
+        <li><a href="#eigenaar">Eigen opslag (zelf Supabase)</a></li>
         <li><a href="#wakker">Het project wakker houden</a></li>
-        <li><a href="#wachtwoord">Wachtwoord vergeten (eigenaar)</a></li>
+        <li><a href="#wachtwoord">Wachtwoord vergeten (gezinshoofd)</a></li>
         <li><a href="#bijwerken">De database bijwerken</a></li>
       </ol>
     </nav>
@@ -78,7 +79,7 @@
 
       <h3 id="instellingen">Instellingen (⚙)</h3>
       <ul>
-        <li>Tik rechtsboven op het tandwiel. Instellingen heeft een eigen kleur (blauw), met tandwieltjes op de achtergrond. Je ziet vier tegels: <b>Winkels en plekken</b>, <b>Producten</b>, <b>Kopie</b> en <b>Delen met je gezin</b>.</li>
+        <li>Tik rechtsboven op het tandwiel. Instellingen heeft een eigen kleur (blauw), met tandwieltjes op de achtergrond. Je ziet vier tegels: <b>Winkels en plekken</b>, <b>Producten</b>, <b>Kopie</b> en <b>Delen met je gezin</b>. De beheerder van de Padvinker-opslag ziet er een vijfde: <b>Gezinnen</b>.</li>
         <li>Tik op een tegel om dat onderdeel te openen. Met <b>‹ Instellingen</b> linksboven ga je terug naar de tegels.</li>
         <li>Rechtsboven brengt <b>Terug naar zoeken</b> (of <b>Terug naar winkelen</b>) je terug naar waar je was.</li>
         <li>Onder de tegels staan de handleiding, het versienummer en <i>Zoeken naar nieuwe versie</i>.</li>
@@ -197,13 +198,13 @@
       <h3 id="opnieuw">Opnieuw beginnen</h3>
       <p>Wil je met een schone lei beginnen, ga dan naar ⚙ → <b>💾 Kopie</b>, open <b>↺ Opnieuw beginnen</b> en tik op <b>Opnieuw beginnen…</b>. Dat wist al je producten, je lijst, winkels, plekken, de geleerde volgorde en je foto's. Je account en de koppeling met je gezin blijven.</p>
       <ul>
-        <li>Alleen de eigenaar van een gedeelde lijst ziet deze knop. Het wissen geldt ook voor de telefoons van je gezin.</li>
+        <li>Alleen het gezinshoofd van een gedeelde lijst ziet deze knop. Het wissen geldt ook voor de telefoons van je gezin.</li>
         <li>Bewaar eerst een kopie met <b>↓ Kopie bewaren</b> (aanbevolen). Je krijgt een bestand met je producten, lijst, winkels en plekken, zonder foto's. Typ daarna <b>WISSEN</b> en tik op Wissen.</li>
         <li>Daarna vraagt Padvinker of je al een boodschappenlijst hebt, zodat je meteen opnieuw kunt beginnen.</li>
       </ul>
       <h3 id="kopie">Kopie bewaren en terugzetten</h3>
       <p><b>Kopie bewaren.</b> Ga naar ⚙ → <b>💾 Kopie</b> en tik op <b>↓ Kopie bewaren</b>. Je krijgt een bestand met je producten, lijst, winkels en plekken, zonder foto's. Eronder zie je wanneer je op dit apparaat voor het laatst een kopie bewaarde. Iedereen in het gezin kan een kopie bewaren.</p>
-      <p><b>Kopie terugzetten.</b> Tik in hetzelfde blok op <b>Kopie terugzetten…</b> (alleen de eigenaar). Kies het bestand, of open het, kopieer de hele inhoud en plak die in het tekstvak. Padvinker laat zien wat erin zit. Typ <b>TERUGZETTEN</b> en tik op Terugzetten: alles wordt vervangen door de kopie, ook op de telefoons van je gezin. Foto's zitten niet in een kopie.</p>
+      <p><b>Kopie terugzetten.</b> Tik in hetzelfde blok op <b>Kopie terugzetten…</b> (alleen het gezinshoofd). Kies het bestand, of open het, kopieer de hele inhoud en plak die in het tekstvak. Padvinker laat zien wat erin zit. Typ <b>TERUGZETTEN</b> en tik op Terugzetten: alles wordt vervangen door de kopie, ook op de telefoons van je gezin. Foto's zitten niet in een kopie.</p>
     </section>
 
     <!-- ===================================================== gezinsleden -->
@@ -255,10 +256,56 @@
       <p>Werk ook bij als het bolletje rood is en er <i>Werk eerst de app bij</i> staat. Dan heeft iemand in je gezin al een nieuwere versie, en wacht jouw Padvinker met bijwerken van de gedeelde lijst tot jij ook die versie hebt. Zo kan een oude versie de lijst niet in de war sturen.</p>
     </section>
 
+    <!-- ===================================================== padvinker-opslag -->
+    <!-- Sinds v1.9.0 (database 2.0): meerdere gezinnen in één gedeeld project.
+         De tekst bij #privacy is dezelfde als in js/privacy.js (app): wijzig ze samen. -->
+    <section id="padvinker-opslag" class="panel">
+      <h2>4. Meedoen via de Padvinker-opslag</h2>
+      <p>De <b>Padvinker-opslag</b> is online opslag voor meerdere gezinnen, die de beheerder van Padvinker regelt. Je hoeft zelf niets in te stellen: je krijgt een uitnodiging, maakt een account en kunt meteen beginnen. Wil je liever alles zelf in handen houden? Kies dan <a href="#eigenaar">eigen opslag</a>.</p>
+
+      <h3 id="privacy">Wie kan jullie lijst zien?</h3>
+      <p>Jullie lijst en foto's staan in de Padvinker-opslag: een beveiligde online database bij Supabase. Andere gezinnen kunnen jullie lijst niet zien: dat regelt de database zelf.</p>
+      <p>De beheerder van Padvinker (Erwin Wester) kan technisch wel alles inzien: jullie lijst, foto's en e-mailadressen. In de app ziet de beheerder alleen jullie gezinsnaam, het gezinshoofd en het aantal leden.</p>
+      <p>Liever dat niemand kan meekijken? Kies dan voor eigen opslag: een eigen gratis Supabase-project (zie <a href="#eigenaar">hoofdstuk 5</a>). Overstappen kan later met een <a href="#kopie">kopie</a>.</p>
+      <p class="hint">In de app vind je deze uitleg bij ⚙ → Delen met je gezin → Waar bewaren we onze lijst? → <b>ⓘ Wie kan dit zien?</b>.</p>
+
+      <h3 id="gezinshoofd-start">Beginnen als gezinshoofd</h3>
+      <p>Je hebt van de beheerder een uitnodiging gekregen, per mail of bericht. Jij wordt het gezinshoofd: je maakt een account met een eigen wachtwoord en nodigt daarna je gezinsleden uit.</p>
+      <ol class="steps">
+        <li>Open de link uit de uitnodiging op je telefoon of iPad en zet Padvinker op je beginscherm, zoals bij <a href="#gezinsleden">Voor gezinsleden</a>.</li>
+        <li>Open Padvinker vanaf je beginscherm en plak de uitnodiging (welkomstvenster: <b>Ik ben uitgenodigd</b> → <b>Plakken</b>). Tik op <b>Verder</b>.
+          <span class="expect">Je ziet "Wie kan jullie lijst zien?".</span></li>
+        <li>Lees de uitleg en tik op <b>Begrepen, verder</b>.</li>
+        <li>Kies een wachtwoord (minstens 8 tekens; je iPhone kan er een voorstellen en onthouden) en tik op <b>Account aanmaken</b>.
+          <span class="expect">"Klaar". Bij ⚙ → Delen met je gezin staat <b>☁️ Padvinker-opslag · jullie gezinsnaam</b>.</span></li>
+        <li>Nodig je gezinsleden uit: ⚙ → Delen met je gezin → Gezin → e-mailadres → <b>Uitnodigen</b> → <b>✉ Mail</b> of <b>Delen…</b>. Zij volgen <a href="#gezinsleden">Voor gezinsleden</a>.</li>
+      </ol>
+
+      <h3 id="gezin-beheren">Je gezin beheren (gezinshoofd)</h3>
+      <p>Alles staat bij ⚙ → <b>Delen met je gezin</b>.</p>
+      <ul>
+        <li><b>Gezinsnaam</b>: bovenaan bij Gezin. Wijzig de naam en tik op <b>Bewaren</b>.</li>
+        <li><b>Uitnodigen en weghalen</b>: bij Gezin. Iemand kan maar bij één gezin horen; hoort een e-mailadres al bij een ander gezin, dan zegt Padvinker dat.</li>
+        <li><b>Wachtwoord wijzigen</b>: bij Account. Wachtwoord vergeten? Vraag de beheerder om een tijdelijk wachtwoord, log daarmee in en kies dan zelf een nieuw.</li>
+        <li><b>Gezin opheffen…</b>: helemaal onderaan bij Gezin. Padvinker biedt eerst een kopie aan; daarna typ je de gezinsnaam. Dit wist in de opslag de gedeelde lijst, alle foto's, de uitnodigingen en de accounts van alle gezinsleden, ook dat van jou. Op je apparaat blijft je lijst bewaard. Dit kun je niet ongedaan maken.</li>
+      </ul>
+
+      <h3 id="beheerder">Voor de beheerder: tegel Gezinnen</h3>
+      <p>De beheerder van de Padvinker-opslag ziet bij ⚙ de tegel <b>🏘 Gezinnen</b>:</p>
+      <ul>
+        <li><b>Gebruik</b>: database en foto's tegenover het gratis plan (500 MB en 1 GB). Vanaf 80% wordt het balkje rood.</li>
+        <li><b>Gezinnen</b>: per gezin de naam, het gezinshoofd, het aantal leden en wanneer de lijst voor het laatst is bijgewerkt. Nooit de inhoud van een lijst.</li>
+        <li><b>Nieuw gezin</b>: gezinsnaam en e-mailadres van het gezinshoofd → <b>Gezin maken</b> → stuur de uitnodiging met <b>✉ Mail</b> of <b>Delen…</b>.</li>
+        <li>Per gezin: <b>Link opnieuw sturen</b>, <b>Tijdelijk wachtwoord</b> (geef het zelf door, bijvoorbeeld telefonisch) en <b>Gezin verwijderen…</b> (typ de gezinsnaam).</li>
+      </ul>
+      <p class="hint">Een project wordt de Padvinker-opslag door <code>supabase/update-2.0.sql</code> uit te voeren met bij <b>BEHEERDER</b> het e-mailadres en de naam van de beheerder ingevuld (zie <a href="#bijwerken">De database bijwerken</a>).</p>
+    </section>
+
     <!-- ===================================================== eigenaar -->
+    <!-- id "eigenaar" blijft: de app linkt hierheen (Geavanceerd, Controleer mijn instellingen). -->
     <section id="eigenaar" class="panel">
-      <h2>4. Voor de eigenaar: een gedeelde lijst opzetten</h2>
-      <p>De gedeelde lijst staat in een eigen, gratis <b>Supabase</b>-project: jullie eigen opslag, waar alleen jouw gezin bij kan. Dit doe je één keer, op een computer gaat het het makkelijkst. Reken op een kwartier.</p>
+      <h2>5. Eigen opslag (zelf Supabase)</h2>
+      <p>Bij eigen opslag staat jullie lijst in een eigen, gratis <b>Supabase</b>-project waar alleen jouw gezin bij kan. Niemand anders kan meekijken; jij regelt het zelf. Dit doe je één keer, op een computer gaat het het makkelijkst. Reken op een kwartier.</p>
       <p class="hint">De menunamen hieronder zijn die van Supabase eind 2026. Staat iets net anders in je scherm, zoek dan naar het vetgedrukte woord.</p>
 
       <ol class="steps big">
@@ -272,7 +319,7 @@
 
         <li id="stap2"><b>De database klaarzetten.</b>
           <ol>
-            <li>Vul hier je e-mailadres in. Daarmee log je straks in Padvinker in; je wordt dan eigenaar.
+            <li>Vul hier je e-mailadres in. Daarmee log je straks in Padvinker in; je wordt dan gezinshoofd.
               <label class="field">Jouw e-mailadres
                 <input id="owner-email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="naam@voorbeeld.nl">
               </label>
@@ -297,10 +344,10 @@
           </ul>
           <p class="warn">Gebruik nooit de <b>secret key</b> (<code>sb_secret_…</code> of <i>service_role</i>). Padvinker weigert die ook.</p></li>
 
-        <li id="stap6"><b>Padvinker koppelen.</b> In Padvinker: ⚙ → Delen met je gezin → Waar bewaren we onze lijst? → <b>Geavanceerd: zelf invullen (eigenaar)</b>. Vul het projectadres en de sleutel in en tik op <b>Opslaan</b>.
+        <li id="stap6"><b>Padvinker koppelen.</b> In Padvinker: ⚙ → Delen met je gezin → Waar bewaren we onze lijst? → <b>Geavanceerd: zelf invullen (gezinshoofd)</b>. Vul het projectadres en de sleutel in en tik op <b>Opslaan</b>.
           <br>Daarna bij <b>Account</b>: <b>Nog geen account? Account aanmaken</b>, met hetzelfde e-mailadres als bij stap 2 en een eigen wachtwoord.
           <br>Padvinker stuurt je wachtwoord zelf naar Supabase; daar hoef je niets in te vullen. Gebruik precies hetzelfde e-mailadres als bij stap 2 (anders: "niet uitgenodigd") en een wachtwoord van minstens 6 tekens.
-          <span class="expect">Onder Account staat "Ingelogd als …, eigenaar". Het bolletje bij ⚙ wordt groen.</span></li>
+          <span class="expect">Onder Account staat "Ingelogd als …, gezinshoofd". Bij Huidige opslag staat <b>☁️ Eigen opslag</b>. Het bolletje bij ⚙ wordt groen.</span></li>
 
         <li id="stap7"><b>Gezinsleden uitnodigen.</b> ⚙ → Delen met je gezin → Gezin: vul een e-mailadres in en tik op <b>Uitnodigen</b>. Stuur de uitnodiging via <b>✉ Mail</b> of <b>Delen…</b>.
           <span class="expect">Het gezinslid volgt het deel <a href="#gezinsleden">Voor gezinsleden</a>; bij jou verschijnt diegene daarna onder Gezin.</span></li>
@@ -309,7 +356,8 @@
 
     <!-- ===================================================== wakker -->
     <section id="wakker" class="panel">
-      <h2>5. Het project wakker houden</h2>
+      <h2>6. Het project wakker houden</h2>
+      <p class="hint">Alleen bij eigen opslag. De Padvinker-opslag houdt de beheerder wakker.</p>
       <p>Een gratis Supabase-project gaat slapen als het een week niet gebruikt is. Je lijst blijft bewaard, maar delen werkt pas weer als je het wekt: in het dashboard op <b>Restore project</b>.</p>
       <p>Automatisch wakker houden (eenmalig instellen):</p>
       <ol class="steps">
@@ -324,8 +372,10 @@
 
     <!-- ===================================================== wachtwoord -->
     <section id="wachtwoord" class="panel">
-      <h2>6. Wachtwoord vergeten (eigenaar)</h2>
-      <p>Gezinsleden hebben geen wachtwoord nodig: stuur ze via Gezin → <b>✉ Mail</b> of <b>Delen…</b> een nieuwe link. Voor jezelf als eigenaar:</p>
+      <h2>7. Wachtwoord vergeten (gezinshoofd)</h2>
+      <p>Gezinsleden hebben geen wachtwoord nodig: stuur ze via Gezin → <b>✉ Mail</b> of <b>Delen…</b> een nieuwe link.</p>
+      <p><b>Padvinker-opslag:</b> vraag de beheerder om een tijdelijk wachtwoord. Log daarmee in en kies bij Account → <b>Wachtwoord wijzigen</b> een nieuw.</p>
+      <p><b>Eigen opslag:</b></p>
       <ol class="steps">
         <li>Vul hieronder je e-mailadres en een nieuw wachtwoord in (minstens 6 tekens). Dit blijft op dit scherm; Padvinker bewaart of verstuurt het niet.
           <label class="field">Jouw e-mailadres
@@ -343,13 +393,14 @@
 
     <!-- ===================================================== bijwerken -->
     <section id="bijwerken" class="panel">
-      <h2>7. De database bijwerken</h2>
+      <h2>8. De database bijwerken</h2>
       <p>Soms heeft een nieuwe versie van Padvinker ook iets nieuws in de database nodig. Dat staat dan in de releasenotes, met een bestand zoals <code>supabase/update-0.11.sql</code>.</p>
       <ol class="steps">
         <li>Open het bestand op <a href="https://github.com/ErwinWester-67/padvinker/tree/main/supabase" target="_blank" rel="noopener">GitHub (map supabase)</a> en kopieer de inhoud.</li>
         <li>In Supabase: <b>SQL Editor</b> → <b>New query</b> → plakken → <b>Run</b>.
           <span class="expect">"Success". Je lijst en je gezinsleden blijven bewaard; je kunt een update gerust vaker uitvoeren.</span></li>
       </ol>
+      <p><b>Update 2.0</b> (<code>supabase/update-2.0.sql</code>, bij Padvinker 1.9.0) maakt plaats voor meerdere gezinnen en geeft het gezinshoofd Gezinsnaam, Wachtwoord wijzigen en Gezin opheffen. Bij eigen opslag laat je het blok <b>BEHEERDER</b> onderaan zoals het is. Zonder deze update blijft Padvinker werken zoals eerst. Je lijst en foto's gaan mee.</p>
       <p class="hint">Begin je een nieuw project, dan hoef je de updates niet te doen: de SQL uit stap 2 bevat alles.</p>
     </section>
 
@@ -380,7 +431,7 @@
         const res = await fetch('supabase/schema.sql', { cache: 'no-cache' });
         if (!res.ok) throw new Error(res.status);
         const sql = (await res.text()).replace("lower('JOUW-EMAILADRES');", `lower('${sqlText(email)}');`);
-        await copy(sql, msg, `SQL gekopieerd, met ${email} als eigenaar. Plak hem nu in Supabase.`);
+        await copy(sql, msg, `SQL gekopieerd, met ${email} als gezinshoofd. Plak hem nu in Supabase.`);
       } catch {
         say(msg, 'De SQL kon niet worden opgehaald. Controleer je internetverbinding.', 'error');
       }
