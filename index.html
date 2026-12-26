@@ -139,6 +139,9 @@
         <p id="shop-empty" class="empty" hidden>Niets meer te halen: je boodschappenlijst is af.</p>
         <!-- Blokken per plek: kopje + tegels of regels (shopBlocksEl in app.js). -->
         <div id="shop-list" class="shop-blocks"></div>
+        <!-- Klein linkje onder de lijst (1.13.0): opent de handleiding bij "Klopt de volgorde niet?".
+             Alleen bij sorteren op Route en met iets op de lijst (app.js, renderShop). -->
+        <p id="order-help" class="order-help" hidden><button id="order-help-btn" type="button" class="link-btn">Klopt de volgorde niet?</button></p>
       </section>
       <section id="basket-wrap" class="panel" data-key="basket" hidden>
         <h2 class="panel-title">In je mandje<button id="move-start" type="button" class="pill-sm move-start" hidden>Verplaatsen…</button></h2>

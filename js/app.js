@@ -811,6 +811,9 @@ function shopBlocksEl(items, storeId) {
         its.map(({ item }) => (asList ? shopLine(item) : shopRow(item))))));
 }
 
+// Winkelen: "Klopt de volgorde niet?" onder de lijst → handleiding bij dat stuk.
+$('#order-help-btn').addEventListener('click', () => openGuide('#klopt-niet'));
+
 // Sortering van "Nog te halen" (Winkelen) en de minilijst (Zoeken): Route, A–Z of Soort.
 // Eén gedeelde instelling, onthouden op dit toestel (localStorage padvinker.listSort).
 const SORT_KEY = 'padvinker.listSort';
@@ -858,6 +861,7 @@ function renderShop() {
   }
   $('#shop-list').classList.toggle('as-list', asList);
   $('#shop-list').replaceChildren(...shopBlocksEl(open, storeId));
+  $('#order-help').hidden = !open.length || listSort() !== 'route';
   $('#basket').className = asList ? 'list shop-lines' : 'list tiles shop-tiles';
   $('#basket').replaceChildren(...done.map((i) => (asList ? shopLine(i) : shopRow(i))));
   renderSortBars();
@@ -2164,7 +2168,9 @@ function renderSpotPickers() {
       h('div', { class: 'edit-sub' }, h('span', { class: 'field-label' }, `Plek in ${s.name}`),
         i === 0 ? h('button', { type: 'button', class: 'link-btn help-btn edit-i', 'aria-label': 'Hoe werkt de volgorde?', title: 'Hoe werkt de volgorde?', onclick: () => helpSheet.showModal() }, 'ⓘ') : null),
       band,
-      h('p', { class: 'spot-now' }, pv.classList.contains('unknown') ? null : 'Ligt volgens mij bij: ', pv));
+      h('p', { class: 'spot-now' }, pv.classList.contains('unknown') ? null : 'Ligt volgens mij bij: ', pv),
+      // Ingang naar de handleiding "Klopt de volgorde niet?" (1.13.0), één keer (bij de eerste winkel).
+      i === 0 ? h('p', { class: 'order-help' }, h('button', { type: 'button', class: 'link-btn', onclick: guideFromEdit }, 'Klopt de volgorde niet?')) : null);
     return picker;
   }));
 }
@@ -2311,6 +2317,19 @@ function dialogValues() {
 }
 function dialogChanged() {
   return !!editing && (editing.newBlob || editing.removed || editing.resetCount || editing.clearOrder.size > 0 || dialogValues() !== editing.snapshot);
+}
+
+// "Klopt de volgorde niet?" in Wijzigen: de handleiding opent als laag over de app, maar
+// Wijzigen is een modale dialog en zou erboven blijven. Dus eerst Wijzigen sluiten, met
+// dezelfde vraag als bij ernaast tikken (bewaren of weggooien), dan de handleiding.
+function guideFromEdit() {
+  if (dialogChanged() && confirm('Wijzigingen bewaren?\n\nOK = bewaren, Annuleren = weggooien.')) {
+    form.requestSubmit(form.querySelector('button[value="save"]'));
+  } else {
+    editing = null;
+    dlg.close();
+  }
+  openGuide('#klopt-niet');
 }
 
 // Ernaast tikken: zonder wijzigingen sluiten, anders eerst vragen.
