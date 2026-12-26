@@ -185,6 +185,69 @@ const ADVICE = {
   },
 };
 
+// ---------- Wij-versie: voor een uitgenodigd gezinslid (1.14.0) ----------
+// Een gezinslid komt binnen in een lijst die al bestaat: winkel(s), producten en de
+// geleerde route komen van het gezin. Dus geen zelftest en geen winkel kiezen, wel:
+// het is jullie lijst, en wat jij afvinkt leert de route voor iedereen. Daarom is
+// goed afvinken (op het moment dat je pakt, in de goede winkel) hier het belangrijkst.
+//   welkom  → "Welkom bij jullie lijst", met opt-in demo (zelfde als bij runIntro)
+//   [demo]
+//   samen   → drie stappen; voetlink naar "Klopt de volgorde niet?"
+// Vervangt de wizardstap "Klaar!" na het koppelen (onboarding.js).
+// Geeft 'done' (Aan de slag), 'skip' (Overslaan ✕) of 'guide' (handleiding).
+export async function runWijIntro() {
+  let withDemo = false;
+  const order = () => ['welkom', ...(withDemo ? ['demo'] : []), 'samen'];
+  let page = 'welkom';
+  for (;;) {
+    const seq = order();
+    const i = seq.indexOf(page);
+    const dots = [i, seq.length];
+    const back = i > 0;
+    let c;
+    if (page === 'welkom') {
+      c = await showFullPage({
+        dots, art: logo(),
+        title: 'Welkom bij jullie lijst',
+        lines: [
+          'Je deelt de boodschappenlijst nu met je gezin. Wat de een toevoegt, ziet de ander meteen.',
+          'Padvinker zet de lijst op de volgorde waarin je door de winkel loopt.',
+        ],
+        primary: 'Verder',
+        secondary: 'Eerst in 20 seconden zien hoe het werkt',
+      });
+      if (c === 'secondary') { withDemo = true; page = 'demo'; continue; }
+      if (c === 'primary') { withDemo = false; page = 'samen'; continue; }
+    } else if (page === 'demo') {
+      c = await showFullPage({
+        dots, back,
+        title: 'Zo werkt het',
+        lines: ['Een lijst zoals je hem opschrijft: in de volgorde waarin het je te binnen schiet.'],
+        content: demoContent(),
+        primary: 'Verder', primaryDisabled: true,
+      });
+      if (c === 'primary') { page = 'samen'; continue; }
+    } else if (page === 'samen') {
+      c = await showFullPage({
+        dots, back, art: BASKET,
+        title: 'Samen leren jullie de route',
+        list: [
+          'Kies in Winkelen linksboven de winkel waar je bent.',
+          'Vink af wat je in je mandje legt, op het moment dat je het pakt.',
+          'Padvinker leert van iedereen die afvinkt. Hoe vaker jullie winkelen, hoe beter de volgorde.',
+        ],
+        ordered: true,
+        primary: 'Aan de slag',
+        footer: 'Klopt de volgorde niet? (handleiding)',
+      });
+      if (c === 'primary') return 'done';
+      if (c === 'footer') return 'guide';
+    }
+    if (c === 'back') { page = seq[Math.max(0, i - 1)]; continue; }
+    return 'skip';
+  }
+}
+
 // again = true: opnieuw bekeken via ⚙ (laatste knop "Klaar" i.p.v. "Kies je winkel").
 export async function runIntro({ again = false } = {}) {
   const answers = {};

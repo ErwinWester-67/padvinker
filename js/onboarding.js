@@ -13,7 +13,7 @@ import { KEY } from './env.js';
 import { getBackend, setBackend, parseLink } from './settings.js';
 import { resetClient, signUp, signIn, signInWithSecret, opslagInfo } from './account.js';
 import { privacyParagraphs } from './privacy.js';
-import { runIntro } from './intro.js';
+import { runIntro, runWijIntro } from './intro.js';
 
 const $ = (sel) => document.querySelector(sel);
 const SEEN_KEY = `${KEY}welcomeSeen`;
@@ -208,7 +208,7 @@ export function initOnboarding(ctx) {
       await link();
       await signInWithSecret(invite.email, invite.secret, invite.inviteCode);
       ctx.onLinked();
-      step('done');
+      joined();
     } catch (err) {
       msg($('#wiz-paste-msg'), err.message, 'error');
     } finally {
@@ -274,14 +274,20 @@ export function initOnboarding(ctx) {
       else await signIn($('#wiz-email').value, $('#wiz-pw').value);
       $('#wiz-pw').value = '';
       ctx.onLinked();
-      step('done');
+      joined();
     } catch (err) {
       msg($('#wiz-msg'), err.message, 'error');
     } finally {
       btn.disabled = false;
     }
   });
-  $('#wiz-finish').addEventListener('click', () => closeWizard());
+  // Gekoppeld (uitnodiging of inloggen): wizard dicht en de wij-intro (intro.js, 1.14.0).
+  // Die vervangt de oude stap "Klaar!". Niet awaited: de aanroeper (koppelen) is klaar.
+  async function joined() {
+    closeWizard();
+    const r = await runWijIntro();
+    if (r === 'guide') ctx.openGuide('#klopt-niet');
+  }
 
   // ----- Start -----
   // linkText: een koppellink uit de adresbalk (of null).
