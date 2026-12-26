@@ -737,12 +737,9 @@
           <li><b>📍 Route vastleggen:</b> tik aan waar je staat en vink af wat je daar pakt.</li>
           <li><b>Wijzigen:</b> houd een product ingedrukt en kies de plek.</li>
         </ul>
-        <h3>Op je lijst</h3>
-        <ul class="help-labels">
-          <li><b>📍 Kaas</b> – hier ligt het.</li>
-          <li><b>? Kaas</b> – dat denk ik, maar ik weet het nog niet zeker.</li>
-        </ul>
-        <p class="hint">Meer in de <a href="handleiding.html#volgorde" target="_blank" rel="noopener">handleiding</a>.</p>
+        <!-- 1.13.0: het blokje "? Kaas" is weg (Winkelen toont sinds 1.12.0 geen gok meer).
+             Het linkje opent de handleiding in de app (app.js, #help-order). -->
+        <p class="order-help"><button id="help-order" type="button" class="link-btn">Klopt de volgorde niet?</button></p>
       </div>
       <button type="button" class="primary wide help-close" autofocus>Begrepen</button>
     </div>

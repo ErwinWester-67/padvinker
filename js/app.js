@@ -352,6 +352,13 @@ const helpSheet = $('#help-sheet');
 for (const b of document.querySelectorAll('[data-help]')) b.addEventListener('click', () => helpSheet.showModal());
 helpSheet.querySelector('.help-close').addEventListener('click', () => helpSheet.close());
 helpSheet.addEventListener('click', (e) => { if (e.target === helpSheet) helpSheet.close(); });
+// "Klopt de volgorde niet?" in de uitleg: eerst de uitleg sluiten, en staat Wijzigen
+// eronder open, ook dat (guideFromEdit, met de bewaren-vraag); dan de handleiding.
+$('#help-order').addEventListener('click', () => {
+  helpSheet.close();
+  if (dlg.open) guideFromEdit();
+  else openGuide('#klopt-niet');
+});
 
 // Balk "Route vastleggen" tekenen: plekken als knopjes, het invulveld (nieuw of
 // hernoemen), stap 2 met de naam van de plek, en de uitleg zolang je in dit
