@@ -711,13 +711,13 @@ for (const b of document.querySelectorAll('#shop-view button')) {
 // Gedeeld door tegel (shopRow) en regel (shopLine): de status en de attributen met wat
 // een tik doet. Tik = in/uit je mandje; lang indrukken = Wijzigen (longPress, zelf koppelen).
 // Verplaatsen (visit.moving): tik selecteert; gekozen = ✓ en een rand.
-// cls = eigen klassen van de vorm; guess = de plek is een gok (.guess).
-function shopItemAttrs(item, guess, cls) {
+// cls = eigen klassen van de vorm. Een gok wordt niet meer getoond (1.12.0, Erwin).
+function shopItemAttrs(item, cls) {
   const selecting = !!visit?.moving && item.checked;
   const picked = selecting && visit.moving.has(item.id);
   const showCheck = selecting ? picked : item.checked;
   return { showCheck, attrs: {
-    class: `${cls} shop-row` + (guess ? ' guess' : '') + (item.checked ? ' checked' : '') + (showCheck ? ' on' : '') + (selecting ? ' selecting' : '') + (picked ? ' picked' : ''),
+    class: `${cls} shop-row` + (item.checked ? ' checked' : '') + (showCheck ? ' on' : '') + (selecting ? ' selecting' : '') + (picked ? ' picked' : ''),
     role: 'button', tabindex: '0',
     'aria-pressed': String(selecting ? picked : item.checked),
     'aria-label': item.checked ? `${item.product.name} terug uit je mandje` : `${item.product.name} in je mandje`,
@@ -735,14 +735,12 @@ function shopItemAttrs(item, guess, cls) {
 const justSetEl = (item) => (item.checked && justSet(item.productId) ? h('span', { class: 'tile-note' }, 'net vastgelegd') : null);
 
 // Eén regel van het klassieke lijstje in Winkelen: rondje (✓ = in je mandje), naam en
-// rechts de hoeveelheid. Geen foto. guess = de plek is een gok: grijs "?" achter de naam
-// (een tegel heeft daarvoor de lichtere kleurband).
-function shopLine(item, guess = false) {
-  const { showCheck, attrs } = shopItemAttrs(item, guess, 'shop-line');
+// rechts de hoeveelheid. Geen foto.
+function shopLine(item) {
+  const { showCheck, attrs } = shopItemAttrs(item, 'shop-line');
   const line = h('li', attrs,
     h('span', { class: 'check', 'aria-hidden': 'true' }, showCheck ? '✓' : ''),
-    h('span', { class: 'line-name' }, h('span', { class: 'name-text' }, item.product.name),
-      guess ? h('span', { class: 'line-guess', title: 'Plek nog niet zeker' }, ' ?') : null),
+    h('span', { class: 'line-name' }, h('span', { class: 'name-text' }, item.product.name)),
     justSetEl(item),
     item.qty ? h('span', { class: 'line-qty' }, item.qty) : null);
   longPress(line, () => editProduct(item.productId));
@@ -753,10 +751,9 @@ function shopLine(item, guess = false) {
 // kleurband van de categorie, naam, foto (als die er is) en de hoeveelheid als pil.
 // In het mandje: lichter, naam doorgestreept, ✓ in limoen en eventueel "net vastgelegd".
 // De plek staat in het kopje van het blok (shopBlocksEl), niet op de tegel zelf.
-// guess = de plek is een gok: lichtere kleurband (.guess). Geen sterren (Erwin, v1.8.0):
-// die helpen bij het kiezen op Lijst maken, niet in de winkel.
-function shopRow(item, guess = false) {
-  const { showCheck, attrs } = shopItemAttrs(item, guess, 'tile shop-tile');
+// Geen sterren (Erwin, v1.8.0): die helpen bij het kiezen op Lijst maken, niet in de winkel.
+function shopRow(item) {
+  const { showCheck, attrs } = shopItemAttrs(item, 'tile shop-tile');
   const img = h('img', { class: 'tile-photo', alt: '' });
   const photo = h('span', { class: 'tile-photo-wrap', hidden: true }, img);
   const check = showCheck ? h('span', { class: 'tile-check', 'aria-hidden': 'true' }, '✓') : null;
@@ -780,11 +777,14 @@ function shopRow(item, guess = false) {
 // Winkelen: een blok per plek. Op routevolgorde; m.placeGroups geeft per product
 // de plek en of het een gok is, m.shopBlocks maakt er blokken van:
 // - echte plek: rustig kopje "📍 Kaas" (geen tegel) met de tegels eronder;
-// - plek nog onbekend: grijs kopje "? Pasta en rijst" (de categorie), op zijn plek
+// - plek nog onbekend: kopje met de categorie ("📍 Pasta en rijst"), op zijn plek
 //   in de route (1.6.5.4, Erwin: er moet een lijn komen);
-// - gok via een plek: bij die plek; staat die plek er niet direct voor, dan een
-//   grijs kopje "? Kaas".
-// Elke gok heeft een lichtere kleurband (shopRow guess).
+// - gok via een plek: bij die plek; staat die plek er niet direct voor, dan nog
+//   eens een kopje "📍 Kaas";
+// - niet in te delen: kopje "Overig" (model: 'Zonder plek').
+// Sinds 1.12.0 (Erwin: een gok zichtbaar maken is onrustig) ziet een gok er precies
+// zo uit als een zekere plek: geen "?", geen grijs kopje, geen lichtere kleurband.
+// Of iets een gok is, zie je alleen nog in Wijzigen ("Ligt volgens mij bij").
 // Opeenvolgend gegroepeerd: de geleerde volgorde kan plekken mengen, dan komt een
 // plek nog eens terug.
 // Tegels of lijstje (shopView): zelfde blokken, alleen de producten eronder zien er
@@ -794,11 +794,11 @@ function shopBlocksEl(items, storeId) {
   const asList = shopView() === 'list';
   return m.listBlocks(state, storeId, items, mode).map(({ label, kind, items: its }) =>
     h('section', { class: 'shop-block' },
-      label ? h('h3', { class: kind === 'spot' || mode === 'soort' ? 'shop-place' : 'shop-place unsure' },
-        mode === 'soort' ? null : h('span', { class: 'place-pin', 'aria-hidden': 'true' }, kind === 'spot' ? '📍' : '?'), h('span', {}, label)) : null,
+      label ? h('h3', { class: 'shop-place' },
+        mode === 'soort' || kind === 'none' ? null : h('span', { class: 'place-pin', 'aria-hidden': 'true' }, '📍'),
+        h('span', {}, label === 'Zonder plek' ? 'Overig' : label)) : null,
       h('ul', { class: asList ? 'list shop-lines' : 'list tiles shop-tiles' },
-        // Het "?" alleen onder een 📍-kopje: onder een grijs kopje staat het al in de kop.
-        its.map(({ item, guess }) => (asList ? shopLine(item, guess && kind === 'spot') : shopRow(item, guess))))));
+        its.map(({ item }) => (asList ? shopLine(item) : shopRow(item))))));
 }
 
 // Sortering van "Nog te halen" (Winkelen) en de minilijst (Zoeken): Route, A–Z of Soort.
