@@ -1,6 +1,7 @@
 // Padvinker - schermen. Stap 2: Samenstellen (lokaal opgeslagen).
 import { KEY, IS_TEST } from './env.js';
-import { VERSION } from './version.js';
+import { VERSION, UI_CHANGE } from './version.js';
+import { showFullPage } from './fullpage.js';
 import * as m from './model.js';
 import { CATALOG, catalogItem, catalogMatch, matchedAlias, catalogCat, searchCatalog, defaultQty, autoCat } from './catalog.js';
 import { category, categoryByText, OTHER, CATEGORIES, GROUPS, catColor } from './categories.js';
@@ -163,7 +164,7 @@ function closeOnBackdrop(dialog, onOutside = () => dialog.close()) {
 
 // ---------- Schermen ----------
 let currentView = 'compose';
-const THEME_COLOR = { compose: '#6B2D6F', shop: '#3A6B1E', settings: '#2F5D7C' };
+const THEME_COLOR = { compose: '#6B2D6F', shop: '#6B2D6F', settings: '#6B2D6F' }; // rustigere UI: overal Pruim
 function showView(name) {
   currentView = name;
   document.body.dataset.view = name; // kleur en tint per scherm (styles.css)
@@ -1215,11 +1216,15 @@ function renderSearch() {
   if (!r && !filterGroup) {
     renderRail(null);
     $('#search-home').hidden = false; $('#search-hits').hidden = true;
-    renderFilterChips([], 0); // alleen "Treffers in:" (vaste regel)
+    renderFilterChips([], 0);
+    // Rustigere UI (1.11.0, Erwins keuze): bij een leeg zoekveld geen categoriebalk.
+    // Hij komt terug zodra je typt of een groep kiest (zie hieronder).
+    $('#filter-chips').hidden = true;
     renderHome(on);
     return;
   }
   $('#search-home').hidden = true; $('#search-hits').hidden = false;
+  $('#filter-chips').hidden = false; // categoriebalk weer tonen (verborgen bij leeg veld)
   // Treffers: getypt (searchAll) of alles uit de gekozen groep (inGroup).
   const all = r || inGroup(state, filterGroup);
   const groupCounts = r ? countGroups([...r.own, ...r.catalog]) : null;
@@ -2492,6 +2497,35 @@ const onboarding = initOnboarding({
 });
 onboarding.start(settings.takeLinkFromUrl());
 settings.onPasteInvite(() => onboarding.pasteInvite());
+
+// ---------- "Padvinker ziet er wat anders uit" (1.11.0) ----------
+// Eén keer na een grote UI-wijziging (UI_CHANGE in version.js), alleen voor wie al
+// producten had: een terugkerende gebruiker die anders schrikt van de nieuwe knoppen.
+// Een nieuwe gebruiker krijgt hem nooit (hij kent de oude UI niet): die wordt meteen
+// als "gezien" gemarkeerd. Staat er al een venster of de welkomstpagina open, dan
+// wachten we tot de volgende keer openen (niet markeren).
+const UI_SEEN_KEY = `${KEY}uiSeen`;
+async function maybeShowUiChange() {
+  if (localStorage.getItem(UI_SEEN_KEY) === UI_CHANGE.id) return;
+  const returning = Object.values(state.products).some((p) => !p.deleted);
+  if (!returning) { localStorage.setItem(UI_SEEN_KEY, UI_CHANGE.id); return; }
+  if (document.querySelector('dialog[open]') || !$('#welcome').hidden) return;
+  localStorage.setItem(UI_SEEN_KEY, UI_CHANGE.id);
+  const logo = h('img', { src: 'icons/icon.svg', alt: '', class: 'fp-logo' });
+  const choice = await showFullPage({
+    art: logo,
+    title: 'Padvinker ziet er wat anders uit',
+    lines: [
+      'Je lijst, je producten, je winkels en alles wat Padvinker over je route heeft geleerd, zijn er nog. Alleen het uiterlijk is veranderd.',
+    ],
+    list: UI_CHANGE.where,
+    primary: 'Verder',
+    secondary: 'Meer in de handleiding',
+    skipLabel: 'Sluiten',
+  });
+  if (choice === 'secondary') openGuide(UI_CHANGE.guide);
+}
+maybeShowUiChange();
 
 // ---------- Opnieuw beginnen (Instellingen, onderaan) ----------
 // Wist alles: producten, lijst, winkels, plekken, geleerde volgorde en foto's.

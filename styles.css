@@ -1423,3 +1423,72 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
 }
 /* Eigen foto in een tegel: tik = groot (openTilePhoto in app.js) */
 .tile-photo[data-own="1"] { cursor: zoom-in; }
+
+/* ---------- Rustigere UI (1.11.0) ----------
+   Eén accentkleur: Pruim (--brand). Winkelen (groen), Instellingen (staalblauw) en
+   limoen krijgen geen eigen vlakkleur meer; je herkent een scherm aan zijn titel.
+   Dit blok staat bewust onderaan en overschrijft de variabelen van hierboven, zodat
+   alle regels die --shop/--settings/--accent gebruiken vanzelf Pruim worden.
+   Terugdraaien = dit blok weghalen. */
+:root {
+  --shop: var(--brand); --shop-text: var(--brand-text);
+  --settings: var(--brand); --settings-text: var(--brand-text);
+  --accent: #DCC6E0;           /* licht pruim: vinkjes en "ok"-bolletjes (was limoen) */
+  --tint-compose: #f6f5f6;     /* bijna wit, heel licht pruim-grijs */
+  --tint-shop: #f6f5f6; --tint-settings: #f6f5f6;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --accent: #8E5A93; --tint-compose: #151415; --tint-shop: #151415; --tint-settings: #151415; }
+}
+/* Kleurgroep van een product: alleen nog een dun streepje links (was 5–7 px). */
+.tile { border-left-width: 3px; }
+.filter-chips .chip { border-left-width: 3px; }
+/* Op de lijst: tint en ✓ in Pruim in plaats van de groepskleur. */
+.tile.on { background: color-mix(in srgb, var(--brand) 9%, var(--card)); border-color: color-mix(in srgb, var(--brand) 45%, var(--card)); border-left-color: var(--cat, var(--brand)); }
+.tile-check { background: var(--brand); }
+/* Wisselknop Winkelen: zelfde lichte pruim-pil als "Lijst maken" (was groen). */
+.nav-pill { border-color: #b892c4; background: #efe2f4; color: #4a1f50; }
+.nav-pill .tab-count:not(:empty) { background: var(--brand); }
+/* Instellingen-tegels: geen eigen kleur per tegel, dun streepje. */
+.settings-tile { --tc: var(--brand); border-left-width: 3px; }
+.settings-tile.products, .settings-tile.copy, .settings-tile.stores { --tc: var(--brand); }
+.toast .toast-btn { color: #E3C6E8; }   /* knop in een melding: licht pruim (was limoen) */
+/* Groep-iconen links: grijs, alleen de gekozen groep in kleur (hover geeft een voorproefje). */
+.rail-btn:not(.on) .rail-icon { filter: grayscale(1); opacity: .65; }
+@media (hover: hover) { .rail-btn:not(.on):hover .rail-icon { filter: none; opacity: 1; } }
+/* Statuskleuren blijven: groen = bijgewerkt / nieuwe versie, ook in de rustige UI. */
+:root { --ok: #7FB83A; --ok-strong: #3A6B1E; }
+.sync-dot.ok, .dots .dot.ok, .dots .dot.busy { background: var(--ok); }
+.update-badge { background: var(--ok-strong); }
+.pill-btn.new { background: var(--ok-strong); border-color: var(--ok-strong); color: #fff; } /* "Updaten naar versie …" blijft groen */
+
+/* ---------- Schermvullende pagina (js/fullpage.js, 1.11.0) ----------
+   Intro, uitleg en beloningen: één ding per scherm. Bovenaan puntjes en Overslaan ✕,
+   in het midden plaatje + kop + tekst, onderaan de hoofdknop in duimbereik.
+   Op een groot scherm (pc, iPad) een kolom van max 480px in het midden. */
+dialog.fullpage {
+  width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0;
+  padding: calc(env(safe-area-inset-top) + 10px) 20px calc(env(safe-area-inset-bottom) + 16px);
+  background: var(--card);
+}
+dialog.fullpage[open] { display: flex; flex-direction: column; align-items: center; }
+dialog.fullpage::backdrop { background: var(--card); }
+dialog.fullpage > * { width: 100%; max-width: 480px; }
+.fp-top { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 8px; min-height: 44px; }
+.fp-back { width: 44px; height: 44px; padding: 0; border: 0; background: none; font-size: 28px; line-height: 1; color: var(--brand-text); }
+.fp-dots { display: flex; justify-content: center; gap: 8px; }
+.fp-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.fp-dots span.done { background: color-mix(in srgb, var(--brand-text) 45%, var(--card)); }
+.fp-dots span.on { width: 22px; border-radius: 4px; background: var(--brand-text); }
+.fp-skip { border: 0; background: none; padding: 8px 4px; color: var(--muted); font-size: var(--fs-small); font-weight: 600; }
+.fp-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 16px 4px; overflow-y: auto; }
+.fp-art { display: flex; justify-content: center; margin-bottom: 8px; }
+.fp-art svg, .fp-art img { width: min(60vw, 220px); height: auto; max-height: 30dvh; }
+.fp-title { margin: 0; font-size: 26px; line-height: 1.2; color: var(--text); }
+.fp-line { margin: 0; font-size: var(--fs-body); line-height: 1.45; color: var(--text); }
+.fp-list { margin: 4px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); line-height: 1.4; }
+.fp-foot { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.fp-primary { width: 100%; min-height: 52px; border-radius: 14px; font-weight: 700; }
+.fp-secondary { padding: 10px; }
+.fp-footer { padding: 6px; color: var(--muted); font-size: var(--fs-small); font-weight: 400; }
+.fp-art .fp-logo { width: 88px; height: 88px; border-radius: 20px; }
