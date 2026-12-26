@@ -11,7 +11,7 @@
 //    ziet dezelfde keuzes daarna in de lege lijst (app.js, #start-help).
 import { KEY } from './env.js';
 import { getBackend, setBackend, parseLink } from './settings.js';
-import { resetClient, signUp, signIn, signInWithSecret, opslagInfo } from './account.js';
+import { resetClient, signUp, signIn, signInWithSecret, opslagInfo, accountStatus } from './account.js';
 import { privacyParagraphs } from './privacy.js';
 import { runIntro, runWijIntro } from './intro.js';
 
@@ -165,8 +165,26 @@ export function initOnboarding(ctx) {
       if (!again) ctx.onStart('type');
     } else if (r === 'guide') ctx.openGuide('#plekken');
   }
-  // ⚙ → "Uitleg opnieuw bekijken"
-  async function introAgain() { afterIntro(await runIntro({ again: true }), true); }
+  // ⚙ → "Uitleg opnieuw bekijken". Een gezinslid (rol 'member') krijgt de wij-versie
+  // (1.14.1, Erwin); het gezinshoofd en wie zonder gezin werkt de gewone intro.
+  async function introAgain() {
+    if (await isMember()) {
+      if ((await runWijIntro()) === 'guide') ctx.openGuide('#klopt-niet');
+      return;
+    }
+    afterIntro(await runIntro({ again: true }), true);
+  }
+  // Rol opvragen bij de database (accountStatus). Hooguit 2,5 s wachten: offline of
+  // bij een fout gewoon de gewone intro, die klopt voor iedereen ook grotendeels.
+  async function isMember() {
+    if (!getBackend()) return false;
+    try {
+      const st = await Promise.race([accountStatus(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 2500))]);
+      return st.role === 'member';
+    } catch {
+      return false;
+    }
+  }
   // Winkel invullen → Verder: winkel aanmaken (app.js addFirstStore), dan de lijst-stap.
   $('#wiz-store-form').addEventListener('submit', (e) => {
     e.preventDefault();
