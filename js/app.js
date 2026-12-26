@@ -2,6 +2,7 @@
 import { KEY, IS_TEST } from './env.js';
 import { VERSION, UI_CHANGE } from './version.js';
 import { showFullPage } from './fullpage.js';
+import { maybeShowReward } from './reward.js';
 import * as m from './model.js';
 import { CATALOG, catalogItem, catalogMatch, matchedAlias, catalogCat, searchCatalog, defaultQty, autoCat } from './catalog.js';
 import { category, categoryByText, OTHER, CATEGORIES, GROUPS } from './categories.js';
@@ -646,6 +647,15 @@ $('#shop-done').addEventListener('click', async () => {
     if (!keep) return; // terug naar de winkel: niets veranderd
     if (keep.size < recs.length) m.undoAssignsExcept(state, visit.assigned, keep);
   }
+  // Beloning (1.13.0, reward.js): 1e en 3e keer "Klaar" in deze winkel een schermvullende
+  // pagina. Vóór clearChecked, zodat we nog weten hoeveel er in het mandje lag.
+  const storeId = visit?.storeId || shopStoreId();
+  await maybeShowReward({
+    KEY, state, storeId, storeName: state.stores[storeId]?.name || 'je winkel',
+    checked: m.listItems(state).filter((i) => i.checked).length,
+    learnedNow: storeId ? m.learnedCount(state, storeId) : 0,
+    openGuide: (hash) => openGuide(hash),
+  });
   m.clearChecked(state);
   startShopVisit();
   changed();
