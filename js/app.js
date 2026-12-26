@@ -1339,9 +1339,26 @@ function renderMiniList() {
   $('#mini-empty').hidden = open.length > 0;
   $('#mini-n').textContent = open.length ? `(${open.length})` : '';
   $('#mini-tab-n').textContent = open.length ? String(open.length) : '';
-  const store = m.listStores(state).find((s) => s.id === storeId);
+  const stores = m.listStores(state);
+  const store = stores.find((s) => s.id === storeId);
   const mode = listSort();
-  $('#mini-route').textContent = mode === 'az' ? 'A–Z' : mode === 'soort' ? 'per soort' : store ? `route: ${store.name}` : 'op naam';
+  const routeEl = $('#mini-route');
+  // Route en meer dan één winkel: kleine groene winkelknop "Jumbo ▾" (zelfde stijl als
+  // in Winkelen, 1.12.0, Erwins wens). Eronder ligt een onzichtbare <select>: de keuze-
+  // lijst van het toestel (iPhone: keuzewiel) wordt nooit afgeknipt door het scrollende
+  // lijstje, wat een eigen uitklapmenu hier wel zou worden. Kiezen = setStoreId.
+  routeEl.classList.toggle('has-store', mode === 'route' && stores.length > 1);
+  if (mode === 'route' && stores.length > 1) {
+    routeEl.replaceChildren('route: ', h('label', { class: 'store-btn store-btn-sm' },
+      h('span', { class: 'store-btn-name' }, store?.name || 'Winkel'),
+      h('span', { class: 'store-btn-caret', 'aria-hidden': 'true' }, '▾'),
+      h('select', {
+        class: 'store-select', 'aria-label': 'Winkel voor de route',
+        onchange: (e) => setStoreId(e.target.value),
+      }, ...stores.map((s) => h('option', { value: s.id, selected: s.id === storeId }, s.name)))));
+  } else {
+    routeEl.textContent = mode === 'az' ? 'A–Z' : mode === 'soort' ? 'per soort' : store ? `route: ${store.name}` : 'op naam';
+  }
   renderSortBars();
 }
 // Telefoon: lipje opent/sluit het paneel; tik ernaast sluit het.
