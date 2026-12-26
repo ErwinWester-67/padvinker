@@ -1469,3 +1469,25 @@ dialog.fullpage > * { width: 100%; max-width: 480px; }
 .fp-secondary { padding: 10px; }
 .fp-footer { padding: 6px; color: var(--muted); font-size: var(--fs-small); font-weight: 400; }
 .fp-art .fp-logo { width: 88px; height: 88px; border-radius: 20px; }
+.app-version .link-btn.guide-link { padding: 4px 2px; font-size: var(--fs-small); }
+
+/* ---------- Introductie (js/intro.js, 1.12.0) ---------- */
+.fp-art svg { color: var(--muted); }
+/* Zelftest: per vraag een rij tik-knoppen; gekozen = pruim. */
+.quiz { display: flex; flex-direction: column; gap: 16px; margin-top: 4px; }
+.quiz-text { margin: 0 0 6px; font-weight: 600; }
+.quiz-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.quiz-opt { min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); }
+.quiz-opt.on { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+/* Demo: lijstje dat op volgorde schuift, met teller "Heen en weer lopen". */
+.demo { display: flex; flex-direction: column; gap: 10px; }
+.demo-count { margin: 0; color: #b3261e; }
+.demo-count.good { color: var(--brand-text); }
+.demo-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.demo-row { display: flex; justify-content: space-between; gap: 8px; padding: 7px 12px; background: var(--card); border-top: 1px solid var(--line); position: relative; }
+.demo-row:first-child { border-top: 0; }
+.demo-aisle { color: var(--muted); font-size: var(--fs-small); }
+.demo-sort { align-self: center; border-radius: 999px; border-color: var(--brand); color: var(--brand-text); font-weight: 600; }
+.demo-done { margin: 0; font-weight: 600; color: var(--brand-text); }
+.fp-title:focus { outline: none; }
+ol.fp-list { color: var(--text); }

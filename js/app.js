@@ -2485,6 +2485,7 @@ const onboarding = initOnboarding({
   onStart: startWith,
   hasStore,
   addStore: addFirstStore,
+  openGuide: (hash) => openGuide(hash),
   onLinked: () => { adapter.reset(); sync.restart(); if (currentView === 'settings') settings.render(); },
   // Eigenaar: naar Instellingen, bij Waar wordt onze lijst bewaard → Geavanceerd.
   onOwner: () => {
@@ -2497,6 +2498,8 @@ const onboarding = initOnboarding({
 });
 onboarding.start(settings.takeLinkFromUrl());
 settings.onPasteInvite(() => onboarding.pasteInvite());
+// ⚙ → "Uitleg opnieuw bekijken": de introductie nog eens (intro.js).
+$('#intro-again').addEventListener('click', () => onboarding.introAgain());
 
 // ---------- "Padvinker ziet er wat anders uit" (1.11.0) ----------
 // Eén keer na een grote UI-wijziging (UI_CHANGE in version.js), alleen voor wie al

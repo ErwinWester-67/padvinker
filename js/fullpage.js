@@ -18,12 +18,17 @@
 //   title:     kop (tekst)
 //   lines:     array met regels tekst (elk een eigen alinea)
 //   list:      array met korte punten (wordt een lijstje), of null
+//   ordered:   true = genummerd lijstje (1. 2. 3.) in plaats van bolletjes
 //   primary:   tekst op de hoofdknop
 //   secondary: tekst van de tekstlink eronder, of null
 //   skipLabel: tekst bij ✕ (standaard "Overslaan")
 //   back:      true = ‹ linksboven tonen
 //   footer:    kleine tekstlink helemaal onderaan (bijv. "Niet meer tonen"), of null;
 //              geeft keuze 'footer'
+//   content:   functie (api) => Node: eigen inhoud onder de tekst (zelftest, demo).
+//              api.setPrimary(enabled, label?) zet de hoofdknop aan/uit of verandert
+//              zijn tekst; api.finish(keuze) sluit de pagina met een eigen keuze.
+//   primaryDisabled: true = hoofdknop begint uitgeschakeld (content zet hem aan)
 // Alle tekst gaat via textContent (nooit innerHTML met tekst van buiten).
 
 let dlg = null;
@@ -85,10 +90,11 @@ export function showFullPage(opts) {
     }
     const h = el('h1', 'fp-title', opts.title);
     h.id = 'fp-title';
+    h.tabIndex = -1; // focus komt op de kop (schermlezer leest hem voor; geen focusrand op een knop)
     body.append(h);
     for (const line of opts.lines || []) body.append(el('p', 'fp-line', line));
     if (opts.list?.length) {
-      const ul = el('ul', 'fp-list');
+      const ul = el(opts.ordered ? 'ol' : 'ul', 'fp-list');
       for (const item of opts.list) ul.append(el('li', null, item));
       body.append(ul);
     }
@@ -97,6 +103,15 @@ export function showFullPage(opts) {
     const foot = el('div', 'fp-foot');
     const main = el('button', 'primary fp-primary', opts.primary || 'Verder');
     main.type = 'button';
+    main.disabled = !!opts.primaryDisabled;
+    // Eigen inhoud (na de tekst), met toegang tot de hoofdknop en tot sluiten.
+    if (opts.content) {
+      const api = {
+        setPrimary: (enabled, label) => { main.disabled = !enabled; if (label) main.textContent = label; },
+        finish,
+      };
+      body.append(opts.content(api));
+    }
     main.addEventListener('click', () => finish('primary'));
     foot.append(main);
     if (opts.secondary) {
@@ -115,6 +130,6 @@ export function showFullPage(opts) {
     d.replaceChildren(top, body, foot);
     d.addEventListener('cancel', onCancel);
     if (!d.open) d.showModal();
-    main.focus({ preventScroll: true });
+    h.focus({ preventScroll: true });
   });
 }

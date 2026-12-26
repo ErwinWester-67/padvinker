@@ -1,5 +1,5 @@
 // Versie van de app. Bij elke release samen met CACHE in sw.js ophogen.
-export const VERSION = '1.11.1';
+export const VERSION = '1.12.0';
 
 // Grote UI-wijziging (Erwins keuze: alleen dan, niet bij kleine fixes).
 // Terugkerende gebruikers zien één keer de pagina "Padvinker ziet er wat anders uit"

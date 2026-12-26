@@ -13,6 +13,7 @@ import { KEY } from './env.js';
 import { getBackend, setBackend, parseLink } from './settings.js';
 import { resetClient, signUp, signIn, signInWithSecret, opslagInfo } from './account.js';
 import { privacyParagraphs } from './privacy.js';
+import { runIntro } from './intro.js';
 
 const $ = (sel) => document.querySelector(sel);
 const SEEN_KEY = `${KEY}welcomeSeen`;
@@ -64,7 +65,8 @@ export async function promptInstall() {
 // ---------- Welkom en wizard ----------
 // ctx = { hasData: () => bool, onLinked: () => void, onOwner: () => void,
 //         onStart: (kind: 'paste' | 'type') => void,
-//         hasStore: () => bool, addStore: (name) => void }
+//         hasStore: () => bool, addStore: (name) => void,
+//         openGuide: (hash) => void }
 export function initOnboarding(ctx) {
   const wiz = $('#wizard');
   let inviteText = '';      // de koppellink uit de adresbalk (of geplakt)
@@ -138,7 +140,33 @@ export function initOnboarding(ctx) {
   });
 
   $('#wiz-invited').addEventListener('click', () => step('paste'));
-  $('#wiz-own').addEventListener('click', () => step('list'));
+  // Eigen lijst: eerst de introductie (intro.js, 1.12.0), dan winkel en lijst.
+  $('#wiz-own').addEventListener('click', async () => {
+    wiz.close();
+    afterIntro(await runIntro());
+  });
+  // Wat na de intro komt. again = opnieuw bekeken via ⚙ (dan staat de app er al).
+  //   done:  winkel kiezen (als die er nog niet is) en "Heb je al een lijst?";
+  //          bij opnieuw bekijken met een winkel: niets meer
+  //   list:  "gewoon als lijstje": stilletjes een winkel "Mijn winkel" (de app
+  //          heeft er een nodig), dan meteen typen
+  //   guide: handleiding over plekken
+  //   skip:  niets; zonder winkel vraagt de app er later zelf om ("Eerst je winkel")
+  function afterIntro(r, again = false) {
+    if (r === 'done') {
+      if (!again) openWizard('list');            // step() kiest zelf 'store' als er geen winkel is
+      else if (!ctx.hasStore()) openWizard('store');
+      else markSeen();
+      return;
+    }
+    markSeen();
+    if (r === 'list') {
+      if (!ctx.hasStore()) ctx.addStore('Mijn winkel');
+      if (!again) ctx.onStart('type');
+    } else if (r === 'guide') ctx.openGuide('#plekken');
+  }
+  // ⚙ → "Uitleg opnieuw bekijken"
+  async function introAgain() { afterIntro(await runIntro({ again: true }), true); }
   // Winkel invullen → Verder: winkel aanmaken (app.js addFirstStore), dan de lijst-stap.
   $('#wiz-store-form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -282,5 +310,5 @@ export function initOnboarding(ctx) {
     openWizard('paste');
   }
 
-  return { start, openWizard, useLink, pasteInvite };
+  return { start, openWizard, useLink, pasteInvite, introAgain };
 }
