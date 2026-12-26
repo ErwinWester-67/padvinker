@@ -1,5 +1,5 @@
 // Versie van de app. Bij elke release samen met CACHE in sw.js ophogen.
-export const VERSION = '1.11.0';
+export const VERSION = '1.11.1';
 
 // Grote UI-wijziging (Erwins keuze: alleen dan, niet bij kleine fixes).
 // Terugkerende gebruikers zien één keer de pagina "Padvinker ziet er wat anders uit"
@@ -11,7 +11,7 @@ export const VERSION = '1.11.0';
 export const UI_CHANGE = {
   id: '1.11.0',
   where: [
-    'Alles is in één kleur: paars. Winkelen is niet meer groen, Instellingen niet meer blauw.',
+    'De tegels hebben geen kleur per categorie meer, maar de kleur van het scherm.',
     'De categorieën onder het zoekveld verschijnen pas als je iets typt of een groep kiest.',
     'De plaatjes links zijn grijs; de groep die je kiest krijgt kleur.',
   ],

@@ -1424,43 +1424,20 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
 /* Eigen foto in een tegel: tik = groot (openTilePhoto in app.js) */
 .tile-photo[data-own="1"] { cursor: zoom-in; }
 
-/* ---------- Rustigere UI (1.11.0) ----------
-   Eén accentkleur: Pruim (--brand). Winkelen (groen), Instellingen (staalblauw) en
-   limoen krijgen geen eigen vlakkleur meer; je herkent een scherm aan zijn titel.
-   Dit blok staat bewust onderaan en overschrijft de variabelen van hierboven, zodat
-   alle regels die --shop/--settings/--accent gebruiken vanzelf Pruim worden.
-   Terugdraaien = dit blok weghalen. */
-:root {
-  --shop: var(--brand); --shop-text: var(--brand-text);
-  --settings: var(--brand); --settings-text: var(--brand-text);
-  --accent: #DCC6E0;           /* licht pruim: vinkjes en "ok"-bolletjes (was limoen) */
-  --tint-compose: #f6f5f6;     /* bijna wit, heel licht pruim-grijs */
-  --tint-shop: #f6f5f6; --tint-settings: #f6f5f6;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --accent: #8E5A93; --tint-compose: #151415; --tint-shop: #151415; --tint-settings: #151415; }
-}
-/* Kleurgroep van een product: alleen nog een dun streepje links (was 5–7 px). */
+/* ---------- Rustigere UI (1.11.0, aangepast in 1.11.1) ----------
+   De schermen houden hun eigen kleur (Zoeken pruim, Winkelen groen, Instellingen
+   staalblauw); dat wilde Erwin terug. Rustiger is wel:
+   - tegels, categorie-knopjes en de gekozen groep hebben één kleur: die van het
+     scherm (--topbar), niet meer een kleur per categorie. app.js zet geen --cat meer;
+     hier krijgt --cat de schermkleur, zodat alle regels met var(--cat) vanzelf meedoen;
+   - een dun streepje links op een tegel (was 5–7 px);
+   - groep-iconen grijs, alleen de gekozen groep in kleur. */
+.tile, .filter-chips .chip, .rail-btn { --cat: var(--topbar); }
 .tile { border-left-width: 3px; }
 .filter-chips .chip { border-left-width: 3px; }
-/* Op de lijst: tint en ✓ in Pruim in plaats van de groepskleur. */
-.tile.on { background: color-mix(in srgb, var(--brand) 9%, var(--card)); border-color: color-mix(in srgb, var(--brand) 45%, var(--card)); border-left-color: var(--cat, var(--brand)); }
-.tile-check { background: var(--brand); }
-/* Wisselknop Winkelen: zelfde lichte pruim-pil als "Lijst maken" (was groen). */
-.nav-pill { border-color: #b892c4; background: #efe2f4; color: #4a1f50; }
-.nav-pill .tab-count:not(:empty) { background: var(--brand); }
-/* Instellingen-tegels: geen eigen kleur per tegel, dun streepje. */
-.settings-tile { --tc: var(--brand); border-left-width: 3px; }
-.settings-tile.products, .settings-tile.copy, .settings-tile.stores { --tc: var(--brand); }
-.toast .toast-btn { color: #E3C6E8; }   /* knop in een melding: licht pruim (was limoen) */
 /* Groep-iconen links: grijs, alleen de gekozen groep in kleur (hover geeft een voorproefje). */
 .rail-btn:not(.on) .rail-icon { filter: grayscale(1); opacity: .65; }
 @media (hover: hover) { .rail-btn:not(.on):hover .rail-icon { filter: none; opacity: 1; } }
-/* Statuskleuren blijven: groen = bijgewerkt / nieuwe versie, ook in de rustige UI. */
-:root { --ok: #7FB83A; --ok-strong: #3A6B1E; }
-.sync-dot.ok, .dots .dot.ok, .dots .dot.busy { background: var(--ok); }
-.update-badge { background: var(--ok-strong); }
-.pill-btn.new { background: var(--ok-strong); border-color: var(--ok-strong); color: #fff; } /* "Updaten naar versie …" blijft groen */
 
 /* ---------- Schermvullende pagina (js/fullpage.js, 1.11.0) ----------
    Intro, uitleg en beloningen: één ding per scherm. Bovenaan puntjes en Overslaan ✕,

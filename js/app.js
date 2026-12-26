@@ -4,7 +4,7 @@ import { VERSION, UI_CHANGE } from './version.js';
 import { showFullPage } from './fullpage.js';
 import * as m from './model.js';
 import { CATALOG, catalogItem, catalogMatch, matchedAlias, catalogCat, searchCatalog, defaultQty, autoCat } from './catalog.js';
-import { category, categoryByText, OTHER, CATEGORIES, GROUPS, catColor } from './categories.js';
+import { category, categoryByText, OTHER, CATEGORIES, GROUPS } from './categories.js';
 import { searchAll, filterByCat, groupOf, countGroups, countCats, filterByGroup, inGroup, filterOwn } from './search.js';
 import { GROUP_ICONS } from './group-icons.js';
 import { gidsPlaatje } from './gids-plaatjes.js';
@@ -164,7 +164,7 @@ function closeOnBackdrop(dialog, onOutside = () => dialog.close()) {
 
 // ---------- Schermen ----------
 let currentView = 'compose';
-const THEME_COLOR = { compose: '#6B2D6F', shop: '#6B2D6F', settings: '#6B2D6F' }; // rustigere UI: overal Pruim
+const THEME_COLOR = { compose: '#6B2D6F', shop: '#3A6B1E', settings: '#2F5D7C' };
 function showView(name) {
   currentView = name;
   document.body.dataset.view = name; // kleur en tint per scherm (styles.css)
@@ -767,7 +767,7 @@ function shopRow(item, guess = false) {
       if (check) photo.append(check);
     });
   } else queueMicrotask(() => gidsFoto(item.product, img, photo, tile, check));
-  const tile = h('li', { ...attrs, style: `--cat: ${catColor(item.product.cat)}` },
+  const tile = h('li', { ...attrs }, // kleur: die van het scherm (styles.css, --cat)
   h('span', { class: 'tile-text' }, item.product.name),
   photo,
   check,
@@ -870,7 +870,7 @@ function renderShop() {
 // - Na typen alleen wat helpt het product te vinden: producttegels, eigen producten
 //   (meest gekocht eerst), dan "nog niet gekocht". Daarna "Bedoelde je …?" en
 //   "+ nieuw product".
-// Producttegel: kleurband = kleurgroep van de categorie (catColor), fotootje als het
+// Producttegel: dun streepje in de schermkleur (styles.css), fotootje als het
 // er is, de naam. Tik = op de lijst (✓, pil "hoeveel?"); nog eens = eraf (Terugzetten).
 // Lang indrukken op een eigen product = Wijzigen.
 // Toetsenbord: het veld staat vast bovenaan; vegen door de tegels of Enter sluit het.
@@ -1034,7 +1034,7 @@ function productTile(x, on, avg) {
     });
   } else queueMicrotask(() => gidsFoto(x, img, photo, tile, null));
   const tile = h('div', {
-    class: item ? 'tile on' : 'tile', role: 'button', tabindex: '0', style: `--cat: ${catColor(x.cat)}`,
+    class: item ? 'tile on' : 'tile', role: 'button', tabindex: '0',
     'aria-pressed': String(!!item), 'aria-label': item ? `${x.name} van de lijst halen` : `${x.name} op de lijst zetten`,
     onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open: door blijven typen kan
     onclick: (e) => {
@@ -1110,7 +1110,7 @@ function renderFilterChips(cats, total) {
   if (filterCat && !cats.some((c) => c.id === filterCat)) filterCat = null;
   const chip = (id, label, n) => h('button', {
     type: 'button', class: filterCat === id ? 'chip on' : 'chip', 'aria-pressed': String(filterCat === id),
-    style: id ? `--cat: ${catColor(id)}` : null,
+    // geen eigen kleur per categorie meer (1.11.1): styles.css geeft --cat de schermkleur
     onpointerdown: (e) => e.preventDefault(),
     onclick: () => { filterCat = id; renderSearch(); showBandChip(); },
   }, label, h('span', { class: 'chip-n' }, String(n)));
@@ -1161,7 +1161,7 @@ function renderRail(counts) {
     const on = filterGroup === id;
     return h('button', {
       type: 'button', class: on ? 'rail-btn on' : 'rail-btn',
-      'aria-pressed': String(on), style: color ? `--cat: ${color}` : null,
+      'aria-pressed': String(on),
       onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open tijdens zoeken
       onclick: () => { filterGroup = on && id ? null : id; groupSetFor = query(); filterCat = null; renderSearch(); },
     }, railIcon(id || 'all'),
