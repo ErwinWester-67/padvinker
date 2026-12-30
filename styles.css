@@ -1117,9 +1117,17 @@ dialog.like-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-ins
 .move-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 .move-hint { flex-basis: 100%; font-size: var(--fs-small); color: var(--muted); }
 .move-bar select { flex: 1; min-width: 0; }
+/* Smal scherm: de keuzelijst met plekken op een eigen regel, anders blijft er naast de twee
+   knoppen maar één letter van de plek over. De knoppen vullen samen de regel eronder (1.17.2). */
+@media (max-width: 699px) {
+  .move-bar select { flex: 1 1 100%; }
+  .move-bar button { flex: 1 1 auto; }
+}
 .shop-row.selecting .check { background: var(--card); border-color: var(--muted); color: var(--brand); }
 .shop-row.picked { outline: 2px solid var(--brand); }
-.shop-row.picked .check { background: var(--brand); border-color: var(--brand); color: #fff; }
+/* Gekozen bij Verplaatsen: wit ✓ op het groen van Winkelen (#view-shop: moet winnen van het
+   donkergroene ✓ van het mandje, dat op een donkere cirkel niet te zien is; 1.17.2). */
+#view-shop .shop-row.picked .check { background: var(--shop); border-color: var(--shop); color: #fff; }
 
 /* ---------- Import: sjabloon, categorie per rij, Selecteer (release 7) ---------- */
 .select-bar { display: flex; align-items: center; min-height: 40px; }
