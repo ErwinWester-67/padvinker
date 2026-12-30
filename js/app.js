@@ -3,6 +3,7 @@ import { KEY, IS_TEST } from './env.js';
 import { VERSION, UI_CHANGE } from './version.js';
 import { showFullPage } from './fullpage.js';
 import { maybeShowReward } from './reward.js';
+import { ask, askSave, tell } from './ask.js';
 import * as m from './model.js';
 import { CATALOG, catalogItem, catalogMatch, matchedAlias, catalogCat, searchCatalog, defaultQty, autoCat } from './catalog.js';
 import { category, categoryByText, OTHER, CATEGORIES, GROUPS } from './categories.js';
@@ -335,10 +336,18 @@ function startShopVisit() {
   const store = id && state.stores[id];
   if (store && !store.spots.length && open && !localStorage.getItem(ASKED_KEY + id)) {
     localStorage.setItem(ASKED_KEY + id, '1');
-    if (confirm(`Route vastleggen in ${store.name}?\n\nTik in de winkel aan bij welke plek je staat, zoals een gangpad, de kassa of de slagerij. Vink dan af wat je daar pakt: zo onthoudt Padvinker waar het ligt.\n\nOK = ja\nAnnuleren = nee, alleen de volgorde leren`)) {
-      setSpotMode(true);
-    }
+    askRoute(store);
   }
+}
+
+// De vraag bij het eerste bezoek. Esc of ernaast tikken telt als nee.
+async function askRoute(store) {
+  const yes = await ask({
+    title: `Route vastleggen in ${store.name}?`,
+    text: 'Tik in de winkel aan bij welke plek je staat, zoals een gangpad, de kassa of de slagerij. Vink dan af wat je daar pakt: zo onthoudt Padvinker waar het ligt.',
+    yes: 'Ja, route vastleggen', no: 'Nee, alleen de volgorde leren',
+  });
+  if (yes && visit?.storeId === store.id) { setSpotMode(true); render(); } // het scherm stond er al: opnieuw tekenen
 }
 
 // ---------- Route vastleggen (manier B) ----------
@@ -869,13 +878,13 @@ for (const b of document.querySelectorAll('.list-sort button')) {
 // Winkelen → Wissen: alles wat je nog moet halen van de lijst, na een vraag, met Terugzetten
 // (zelfde items en hoeveelheden; m.clearList/restoreItems). Het mandje blijft staan (1.17.1):
 // de knop staat direct achter "Nog te halen (2)" en slaat dus alleen op die producten.
-$('#list-clear').addEventListener('click', () => {
+$('#list-clear').addEventListener('click', async () => {
   const items = m.listItems(state);
   const n = items.filter((i) => !i.checked).length;
   if (!n) return;
-  const what = n === 1 ? 'Het product dat je nog moet halen' : `De ${n} producten die je nog moet halen`;
-  const basket = items.length > n ? ' Wat in je mandje zit, blijft staan.' : '';
-  if (!confirm(`${what} van je lijst halen?${basket}`)) return;
+  const what = n === 1 ? 'Het product dat je nog moet halen, gaat' : `De ${n} producten die je nog moet halen, gaan`;
+  const basket = items.length > n ? '\n\nWat in je mandje zit, blijft staan.' : '';
+  if (!(await ask({ title: 'Nog te halen wissen?', text: `${what} van je lijst.${basket}`, yes: 'Wissen', danger: true }))) return;
   const gone = m.clearList(state);
   changed();
   showToast('Nog te halen is gewist.', 'Terugzetten', () => { m.restoreItems(state, gone); changed(); });
@@ -1708,9 +1717,13 @@ function impButtons() {
 const reviewChanges = () => impRows.filter((r) => !r.removed && rowState(r) !== r.start).length;
 
 // Ernaast tikken: sluiten. Bij Categorieën nalopen met wijzigingen eerst vragen
-// (zoals bij Wijzigen): OK = opslaan, Annuleren = niet opslaan.
-closeOnBackdrop(impDlg, () => {
-  if (impCur === 2 && impMode === 'review' && reviewChanges() && confirm('Wijzigingen bewaren?\n\nOK = opslaan, Annuleren = niet opslaan.')) { saveReview(); return; }
+// (zoals bij Wijzigen); Verder bewerken of Esc = het venster blijft open.
+closeOnBackdrop(impDlg, async () => {
+  if (impCur === 2 && impMode === 'review' && reviewChanges()) {
+    const save = await askSave();
+    if (save === null) return;
+    if (save) { saveReview(); return; }
+  }
   impDlg.close();
 });
 impDlg.addEventListener('close', () => render()); // aantal bij Nakijken (N) bijwerken
@@ -2235,9 +2248,10 @@ function renderSpotPickers() {
       onclick: () => choose(v),
     }, text);
     // + Nieuw: naam vragen; bestaat hij al, dan die plek kiezen.
-    const addNew = () => {
-      const name = m.capFirst((prompt(`Naam van de nieuwe plek in ${s.name}, bijv. "Gangpad 4" of "Bij het bier":`, '') || '').trim());
-      if (!name) return;
+    const addNew = async () => {
+      const typed = await ask({ title: `Nieuwe plek in ${s.name}`, yes: 'Toevoegen', input: { label: 'Naam van de plek', placeholder: 'Bijv. Gangpad 4 of Bij het bier' } });
+      const name = m.capFirst((typed || '').trim());
+      if (!name || !editing) return;
       const existing = s.spots.find((x) => m.compact(x.name) === m.compact(name));
       if (existing) return choose(existing.id);
       const mine = editing.newSpots[s.id] || [];
@@ -2343,12 +2357,13 @@ $('#gids-reset-name').addEventListener('click', () => {
 });
 // + Variant: een eigen product dat op dit gidsartikel lijkt ("Slamix Italiaans").
 // Het venster gaat dicht (wijzigingen vervallen); de melding biedt "Op de lijst".
-$('#variant-add').addEventListener('click', () => {
+$('#variant-add').addEventListener('click', async () => {
   const p = state.products[editing?.id];
   if (!p?.gid) return;
-  const name = (prompt(`Naam van de variant van ${p.gid}:`, `${p.gid} `) || '').trim();
+  const typed = await ask({ title: `Variant van ${p.gid}`, yes: 'Toevoegen', input: { label: 'Naam van de variant', value: `${p.gid} ` } });
+  const name = (typed || '').trim();
   if (!name || m.compact(name) === m.compact(p.gid)) return;
-  if (m.findProductByName(state, name)) { alert(`Er bestaat al een product "${name}".`); return; }
+  if (m.findProductByName(state, name)) { tell('Die naam bestaat al', `Er is al een product "${name}".`); return; }
   const item = catalogItem(p.gid) || { name: p.gid, cat: p.cat };
   const v = m.addVariant(state, item, name);
   editing = null;
@@ -2412,9 +2427,11 @@ function dialogChanged() {
 
 // "Klopt de volgorde niet?" in Wijzigen: de handleiding opent als laag over de app, maar
 // Wijzigen is een modale dialog en zou erboven blijven. Dus eerst Wijzigen sluiten, met
-// dezelfde vraag als bij ernaast tikken (bewaren of weggooien), dan de handleiding.
-function guideFromEdit() {
-  if (dialogChanged() && confirm('Wijzigingen bewaren?\n\nOK = bewaren, Annuleren = weggooien.')) {
+// dezelfde vraag als bij ernaast tikken, dan de handleiding. Verder bewerken = geen van beide.
+async function guideFromEdit() {
+  const save = dialogChanged() ? await askSave() : false;
+  if (save === null) return;
+  if (save) {
     form.requestSubmit(form.querySelector('button[value="save"]'));
   } else {
     editing = null;
@@ -2424,8 +2441,10 @@ function guideFromEdit() {
 }
 
 // Ernaast tikken: zonder wijzigingen sluiten, anders eerst vragen.
-closeOnBackdrop(dlg, () => {
-  if (dialogChanged() && confirm('Wijzigingen bewaren?\n\nOK = bewaren, Annuleren = weggooien.')) {
+closeOnBackdrop(dlg, async () => {
+  const save = dialogChanged() ? await askSave() : false;
+  if (save === null) return; // verder bewerken
+  if (save) {
     form.requestSubmit(form.querySelector('button[value="save"]'));
     return;
   }
@@ -2440,7 +2459,7 @@ closeOnBackdrop(dlg, () => {
 // of als er in dit venster al een nieuwe gekozen is.
 const isNewPhoto = (ed) => !(ed.imageId && !ed.removed) && !ed.newBlob;
 const fotoMapVolMelding = (t) =>
-  alert(`Jullie fotomap is vol (${t.fotos} van ${t.max} foto's). Haal eerst een foto weg bij een ander product, of vervang een bestaande foto.`);
+  tell('Jullie fotomap is vol', `Er staan ${t.fotos} van de ${t.max} foto's in. Haal eerst een foto weg bij een ander product, of vervang een bestaande foto.`);
 
 // Vangnet na het kiezen: was het aantal bij de tik nog niet bekend (trage
 // verbinding), dan hier alsnog controleren.
@@ -2612,7 +2631,11 @@ $('#own-q-clear').addEventListener('click', () => { $('#own-q').value = ''; rend
 // Gidsproduct terug naar de gids: eigen omschrijving en eigen foto vervallen (na een vraag,
 // want de foto is daarna echt weg). Plekken, teller en hoeveelheden blijven.
 async function resetWithAsk(p) {
-  if (!confirm(`${p.name} terugzetten naar de gids (${p.gid})?${p.imageId ? ' Je eigen foto wordt verwijderd.' : ''}`)) return;
+  if (!(await ask({
+    title: 'Terugzetten naar de gids?',
+    text: `${p.name} wordt weer ${p.gid}.${p.imageId ? ' Je eigen foto wordt verwijderd.' : ''}`,
+    yes: 'Terugzetten', danger: !!p.imageId,
+  }))) return;
   const before = m.resetToGids(state, p.id);
   if (before?.imageId) { await photos.remove(before.imageId).catch(() => {}); urlCache.delete(before.imageId); }
   changed();

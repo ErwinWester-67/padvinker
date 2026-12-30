@@ -5,6 +5,7 @@ import { accountStatus, signIn, signUp, signOut, resetClient,
   householdInfo, renameHousehold, changePassword, deleteHousehold, fotoTelling } from './account.js';
 import { getHousehold } from './sync.js';
 import { privacyParagraphs, storageLabel } from './privacy.js';
+import { ask } from './ask.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -143,7 +144,7 @@ export function initSettings({ expand = () => {} }) {
   });
 
   $('#backend-clear').addEventListener('click', async () => {
-    if (!confirm('Dit apparaat loskoppelen van de gedeelde lijst? Je lijst op dit apparaat blijft bewaard.')) return;
+    if (!(await ask({ title: 'Dit apparaat loskoppelen?', text: 'Je ziet de gedeelde lijst dan niet meer. Je lijst op dit apparaat blijft bewaard.', yes: 'Loskoppelen', danger: true }))) return;
     await resetClient();
     clearBackend();
     accountChanged();
@@ -343,9 +344,18 @@ export function initSettings({ expand = () => {} }) {
     const info = hhInfo;
     if (!info?.household) return;
     const name = info.name || 'Ons gezin';
-    if (confirm('Eerst een kopie van jullie lijst bewaren? Dat raden we aan.\n\nOK = kopie bewaren, Annuleren = zonder kopie verder.')) saveCopy();
-    const typed = prompt(`Gezin opheffen wist in de opslag: de gedeelde lijst, alle foto's, de uitnodigingen en de accounts van alle gezinsleden, ook dat van jou. Op dit apparaat blijft je lijst bewaard. Dit kun je niet ongedaan maken.\n\nTyp de gezinsnaam om te bevestigen: ${name}`);
-    if (typed == null) return;
+    const copy = await ask({
+      title: 'Eerst een kopie bewaren?', text: 'We raden aan om een kopie van jullie lijst te bewaren voordat je het gezin opheft.',
+      yes: 'Kopie bewaren', no: 'Zonder kopie verder', back: 'Annuleren',
+    });
+    if (copy === null) return;
+    if (copy) saveCopy();
+    const typed = await ask({
+      title: 'Gezin opheffen?',
+      text: "Dit wist in de opslag: de gedeelde lijst, alle foto's, de uitnodigingen en de accounts van alle gezinsleden, ook dat van jou. Op dit apparaat blijft je lijst bewaard.\n\nDit kun je niet ongedaan maken.",
+      yes: 'Gezin opheffen', danger: true, input: { label: `Typ ter bevestiging: ${name}` },
+    });
+    if (typeof typed !== 'string') return; // Annuleren of Esc
     if (typed.trim().toLowerCase() !== name.trim().toLowerCase()) {
       msg($('#family-msg'), 'Niet opgeheven: de gezinsnaam klopte niet.', 'error');
       return;
@@ -380,7 +390,7 @@ export function initSettings({ expand = () => {} }) {
   // maken; de database zet het meteen als wachtwoord op het account.
   async function withSecret(email, opts) {
     if (opts.secret || !(opts.invite || opts.member)) return opts;
-    if (opts.member && !confirm(`${email} krijgt een nieuwe link waarmee koppelen vanzelf gaat. Een zelfgekozen wachtwoord vervalt. Doorgaan?`)) return null;
+    if (opts.member && !(await ask({ title: 'Nieuwe link maken?', text: `${email} krijgt een link waarmee koppelen vanzelf gaat. Een zelfgekozen wachtwoord vervalt.`, yes: 'Link maken' }))) return null;
     try {
       const secret = await memberSecret(email);
       renderFamily();
@@ -454,7 +464,7 @@ export function initSettings({ expand = () => {} }) {
   });
 
   async function doCancel(email) {
-    if (!confirm(`Uitnodiging voor ${email} intrekken?`)) return;
+    if (!(await ask({ title: 'Uitnodiging intrekken?', text: `De uitnodiging voor ${email} werkt daarna niet meer.`, yes: 'Intrekken', danger: true }))) return;
     try {
       await cancelInvite(email);
       msg($('#family-msg'), `Uitnodiging voor ${email} ingetrokken.`, 'ok');
@@ -463,7 +473,7 @@ export function initSettings({ expand = () => {} }) {
   }
 
   async function doRemove(member) {
-    if (!confirm(`${member.email} uit het gezin halen? Diegene kan daarna niet meer inloggen en de lijst niet meer zien.`)) return;
+    if (!(await ask({ title: 'Uit het gezin halen?', text: `${member.email} kan daarna niet meer inloggen en de lijst niet meer zien.`, yes: 'Uit het gezin halen', danger: true }))) return;
     try {
       await removeMember(member.user_id);
       msg($('#family-msg'), `${member.email} is uit het gezin gehaald.`, 'ok');
@@ -472,7 +482,7 @@ export function initSettings({ expand = () => {} }) {
   }
 
   $('#family-leave').addEventListener('click', async () => {
-    if (!confirm('Het gezin verlaten? Je ziet de gedeelde lijst daarna niet meer; wat op dit apparaat staat blijft bewaard.')) return;
+    if (!(await ask({ title: 'Het gezin verlaten?', text: 'Je ziet de gedeelde lijst daarna niet meer. Wat op dit apparaat staat, blijft bewaard.', yes: 'Gezin verlaten', danger: true }))) return;
     try {
       await leaveFamily();
       accountChanged();

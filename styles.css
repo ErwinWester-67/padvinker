@@ -1151,8 +1151,24 @@ dialog.like-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-ins
 .shop-tools[hidden] { display: none; }
 .shop-tools .help-btn { font-size: 20px; padding: 4px 8px; }
 
+/* Vraagvenster (js/ask.js) en Klaar met boodschappen: midden in het scherm. bottom telt het
+   schermtoetsenbord mee (--vvh = zichtbare hoogte), zodat het ook bij typen in het midden staat. */
+dialog.ask {
+  position: fixed; inset: 0 0 calc(100% - var(--vvh, 100%)) 0; margin: auto; height: fit-content;
+  width: min(calc(100% - 32px), 420px); max-width: none; box-sizing: border-box;
+  max-height: calc(var(--vvh, 100vh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px);
+  box-shadow: 0 10px 30px rgb(0 0 0 / .25);
+}
+.ask .sheet-body { padding: 18px 16px 14px; overflow-wrap: anywhere; }
+.ask-text { display: flex; flex-direction: column; gap: 8px; }
+.ask-text:empty { display: none; }
+.ask-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
+.ask-field input {
+  padding: 10px 12px; font: inherit; font-size: var(--fs-body); border-radius: 10px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--text);
+}
+.danger-fill { background: #b3261e; border-color: #b3261e; color: #fff; font-weight: 600; }
 /* Klaar met boodschappen (#finish): één vraag, knoppen onder elkaar, plekken ingeklapt. */
-#finish .sheet-body { overflow-y: auto; }
 .finish-line { margin: 0; }
 .finish-actions { display: flex; flex-direction: column; gap: 8px; }
 .finish-actions button:not(.link-btn) { min-height: 48px; }

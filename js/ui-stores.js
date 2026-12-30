@@ -3,6 +3,7 @@
 // Per plek staat ter info welke producten er liggen (eigen plek of geleerd);
 // aanpassen doet de gebruiker per product in Wijzigen of met Verplaatsen.
 import * as m from './model.js';
+import { ask } from './ask.js';
 
 const HERE_MAX = 3; // zoveel namen bij "Hier liggen", de rest als "+N"
 
@@ -42,29 +43,38 @@ export function initStores(ctx) {
   });
 
   // Geleerde volgorde wissen: daarna weer op plek en categorie.
-  $('#learned-clear').addEventListener('click', () => {
+  $('#learned-clear').addEventListener('click', async () => {
     const s = store();
     if (!s) return;
-    if (!confirm(`De volgorde die Padvinker in ${s.name} heeft geleerd van je afvinken, wordt gewist. ${s.name} sorteert dan weer op plek en categorie, en het leren begint opnieuw.\n\nZelf gekozen plekken blijven staan. Doorgaan?`)) return;
-    m.clearLearned(st(), storeId);
+    if (!(await ask({
+      title: 'Geleerde volgorde wissen?',
+      text: `Wat Padvinker in ${s.name} heeft geleerd van je afvinken, wordt gewist. ${s.name} sorteert dan weer op plek en categorie, en het leren begint opnieuw.\n\nZelf gekozen plekken blijven staan.`,
+      yes: 'Volgorde wissen', danger: true,
+    }))) return;
+    m.clearLearned(st(), s.id);
     ctx.changed();
   });
 
   // Alle plekken van producten wissen: elk product in deze winkel weer zonder plek
   // (Padvinker gokt weer via lijkt op en categorie). De plekken zelf en de geleerde
   // volgorde blijven; die laatste heeft een eigen knop hierboven.
-  $('#spots-clear').addEventListener('click', () => {
+  $('#spots-clear').addEventListener('click', async () => {
     const s = store();
     if (!s) return;
     const n = m.spotCount(st(), storeId);
-    if (!confirm(`De plek van ${n} ${n === 1 ? 'product' : 'producten'} in ${s.name} wordt gewist (zelf gekozen of in de winkel vastgelegd). Padvinker gokt de plek dan weer en leert opnieuw.\n\nDe plekken zelf (zoals gangpaden) en de geleerde volgorde blijven staan. Doorgaan?`)) return;
-    m.clearSpots(st(), storeId);
+    if (!(await ask({
+      title: 'Plekken van producten wissen?',
+      text: `De plek van ${n} ${n === 1 ? 'product' : 'producten'} in ${s.name} wordt gewist (zelf gekozen of in de winkel vastgelegd). Padvinker gokt de plek dan weer en leert opnieuw.\n\nDe plekken zelf (zoals gangpaden) en de geleerde volgorde blijven staan.`,
+      yes: 'Plekken wissen', danger: true,
+    }))) return;
+    m.clearSpots(st(), s.id);
     ctx.changed();
   });
 
-  $('#store-delete').addEventListener('click', () => {
-    if (!store() || !confirm(`Winkel "${store().name}" met alle plekken weghalen?`)) return;
-    m.deleteStore(st(), storeId);
+  $('#store-delete').addEventListener('click', async () => {
+    const s = store();
+    if (!s || !(await ask({ title: `${s.name} weghalen?`, text: 'De winkel gaat weg, met alle plekken.', yes: 'Winkel weghalen', danger: true }))) return;
+    m.deleteStore(st(), s.id);
     storeId = null;
     ctx.changed();
   });
@@ -161,7 +171,12 @@ export function initStores(ctx) {
         }),
         h('button', {
           type: 'button', class: 'icon-btn', title: 'Plek weghalen', 'aria-label': `Plek weghalen: ${spot.name}`,
-          onclick: () => { if (confirm(`Plek "${spot.name}" weghalen?\n\nProducten van deze plek worden losgekoppeld. Wat Padvinker al heeft geleerd van je afvinken, blijft staan.`)) { m.removeSpot(st(), storeId, spot.id); ctx.changed(); } },
+          onclick: async () => {
+            const sid = storeId; // de winkel van nu, ook als er tijdens de vraag iets binnenkomt
+            if (!(await ask({ title: `${spot.name} weghalen?`, text: 'Producten van deze plek worden losgekoppeld. Wat Padvinker al heeft geleerd van je afvinken, blijft staan.', yes: 'Plek weghalen', danger: true }))) return;
+            m.removeSpot(st(), sid, spot.id);
+            ctx.changed();
+          },
         }, '✕')),
       h('p', { class: 'hint spot-here', title: names.join(', ') }, hereText(names)));
     return li;

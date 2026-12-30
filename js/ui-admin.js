@@ -12,6 +12,7 @@
 import { getBackend, makeLink } from './settings.js';
 import { createHousehold, adminHouseholds, ownerPassword, usageInfo, deleteHousehold } from './account.js';
 import { getHousehold } from './sync.js';
+import { ask } from './ask.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -170,7 +171,7 @@ export function initAdmin() {
   }
 
   async function tempPassword(r) {
-    if (!confirm(`Tijdelijk wachtwoord maken voor ${r.owner_email} (${r.name})? Het huidige wachtwoord vervalt.`)) return;
+    if (!(await ask({ title: 'Tijdelijk wachtwoord maken?', text: `Voor ${r.owner_email} (${r.name}). Het huidige wachtwoord vervalt.`, yes: 'Wachtwoord maken' }))) return;
     try {
       const pw = await ownerPassword(r.id);
       msg(`Tijdelijk wachtwoord voor ${r.owner_email}: ${pw}\nGeef het door (bijv. telefonisch) en vraag het gezinshoofd het daarna te wijzigen via Account → Wachtwoord wijzigen.`, 'ok');
@@ -178,8 +179,12 @@ export function initAdmin() {
   }
 
   async function remove(r) {
-    const typed = prompt(`Gezin "${r.name}" verwijderen? Dit wist de lijst, alle foto's, de uitnodigingen en de accounts van alle leden. Dit kun je niet ongedaan maken.\n\nTyp de gezinsnaam om te bevestigen: ${r.name}`);
-    if (typed == null) return;
+    const typed = await ask({
+      title: `Gezin "${r.name}" verwijderen?`,
+      text: "Dit wist de lijst, alle foto's, de uitnodigingen en de accounts van alle leden. Dit kun je niet ongedaan maken.",
+      yes: 'Gezin verwijderen', danger: true, input: { label: `Typ ter bevestiging: ${r.name}` },
+    });
+    if (typeof typed !== 'string') return; // Annuleren of Esc
     if (typed.trim().toLowerCase() !== r.name.trim().toLowerCase()) { msg('Niet verwijderd: de gezinsnaam klopte niet.', 'error'); return; }
     msg('Bezig met verwijderen…');
     try {
