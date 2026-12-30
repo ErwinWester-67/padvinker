@@ -629,8 +629,10 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeStore
 // of je ongeveer in de looproute afvinkte. Pas hierna worden volgorde, plekken en
 // "× gekocht" verwerkt (m.finishShopping). Vastgelegde plekken staan ingeklapt eronder.
 // inShop = geopend vanuit Winkelen: dan ook tonen wat je niet haalde.
-// Geeft { learn, skipSpots }, 'busy' (Nog bezig) of null (Esc of ernaast getikt).
-function askFinish(inShop) {
+// leaving = geopend door een tik op Lijst maken: de knop om niet af te ronden zegt dan waar je
+// heen gaat. Anders blijf je waar je bent en heet hij Nog bezig (1.19.2).
+// Geeft { learn, skipSpots }, 'busy' (Nog bezig / Later afronden) of null (Esc of ernaast getikt).
+function askFinish(inShop, leaving) {
   const dlg = $('#finish');
   const items = m.listItems(state);
   const got = items.filter((i) => i.checked);
@@ -643,6 +645,7 @@ function askFinish(inShop) {
   const ask = got.filter((i) => i.learn).length > 1;
   $('#finish-ask').hidden = !ask;
   $('#finish-no').hidden = !ask;
+  $('#finish-busy').textContent = leaving ? 'Later afronden, naar Lijst maken' : 'Nog bezig';
   $('#finish-yes').textContent = ask ? 'Ja, onthoud de volgorde' : 'Klaar';
   // Vastgelegde plekken, per winkel en plek, met een vinkje per product.
   const groups = m.listStores(state).flatMap((s) => s.spots.map((sp) => [sp, got.filter((i) => i.storeId === s.id && i.spotId === sp.id)])).filter(([, is]) => is.length);
@@ -670,8 +673,8 @@ function askFinish(inShop) {
 }
 
 // Vragen en verwerken. Geeft 'done', 'busy' of null (zie askFinish).
-async function finishFlow(inShop) {
-  const answer = await askFinish(inShop);
+async function finishFlow(inShop, leaving = false) {
+  const answer = await askFinish(inShop, leaving);
   if (!answer || answer === 'busy') return answer;
   const got = basketItems();
   const storeId = got.at(-1)?.storeId || shopStoreId();
@@ -693,10 +696,11 @@ async function finishFlow(inShop) {
 $('#shop-done').addEventListener('click', () => finishFlow(true));
 
 // Van Winkelen naar Lijst maken met iets in je mandje: vragen of je klaar bent, één keer per
-// bezoek. Nog bezig = gewoon door naar Lijst maken; Esc of ernaast tikken = blijven.
+// bezoek. Later afronden = gewoon door naar Lijst maken; Esc of ernaast tikken = blijven.
+// Naar Instellingen (⚙) vraagt hij niets: Terug brengt je daar altijd weer in Winkelen.
 async function leaveShop() {
   if (visit && !visit.asked && basketItems().length) {
-    const answer = await finishFlow(true);
+    const answer = await finishFlow(true, true);
     if (!answer) return;
     if (visit) visit.asked = true;
   }
