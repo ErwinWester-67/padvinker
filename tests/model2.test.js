@@ -608,7 +608,7 @@ test('spotOrderGroups: plekken in volgorde van de winkel, dan categorie-gokken, 
   assert.deepEqual(seq, ['Groente:Appels', 'Kaas:Gouda', 'Kaas (gok):Feta kaas blokje', 'Vis (gok):Makreel', 'Zonder plek:Raar ding']);
 });
 
-test('clearList en restoreItems: lijst leeg, Terugzetten geeft dezelfde items', () => {
+test('clearList en restoreItems: nog te halen weg, mandje blijft, Terugzetten geeft dezelfde items', () => {
   const s = m.newState();
   const a = m.addProduct(s, { name: 'Melk' });
   const b = m.addProduct(s, { name: 'Brood' });
@@ -616,8 +616,8 @@ test('clearList en restoreItems: lijst leeg, Terugzetten geeft dezelfde items', 
   const ib = m.addToList(s, b.id);
   m.setChecked(s, ib.id, true);
   const gone = m.clearList(s, 100);
-  assert.equal(m.listItems(s).length, 0);
-  assert.equal(gone.length, 2);
+  assert.deepEqual(m.listItems(s).map((i) => i.id), [ib.id], 'het afgevinkte item blijft in het mandje');
+  assert.deepEqual(gone.map((i) => i.id), [ia.id]);
   assert.equal(s.list[ia.id].deleted, true, 'zacht verwijderd, voor sync');
   m.restoreItems(s, gone, 200);
   const back = m.listItems(s);
@@ -625,7 +625,7 @@ test('clearList en restoreItems: lijst leeg, Terugzetten geeft dezelfde items', 
   assert.equal(back.find((i) => i.id === ia.id).qty, '2');
   assert.equal(back.find((i) => i.id === ib.id).checked, true);
   assert.equal(s.list[ia.id].updatedAt, 200);
-  assert.equal(s.products[b.id].useCount, 1, 'leegmaken laat useCount staan');
+  assert.equal(s.products[b.id].useCount, 1, 'wissen laat useCount staan');
 });
 
 test('shopBlocks: blok per plek; gok via plek bij die plek (of eigen ?-blok); categorie-gok eigen blok; Zonder plek apart', () => {

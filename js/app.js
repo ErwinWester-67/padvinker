@@ -511,7 +511,8 @@ function moveSelected(targetId) {
   visit.moving = null;
   changed();
 }
-$('#move-start').addEventListener('click', () => { if (visit) { visit.moving = new Set(); render(); } });
+// Verplaatsen opent het mandje als het dichtgeklapt is: je moet er producten in aantikken.
+$('#move-start').addEventListener('click', () => { if (visit) { visit.moving = new Set(); openBox('#basket-wrap'); render(); } });
 $('#move-cancel').addEventListener('click', () => { if (visit) { visit.moving = null; render(); } });
 $('#move-go').addEventListener('click', () => {
   if (visit?.moving?.size && $('#move-to').value) moveSelected($('#move-to').value);
@@ -861,14 +862,19 @@ for (const b of document.querySelectorAll('.list-sort button')) {
   b.addEventListener('click', () => { localStorage.setItem(SORT_KEY, b.dataset.sort); render(); });
 }
 
-// Winkelen → Leegmaken: de hele lijst (ook het mandje) weg, na een vraag, met
-// Terugzetten (zelfde items, hoeveelheden en vinkjes; m.clearList/restoreItems).
+// Winkelen → Wissen: alles wat je nog moet halen van de lijst, na een vraag, met Terugzetten
+// (zelfde items en hoeveelheden; m.clearList/restoreItems). Het mandje blijft staan (1.17.1):
+// de knop staat direct achter "Nog te halen (2)" en slaat dus alleen op die producten.
 $('#list-clear').addEventListener('click', () => {
-  const n = m.listItems(state).length;
-  if (!n || !confirm(`Alle ${n} ${n === 1 ? 'product' : 'producten'} van de lijst halen? Ook wat in je mandje zit.`)) return;
+  const items = m.listItems(state);
+  const n = items.filter((i) => !i.checked).length;
+  if (!n) return;
+  const what = n === 1 ? 'Het product dat je nog moet halen' : `De ${n} producten die je nog moet halen`;
+  const basket = items.length > n ? ' Wat in je mandje zit, blijft staan.' : '';
+  if (!confirm(`${what} van je lijst halen?${basket}`)) return;
   const gone = m.clearList(state);
   changed();
-  showToast('Lijst leeggemaakt.', 'Terugzetten', () => { m.restoreItems(state, gone); changed(); });
+  showToast('Nog te halen is gewist.', 'Terugzetten', () => { m.restoreItems(state, gone); changed(); });
 });
 
 function renderShop() {
@@ -882,7 +888,7 @@ function renderShop() {
   const done = m.sortByName(items.filter((i) => i.checked));
   $('#shop-empty').hidden = !storeId || open.length > 0;
   $('#shop-count').textContent = open.length ? `(${open.length})` : '';
-  $('#list-clear').hidden = items.length === 0; // Leegmaken: alleen als er iets op de lijst staat
+  $('#list-clear').hidden = open.length === 0; // Wissen: alleen als er nog iets te halen is
   // Weergave: knoppen ▦/☰ bijwerken, en lijst én mandje in de gekozen vorm tekenen.
   const asList = shopView() === 'list';
   for (const b of document.querySelectorAll('#shop-view button')) {
@@ -1544,7 +1550,9 @@ placeBar();
 // Elk paneel en elke groep in Instellingen met een kop is inklapbaar, behalve
 // met class "fixed" (Nog te halen). Kop zonder knop? Dan maakt dit hem: de
 // tekst van de kop wordt een knop met pijltje, de rest gaat in .panel-body.
-// Een uitleg (.panel-hint) blijft in de kop; .keep-open blijft altijd zichtbaar.
+// Een uitleg (.panel-hint) en knoppen (Verplaatsen…) blijven los in de kop, naast de
+// inklapknop: een knop ín die knop zou bij elke tik ook het paneel in- of uitklappen.
+// .keep-open blijft altijd zichtbaar.
 const COLLAPSE_KEY = `${KEY}collapsed.`;
 function makeCollapsible(box) {
   const title = box.querySelector(':scope > .panel-title, :scope > .group-title');
@@ -1553,7 +1561,7 @@ function makeCollapsible(box) {
   if (!title.querySelector('.panel-toggle')) {
     const btn = h('button', { type: 'button', class: 'panel-toggle', 'aria-expanded': 'true' },
       h('span', { class: 'chev', 'aria-hidden': 'true' }));
-    btn.append(...[...title.childNodes].filter((n) => !n.classList?.contains('panel-hint')));
+    btn.append(...[...title.childNodes].filter((n) => !n.matches?.('.panel-hint, button')));
     title.prepend(btn);
   }
   if (!box.querySelector(':scope > .panel-body')) {

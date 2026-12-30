@@ -907,6 +907,9 @@ body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
   border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 2px 10px rgb(0 0 0 / .12);
 }
 .mini-head { display: flex; flex-direction: column; margin: 0; padding: 0 8px 0 32px; font-size: var(--fs-body); line-height: 28px; }
+/* Smal scherm: het lipje toont "Lijst" en het aantal al, dus die regel vervalt (1.17.1).
+   Vanaf 700px is er geen lipje en staat hij er wel (zie de @media verderop). */
+.mini-head > span:first-child { display: none; }
 .mini-n { color: var(--brand-text); }
 .mini-route { font-size: var(--fs-small); font-weight: 400; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini-route:empty::before { content: "\00a0"; }
@@ -955,7 +958,7 @@ body.mini-open .mini-scrim { display: block; }
 .mini-tab {
   position: fixed; z-index: 9; right: 0; top: var(--mini-top); height: calc(var(--sr-h, 56px) + 16px); width: 36px; padding: 5px 0;
   display: flex; align-items: center; justify-content: center; gap: 2px; writing-mode: vertical-rl;
-  border: 1px solid var(--line); border-right: 0; border-top: 0; border-radius: 0 0 0 10px; background: var(--card);
+  border: 1px solid var(--line); border-right: 0; border-radius: 10px 0 0 10px; background: var(--card);
   border-left: 4px solid var(--brand); color: var(--brand-text); font: inherit; font-weight: 700; font-size: 13px; line-height: 1;
   box-shadow: -2px 2px 8px rgb(0 0 0 / .15); cursor: pointer; transition: transform .2s ease;
 }
@@ -980,6 +983,7 @@ body.mini-open .mini-tab { z-index: 32; transform: translateX(calc(1px - var(--m
     margin-top: calc(0px - var(--st-h, 72px) - var(--gap)); border-radius: 0 0 12px 12px;
     transform: none; visibility: visible; transition: none;
   }
+  .mini-head > span:first-child { display: inline; }
   .mini-tab, .mini-scrim, body.mini-open .mini-scrim { display: none; }
 }
 /* Hoeveelheid: compacte kaart bovenaan, over het zoekveld heen (openQtyDialog). */
@@ -1198,8 +1202,8 @@ dialog.products-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area
 .dup-side .name { display: flex; flex-direction: column; min-width: 0; }
 .dup-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 32px; }
 
-/* Winkelen: "Leegmaken" rechts in de kop van Nog te halen. */
-.panel-title .list-clear { margin-left: auto; font-weight: 400; }
+/* Winkelen: "Wissen" direct achter "Nog te halen (2)". */
+.panel-title .list-clear { margin-left: 4px; font-weight: 400; }
 .panel-title:has(.list-clear) { display: flex; align-items: center; gap: 6px; }
 
 /* ---------- Wijzigen: kaart in de stijl van de hoeveelheid-kaart (1.6.5.1) ----------
@@ -1263,7 +1267,6 @@ dialog.edit-card {
    lichter, naam doorgestreept, ✓ in limoen. Lang indrukken = Wijzigen (shopRow). */
 #view-shop .panel { background: none; border: 0; box-shadow: none; padding: 0; gap: 8px; }
 #view-shop .panel-title { border: 0; padding: 0 2px; align-items: center; }
-#view-shop .list-clear { margin-left: auto; }
 .shop-tiles { margin: 0; }
 .shop-tile { margin: 0; }
 .shop-tile .tile-text { font-weight: 600; }

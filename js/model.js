@@ -587,12 +587,12 @@ export function clearChecked(state, t = Date.now()) {
   for (const i of live(state.list)) if (i.checked) removeItem(state, i.id, t);
 }
 
-// De hele lijst leegmaken (Winkelen → Leegmaken): alle levende items zacht
-// verwijderd (deleted: true, zodat sync het verwijderen doorgeeft). Geeft kopieën
-// van de items terug, voor Terugzetten (restoreItems). useCount blijft staan:
-// leegmaken is niet "niet gekocht".
+// Nog te halen wissen (Winkelen → Wissen): alle items die nog niet in het mandje zitten
+// zacht verwijderd (deleted: true, zodat sync het verwijderen doorgeeft). Afgevinkte items
+// blijven staan (1.17.1). Geeft kopieën van de gewiste items terug, voor Terugzetten
+// (restoreItems). useCount blijft staan: wissen is niet "niet gekocht".
 export function clearList(state, t = Date.now()) {
-  const gone = live(state.list).map((i) => ({ ...i }));
+  const gone = live(state.list).filter((i) => !i.checked).map((i) => ({ ...i }));
   for (const i of gone) removeItem(state, i.id, t);
   return gone;
 }
