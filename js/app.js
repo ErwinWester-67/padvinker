@@ -24,6 +24,7 @@ import { fotoTelling, fotoMapVol } from './account.js';
 import { parsePages, parseLine } from './import.js';
 import { matchRow, searchKnown, candidates, vegaExtra, doubtOf } from './match.js';
 import { loadState, saveState, getImage, putImage, deleteImage, resizeImage } from './store-local.js';
+import { withoutBlackEdge } from './photo-bg.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -100,7 +101,8 @@ async function imageUrl(id) {
   if (!urlCache.has(id)) {
     const blob = await photos.get(id);
     if (!blob) return null;            // (nog) niet beschikbaar: later opnieuw proberen
-    if (!urlCache.has(id)) urlCache.set(id, URL.createObjectURL(blob));
+    const shown = await withoutBlackEdge(blob); // oude foto's: zwarte rand wit (alleen bij het tonen)
+    if (!urlCache.has(id)) urlCache.set(id, URL.createObjectURL(shown));
   }
   return urlCache.get(id);
 }
@@ -751,15 +753,29 @@ function shopItemAttrs(item, cls) {
 // "net vastgelegd": in je mandje, met een plek die je in dit bezoek hebt vastgelegd.
 const justSetEl = (item) => (item.checked && justSet(item.productId) ? h('span', { class: 'tile-note' }, 'net vastgelegd') : null);
 
-// Eén regel van het klassieke lijstje in Winkelen: rondje (✓ = in je mandje), naam en
-// rechts de hoeveelheid. Geen foto.
+// Hoeveelheid in het lijstje: alleen een getal krijgt een × ("2" → "2×"), tekst zoals
+// "500 gram" blijft gelijk. Alleen voor het tonen; het bewaarde gegeven wijzigt niet.
+const lineQty = (qty) => (/^\d+$/.test(String(qty).trim()) ? `${String(qty).trim()}×` : qty);
+
+// Eén regel van het klassieke lijstje in Winkelen: rondje (✓ = in je mandje), miniatuur
+// (eigen foto, anders het gidsplaatje, anders lege ruimte), naam en direct daarachter de
+// hoeveelheid. Een tik op de miniatuur vinkt gewoon af: vergroten zou je hier, zo dicht bij
+// het rondje, te snel per ongeluk doen (daarom .line-photo en niet .tile-photo-wrap).
 function shopLine(item) {
   const { showCheck, attrs } = shopItemAttrs(item, 'shop-line');
+  const img = h('img', { alt: '' });
+  const photo = h('span', { class: 'line-photo' }, img); // nooit hidden: de lege ruimte houdt de namen recht
   const line = h('li', attrs,
     h('span', { class: 'check', 'aria-hidden': 'true' }, showCheck ? '✓' : ''),
+    photo,
     h('span', { class: 'line-name' }, h('span', { class: 'name-text' }, item.product.name)),
-    justSetEl(item),
-    item.qty ? h('span', { class: 'line-qty' }, item.qty) : null);
+    item.qty ? h('span', { class: 'line-qty' }, lineQty(item.qty)) : null,
+    justSetEl(item));
+  if (item.product.imageId) {
+    imageUrl(item.product.imageId).then((url) => {
+      if (url) { img.src = url; img.dataset.own = '1'; }
+    });
+  } else gidsFoto(item.product, img, photo, line, null);
   longPress(line, () => editProduct(item.productId));
   return line;
 }

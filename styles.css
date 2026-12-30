@@ -804,9 +804,10 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
   -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
 .tile:active { transform: scale(.98); }
-/* Foto onder de naam (.tile-photo-wrap); bij een product op de lijst staat het ✓
+/* Foto linksonder in de tegel (.tile-photo-wrap, margin-top: auto), ook als de naam kort is;
+   order: "net vastgelegd" (.tile-note) komt erboven en de hoeveelheid erna. Bij een product op de lijst staat het ✓
    als rondje rechtsboven óp de foto, zodat de naam de volle breedte houdt. */
-.tile-photo-wrap { position: relative; align-self: flex-start; display: block; }
+.tile-photo-wrap { position: relative; align-self: flex-start; display: block; order: 1; margin-top: auto; }
 .tile-photo-wrap[hidden] { display: none; }
 .tile-photo { display: block; width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
 .tile-photo-wrap.gids .tile-photo { object-fit: contain; border-radius: 0; } /* doorzichtig productplaatje uit de gids */
@@ -822,7 +823,13 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
   position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%;
   background: var(--cat); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 14px;
 }
-.tile .qty-pill { align-self: flex-start; margin-top: auto; }
+.tile .qty-pill { align-self: flex-start; margin-top: auto; order: 2; }
+/* Met foto ligt de hoeveelheid linksonder óp de foto (Erwin, 1.15.0): zo verspringt de foto
+   niet als je de tegel aantikt. Lange tekst wordt afgekapt met "…". */
+.tile.has-photo .qty-pill {
+  position: absolute; left: 10px; bottom: 8px; z-index: 1; max-width: calc(100% - 18px);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .qty-pill.set { font-weight: 600; }
 /* Melding boven de tegels als de gekozen groep treffers verbergt ("Toon alles"). */
 .group-note {
@@ -904,11 +911,14 @@ body.mini-open .mini-list { transform: none; visibility: visible; }
 .mini-scrim { position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / .25); display: none; touch-action: none; }
 body.mini-open .mini-scrim { display: block; }
 .mini-tab {
-  position: fixed; z-index: 9; right: 0; top: 55%; padding: 12px 6px; writing-mode: vertical-rl;
+  /* Bovenaan naast de eerste rij tegels; 54px lager dan het zoekgedeelte, zodat het ✓ vrij blijft. */
+  position: fixed; z-index: 9; right: 0; top: calc(var(--tb-h, 64px) + var(--st-h, 120px) + 54px); padding: 12px 6px; writing-mode: vertical-rl;
   border: 1px solid var(--line); border-right: 0; border-radius: 10px 0 0 10px; background: var(--card);
   border-left: 4px solid var(--brand); color: var(--brand-text); font: inherit; font-weight: 700; font-size: var(--fs-small);
   box-shadow: -2px 2px 8px rgb(0 0 0 / .15); cursor: pointer;
 }
+/* Staat het kopje "Vaak gekocht" boven de tegels, dan beginnen die lager: lipje schuift mee. */
+body:has(#search-home:not([hidden])) .mini-tab { top: calc(var(--tb-h, 64px) + var(--st-h, 120px) + 100px); }
 #mini-tab-n:not(:empty) { margin-top: 4px; padding: 4px 2px; border-radius: 8px; background: var(--brand); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .mini-list { transition: none; } }
 /* Breed scherm (700px+): de minilijst is een vaste kolom rechts, plakt onder het
@@ -1309,7 +1319,8 @@ body[data-view="settings"]::before {
    je in de winkel goed kunt tikken. Elke regel heeft zijn eigen lijn (geen vast patroon
    op de achtergrond), dus een lange naam past gewoon over twee regels. */
 #shop-panel .list-sort-row { gap: 8px; }
-#shop-panel .list-sort { flex: 1; width: auto; min-width: 0; }
+#shop-panel .list-sort { flex: 0 1 auto; width: auto; min-width: 0; } /* zo breed als nodig, ▦/☰ er direct naast */
+#shop-panel .list-sort button { padding: 6px 14px; }
 .list-sort-row .shop-view { flex: none; width: auto; }
 .list-sort-row .shop-view button { flex: none; width: 44px; display: grid; place-items: center; padding: 6px 0; }
 .shop-view svg { display: block; width: 20px; height: 20px; }
@@ -1328,8 +1339,20 @@ body[data-view="settings"]::before {
 }
 .shop-block:last-child .shop-line:last-child, #basket .shop-line:last-child { border-bottom: 0; }
 .shop-line .check { width: 26px; height: 26px; margin-right: 12px; }
-.line-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.line-qty { flex: none; max-width: 45%; text-align: right; overflow-wrap: anywhere; font-size: var(--fs-small); color: var(--muted); }
+/* Miniatuur tussen rondje en naam. Zonder plaatje blijft de ruimte leeg, zodat alle namen recht onder elkaar staan. */
+.line-photo { flex: none; display: block; width: 32px; height: 32px; }
+.line-photo img:not([src]) { visibility: hidden; }
+.line-photo img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
+.line-photo.gids img { object-fit: contain; border-radius: 0; }
+.shop-line.checked .line-photo { opacity: .5; }
+/* De hoeveelheid staat direct achter de naam, als pilletje: op een groot scherm hoef je
+   dan niet de hele regel over te kijken. */
+.line-name { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.line-qty {
+  flex: none; max-width: 45%; padding: 2px 10px; border-radius: 999px; overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--shop) 14%, var(--card)); font-size: var(--fs-small); font-weight: 700; color: var(--text);
+}
+.shop-line.checked .line-qty { color: var(--muted); }
 .shop-line.checked .line-name { color: var(--muted); }
 .shop-line.picked { outline: 2px solid var(--shop-text); outline-offset: -2px; }
 @media (hover: hover) { .shop-line:hover { background: color-mix(in srgb, var(--shop) 8%, transparent); } }
@@ -1419,6 +1442,11 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
 }
 /* Eigen foto in een tegel: tik = groot (openTilePhoto in app.js) */
 .tile-photo[data-own="1"] { cursor: zoom-in; }
+/* Wit in een eigen foto neemt de kleur van de tegel of regel aan (ook als die getint is).
+   Niet in de donkere weergave: daar zou de hele foto bijna zwart worden. */
+@media not all and (prefers-color-scheme: dark) {
+  .tile-photo[data-own="1"], .line-photo img[data-own="1"] { mix-blend-mode: multiply; }
+}
 
 /* ---------- Rustigere UI (1.11.0, aangepast in 1.11.1) ----------
    De schermen houden hun eigen kleur (Zoeken pruim, Winkelen groen, Instellingen

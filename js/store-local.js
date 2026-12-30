@@ -70,13 +70,17 @@ export const deleteImage = (id) => tx('images', 'readwrite', (s) => s.delete(id)
 
 // Verklein een foto tot maximaal `max` px aan de lange kant, als JPEG (320 px, kwaliteit 0,7:
 // ca. 15-30 KB; genoeg voor een tegel en klein voor opslag en synchroniseren).
+// Eerst wit vullen: JPEG kent geen doorzichtigheid, zonder wit wordt die achtergrond zwart.
 export async function resizeImage(file, max = 320, quality = 0.7) {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close?.();
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
 }
