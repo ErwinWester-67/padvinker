@@ -30,11 +30,13 @@ export function initStores(ctx) {
     const input = $('#store-new');
     const name = input.value.trim();
     if (!name) return;
-    storeId = m.addStore(st(), name).id;
+    const id = m.addStore(st(), name).id;
     input.value = '';
     adding = false;
+    // Eerst kiezen, dan pas changed(): dat tekent opnieuw en neemt de gekozen winkel over.
+    // Andersom bleef de oude winkel gekozen en kwamen nieuwe plekken daar terecht (1.19.1).
+    ctx.setStoreId(id);
     ctx.changed();
-    ctx.setStoreId(storeId);
   });
 
   nameInput.addEventListener('change', () => {
