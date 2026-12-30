@@ -184,7 +184,7 @@ function showView(name) {
   if (name !== 'settings') $('#settings-home').hidden = true; // alleen op een onderdeel van Instellingen
   updateSwitchRow();
   document.body.classList.remove('has-bottom-bar'); // renderShop zet hem weer aan in Winkelen
-  document.body.classList.remove('mini-open'); // ingeschoven minilijst dicht bij elk ander scherm
+  setMini(false); // ingeschoven minilijst dicht bij elk ander scherm
   storeMenuOpen = false; // winkellijstje dicht
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
   if (name === 'shop') startShopVisit();
@@ -1398,9 +1398,16 @@ function renderMiniList() {
   }
   renderSortBars();
 }
-// Telefoon: lipje opent/sluit het paneel; tik ernaast sluit het.
-$('#mini-tab').addEventListener('click', () => document.body.classList.toggle('mini-open'));
-$('#mini-scrim').addEventListener('click', () => document.body.classList.remove('mini-open'));
+// Telefoon: minilijst open of dicht. body.mini-open schuift paneel en lipje samen (styles.css);
+// label en aria-expanded vertellen een schermlezer wat het lipje doet.
+function setMini(open) {
+  document.body.classList.toggle('mini-open', open);
+  $('#mini-tab').setAttribute('aria-expanded', String(open));
+  $('#mini-tab').setAttribute('aria-label', open ? 'Lijst sluiten' : 'Lijst tonen');
+}
+// Het lipje opent en sluit; een tik naast het paneel sluit ook.
+$('#mini-tab').addEventListener('click', () => setMini(!document.body.classList.contains('mini-open')));
+$('#mini-scrim').addEventListener('click', () => setMini(false));
 // Telefoon, lijstje open: op en neer vegen in het lijstje scrollt alleen het lijstje.
 // overscroll-behavior: contain (styles.css) helpt alleen zolang het lijstje zelf kan
 // scrollen; past het helemaal, of sta je al bovenaan/onderaan, dan schuift de browser
