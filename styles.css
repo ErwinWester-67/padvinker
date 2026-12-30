@@ -21,6 +21,9 @@
   --topbar: var(--brand);
   --view-text: var(--brand-text);
   --tint: var(--bg);
+  /* Vaste maten (1.16.0): ruimte tussen tegels, strook, kolom en zoekveld; en de zijkant van Zoeken */
+  --gap: 8px;
+  --edge: 12px;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -741,22 +744,30 @@ body.guide-open { overflow: hidden; }   /* de app eronder scrolt niet mee */
    krijgt de pagina onderaan extra ruimte (--kb: wat het toetsenbord bedekt, uit
    placeBar in app.js), zodat ook de laatste treffer erboven te zien is. */
 body[data-view="compose"] .tagline { display: none; }
+/* Geen lege strook boven het zoekveld: het zit meteen vast, zodat veld, lipje en minilijst
+   altijd op dezelfde hoogte staan, ook bij scrollen (--mini-top hieronder). */
+body[data-view="compose"] main { padding-top: 0; }
 body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
 .search-top {
-  position: sticky; top: var(--tb-h, 64px); z-index: 8; margin: 0 -12px 8px; padding: 10px 12px 6px;
+  position: sticky; top: var(--tb-h, 64px); z-index: 8; margin: 0 calc(-1 * var(--edge)) var(--gap); padding: 10px var(--edge) 6px;
   background: var(--tint); box-shadow: 0 6px 10px -8px rgb(0 0 0 / .25);
 }
 .search-top .search { margin: 0; }
-/* Zoekveld + Winkelen in één rij, even hoog (54px). Het veld krijgt de rest van de breedte. */
-.search-row { display: flex; gap: 8px; align-items: stretch; }
+/* Rechts ruimte voor het lipje "Lijst" (.mini-tab, 36px); op een breed scherm niet nodig. */
+.search-row { display: flex; gap: var(--gap); align-items: stretch; padding-right: calc(36px + var(--gap) - var(--edge)); }
 .search-row .search { flex: 1; min-width: 0; }
-body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px; }
 .search-top .search input { font-size: 20px; min-height: 54px; }  /* groot, niet te groot; >=16px: geen inzoomen op iPhone */
 .search-top .search-clear { top: 9px; }
+/* Regel met de categorieën (schuiven opzij) en rechts, op een vaste plek, "Meer tonen (n)".
+   Op een smal scherm staat er alleen "Meer (n)". */
+.band-row { display: flex; align-items: center; gap: var(--gap); }
+.band-row .more-btn { flex: none; margin-top: 8px; white-space: nowrap; }
+@media (max-width: 699px) { .more-long { display: none; } }
 /* Categoriebalk: altijd één regel van vaste hoogte (ook met alleen "Treffers in:"),
    zodat de tegels nooit verspringen. Past het niet, dan opzij vegen (geen scrollbalk);
    de rand vervaagt aan de kant waar nog chips staan (fade-l/fade-r, updateBandFade). */
 .filter-chips {
+  flex: 1 1 auto; min-width: 0;
   display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; margin-top: 8px; min-height: 30px;
   overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
 }
@@ -771,14 +782,17 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
 .filter-label { flex: none; font-size: var(--fs-small); color: var(--muted); }
 .chip-n { margin-left: 6px; font-weight: 700; opacity: .75; }
 /* Begin: vaak gekocht */
-.home-title { font-size: var(--fs-head); margin: 14px 0 8px; color: var(--view-text); }
+.home-title { font-size: var(--fs-head); margin: 0 0 12px; color: var(--view-text); line-height: 1.4; }
 /* ▸-regels: de categorie of plek zelf */
 /* Producttegels: aantal per rij volgt de schermbreedte (min 150px: 2 op een telefoon).
    --cat = kleur van de kleurgroep (catColor in categories.js), gezet per tegel. */
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--gap); }
+/* Smalle telefoon (360px en kleiner): op Zoeken, naast de strook, pasten net geen twee tegels van
+   130px naast elkaar. Iets smaller, zodat het er ook daar twee zijn. */
+@media (max-width: 374px) { .search-main .tiles { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); } }
 /* Strook links (kleurgroepen) naast de tegels. De strook plakt onder het vaste
    bovenstuk (--st-h, gemeten in app.js) en scrolt zelf als hij niet past (toetsenbord). */
-.search-body { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: start; }
+.search-body { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--gap); align-items: start; }
 .group-rail {
   position: sticky; top: calc(var(--tb-h, 64px) + var(--st-h, 120px) + 4px); display: flex; flex-direction: column; gap: 4px;
   max-height: calc(var(--vvh, 100vh) - var(--tb-h, 64px) - var(--st-h, 120px) - 8px); overflow-y: auto; scrollbar-width: none; padding-bottom: 8px;
@@ -799,15 +813,16 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
 }
 .tile {
   position: relative; display: flex; flex-direction: column; justify-content: flex-start; gap: 6px;
-  min-height: 96px; padding: 10px 10px 10px 12px; border: 1px solid var(--line); border-left: 7px solid var(--cat, var(--line));
-  border-radius: 12px; background: var(--card); color: var(--text); cursor: pointer; user-select: none;
+  /* Alle tegels even hoog (1.16.0, Erwin): 2 regels naam (2 × 1.25em) + plaatje 56px + randen.
+     Het plaatje begint dus bij de derde regel; een derde regel loopt eroverheen (.tile-text). */
+  height: calc(2.5em + 80px); --tile-bg: var(--card); padding: 10px 10px 10px 12px; border: 1px solid var(--line); border-left: 7px solid var(--cat, var(--line));
+  border-radius: 12px; background: var(--tile-bg); color: var(--text); cursor: pointer; user-select: none;
   -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
 .tile:active { transform: scale(.98); }
-/* Foto linksonder in de tegel (.tile-photo-wrap, margin-top: auto), ook als de naam kort is;
-   order: "net vastgelegd" (.tile-note) komt erboven en de hoeveelheid erna. Bij een product op de lijst staat het ✓
+/* Foto altijd linksonder in de tegel (.tile-photo-wrap). Bij een product op de lijst staat het ✓
    als rondje rechtsboven óp de foto, zodat de naam de volle breedte houdt. */
-.tile-photo-wrap { position: relative; align-self: flex-start; display: block; order: 1; margin-top: auto; }
+.tile-photo-wrap { position: absolute; left: 12px; bottom: 10px; display: block; }
 .tile-photo-wrap[hidden] { display: none; }
 .tile-photo { display: block; width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
 .tile-photo-wrap.gids .tile-photo { object-fit: contain; border-radius: 0; } /* doorzichtig productplaatje uit de gids */
@@ -816,20 +831,29 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
    in een woord zonder teken. Ruimte rechts voor het ✓ alleen als het product op de lijst staat en er geen foto is (dan heeft de tekst de volle breedte). */
 .tile-text { font-weight: 600; line-height: 1.25; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* Ondertitel-effect: de naam ligt boven het plaatje, met een zacht randje in de kleur van de
+   tegel (--tile-bg), zodat de derde regel leesbaar blijft. Zuinig: alleen op tegels met een
+   plaatje, en text-shadow wordt één keer samen met de letters getekend (geen filter, geen JS).
+   margin/padding: ruimte voor het randje, dat anders door overflow: hidden wordt afgesneden. */
+.tile.has-photo .tile-text {
+  position: relative; z-index: 1; margin: 0 -3px; padding: 0 3px 1px;
+  text-shadow: 1px 1px 1px var(--tile-bg), -1px 1px 1px var(--tile-bg), 1px -1px 1px var(--tile-bg),
+    -1px -1px 1px var(--tile-bg), 0 0 2px var(--tile-bg), 0 0 3px var(--tile-bg), 0 0 5px var(--tile-bg);
+}
 .tile.on:not(.has-photo) .tile-text { padding-right: 22px; } /* met foto staat ✓ naast de foto */
 /* Op de lijst: tint in de categoriekleur, ✓ rechtsboven, hoeveel-pil onderaan. */
-.tile.on { background: color-mix(in srgb, var(--cat) 18%, var(--card)); border-color: var(--cat); }
+.tile.on { --tile-bg: color-mix(in srgb, var(--cat) 18%, var(--card)); border-color: var(--cat); }
 .tile-check {
   position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%;
   background: var(--cat); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 14px;
 }
-.tile .qty-pill { align-self: flex-start; margin-top: auto; order: 2; }
-/* Met foto ligt de hoeveelheid linksonder óp de foto (Erwin, 1.15.0): zo verspringt de foto
-   niet als je de tegel aantikt. Lange tekst wordt afgekapt met "…". */
-.tile.has-photo .qty-pill {
+/* De hoeveelheid ligt linksonder, óp de foto als die er is (Erwin, 1.15.0): zo verspringt er
+   niets als je de tegel aantikt. Lange tekst wordt afgekapt met "…". */
+.tile .qty-pill {
   position: absolute; left: 10px; bottom: 8px; z-index: 1; max-width: calc(100% - 18px);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.tile:has(.tile-note) .qty-pill { max-width: 45%; } /* rechts staat "net vastgelegd" */
 .qty-pill.set { font-weight: 600; }
 /* Melding boven de tegels als de gekozen groep treffers verbergt ("Toon alles"). */
 .group-note {
@@ -858,7 +882,7 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
 @media (hover: hover) {
   .tile { transition: transform .12s, box-shadow .12s, background-color .12s, border-color .12s; }
   .tile:hover { box-shadow: 0 6px 14px rgb(0 0 0 / .16); border-color: var(--cat, var(--line)); }
-  .tile:not(.on):hover { background: color-mix(in srgb, var(--cat, var(--line)) 8%, var(--card)); }
+  .tile:not(.on):hover { --tile-bg: color-mix(in srgb, var(--cat, var(--line)) 8%, var(--card)); }
   .tile:active { transform: scale(.98); }
   .rail-btn:not(.on):hover { background: color-mix(in srgb, var(--card) 75%, transparent); border-left-color: var(--cat, var(--brand)); }
   .filter-chips .chip:not(.on):hover { background: color-mix(in srgb, var(--cat, var(--brand)) 14%, var(--card)); }
@@ -881,7 +905,7 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
 .mini-n { color: var(--brand-text); }
 .mini-route { font-size: var(--fs-small); font-weight: 400; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini-route:empty::before { content: "\00a0"; }
-.mini-items { list-style: none; margin: 0; padding: 0 0 28px; }
+.mini-items { list-style: none; margin: 0; padding: 0 0 6px; } /* zo hoog als de inhoud, geen lege regel */
 .mini-row {
   display: flex; align-items: baseline; gap: 6px; width: 100%; min-height: 28px; padding: 0 8px 0 32px;
   border: 0; background: none; color: var(--text); font: inherit; line-height: 28px; text-align: left; cursor: pointer;
@@ -900,45 +924,54 @@ body[data-view="compose"] .search-top { margin-right: -10px; padding-right: 10px
 .mini-x:active { color: var(--danger); opacity: 1; }
 /* Hoeveel-kaart: Wijzigen… links en Van de lijst rechts, onder de voorstellen */
 .qty-more { display: flex; justify-content: space-between; align-items: center; padding-top: 2px; }
-.mini-empty { margin: 0; padding: 0 8px 28px 32px; line-height: 28px; color: var(--muted); font-style: italic; }
+.mini-empty { margin: 0; padding: 0 8px 6px 32px; line-height: 28px; color: var(--muted); font-style: italic; }
 .mini-empty[hidden] { display: none; }
+/* De bovenkant van de minilijst is gelijk met die van het zoekveld, op elk scherm (1.16.0, Erwin).
+   --mini-top: onder de kopbalk + de 10px ruimte boven het zoekveld (.search-top).
+   --mini-w: breedte van het paneel op een telefoon, ook de afstand die het lipje meeschuift. */
+body { --mini-w: min(82vw, 300px); --mini-top: calc(var(--tb-h, 64px) + 10px); }
 /* Telefoon: paneel buiten beeld rechts; body.mini-open schuift het erin, met het lipje vast aan
-   de linkerrand. Zelfde vorm als op een breed scherm (1.15.1, Erwin): begint onder het
-   zoekgedeelte en is zo hoog als de inhoud; een lange lijst scrolt in het paneel zelf.
-   min-height (7 regels van 28px): zo zit het lipje ook bij een korte lijst helemaal vast.
+   de linkerrand. Zo hoog als de inhoud; een lange lijst stopt boven de onderrand en scrolt.
    visibility loopt mee in de transition: bij sluiten blijft het zichtbaar tot het uit beeld is.
-   --mini-w: breedte van het paneel, ook de afstand die het lipje meeschuift. */
-body { --mini-w: min(82vw, 300px); }
+   Hoek linksboven bijna recht: daar sluit het lipje zonder kier op aan. */
 .mini-list {
-  position: fixed; z-index: 31; top: calc(var(--tb-h, 64px) + var(--st-h, 120px) + 4px); right: 0; width: var(--mini-w);
-  min-height: 196px; max-height: calc(var(--vvh, 100vh) - var(--tb-h, 64px) - var(--st-h, 120px) - 16px - env(safe-area-inset-bottom));
-  border-radius: 12px 0 0 12px; transform: translateX(100%); transition: transform .2s ease, visibility .2s; visibility: hidden;
+  position: fixed; z-index: 31; top: var(--mini-top); right: 0; width: var(--mini-w);
+  max-height: calc(var(--vvh, 100vh) - var(--mini-top) - 12px - env(safe-area-inset-bottom));
+  border-radius: 4px 0 0 12px; transform: translateX(100%); transition: transform .2s ease, visibility .2s; visibility: hidden;
 }
 body.mini-open .mini-list { transform: none; visibility: visible; }
 /* touch-action: none: vegen op het grijze vlak naast het lijstje scrollt het scherm erachter niet (tikken sluit wel). */
 .mini-scrim { position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / .25); display: none; touch-action: none; }
 body.mini-open .mini-scrim { display: block; }
+/* Lipje: naast het zoekveld, 4px onder de bovenkant van het lijstje. Daar bedekt het geen
+   tegels. Hooguit 58px hoog, anders komt het over "Treffers in:". "Lijst" staat verticaal,
+   het getal rechtop (#mini-tab-n). */
 .mini-tab {
-  /* Bovenaan naast de eerste rij tegels; 54px lager dan het zoekgedeelte, zodat het ✓ vrij blijft. */
-  position: fixed; z-index: 9; right: 0; top: calc(var(--tb-h, 64px) + var(--st-h, 120px) + 54px); padding: 12px 6px; writing-mode: vertical-rl;
+  position: fixed; z-index: 9; right: 0; top: calc(var(--mini-top) + 4px); width: 36px; padding: 5px 0;
+  display: flex; align-items: center; justify-content: center; gap: 2px; writing-mode: vertical-rl;
   border: 1px solid var(--line); border-right: 0; border-radius: 10px 0 0 10px; background: var(--card);
-  border-left: 4px solid var(--brand); color: var(--brand-text); font: inherit; font-weight: 700; font-size: var(--fs-small);
+  border-left: 4px solid var(--brand); color: var(--brand-text); font: inherit; font-weight: 700; font-size: 13px; line-height: 1;
   box-shadow: -2px 2px 8px rgb(0 0 0 / .15); cursor: pointer; transition: transform .2s ease;
 }
 /* Open: het lipje schuift met het paneel mee (1px overlap = geen kier) en ligt boven de grijze waas. */
 body.mini-open .mini-tab { z-index: 32; transform: translateX(calc(1px - var(--mini-w))); }
-/* Staat het kopje "Vaak gekocht" boven de tegels, dan beginnen die lager: lipje schuift mee. */
-body:has(#search-home:not([hidden])) .mini-tab { top: calc(var(--tb-h, 64px) + var(--st-h, 120px) + 100px); }
-#mini-tab-n:not(:empty) { margin-top: 4px; padding: 4px 2px; border-radius: 8px; background: var(--brand); color: #fff; }
+#mini-tab-n:not(:empty) {
+  writing-mode: horizontal-tb; min-width: 18px; padding: 2px 4px; border-radius: 9px;
+  background: var(--brand); color: #fff; font-size: 12px; line-height: 14px; text-align: center;
+}
 @media (prefers-reduced-motion: reduce) { .mini-list, .mini-tab { transition: none; } }
-/* Breed scherm (700px+): de minilijst is een vaste kolom rechts, plakt onder het
-   zoekveld zoals de strook links. Geen lipje. De pagina mag dan breder. */
+/* Breed scherm (700px+): de minilijst is een vaste kolom rechts, naast het
+   zoekveld en de tegels. Geen lipje. De pagina mag dan breder. */
 @media (min-width: 700px) {
   body[data-view="compose"] main { max-width: none; } /* volle breedte: Winkelen helemaal rechts */
   .search-body { grid-template-columns: 64px minmax(0, 1fr) 260px; }
+  .search-top { padding-right: calc(var(--edge) + 260px + var(--gap)); } /* ruimte voor de kolom */
+  .search-row { padding-right: 0; }
+  /* De kolom staat in .search-body; margin-top trekt hem omhoog tot naast het zoekveld:
+     de hoogte van het zoekgedeelte (--st-h) + de ruimte eronder, min de 10px erboven. */
   .mini-list {
-    position: sticky; z-index: auto; top: calc(var(--tb-h, 64px) + var(--st-h, 120px) + 4px); right: auto; width: auto; min-height: 0;
-    max-height: calc(var(--vvh, 100vh) - var(--tb-h, 64px) - var(--st-h, 120px) - 16px); border-radius: 12px;
+    position: sticky; z-index: 9; top: var(--mini-top); right: auto; width: auto;
+    margin-top: calc(10px - var(--st-h, 72px) - var(--gap)); border-radius: 12px;
     transform: none; visibility: visible; transition: none;
   }
   .mini-tab, .mini-scrim, body.mini-open .mini-scrim { display: none; }
@@ -1227,6 +1260,8 @@ dialog.edit-card {
 .shop-tiles { margin: 0; }
 .shop-tile { margin: 0; }
 .shop-tile .tile-text { font-weight: 600; }
+/* "net vastgelegd": op een tegel rechtsonder naast het plaatje, zodat de tegel even hoog blijft */
+.tile .tile-note { position: absolute; right: 10px; bottom: 10px; max-width: 45%; text-align: right; line-height: 1.2; }
 .tile-note { font-size: var(--fs-small); color: var(--shop-text, var(--shop)); font-weight: 700; }
 /* Blok per plek (1.6.5.3): rustig kopje (geen tegel) met stippellijn, daaronder de
    tegels van die plek. Een gok ziet er hetzelfde uit (1.12.0, Erwin). */
@@ -1328,6 +1363,7 @@ body[data-view="settings"]::before {
    kantlijn, zoals de minilijst op Lijst maken, maar met regels van minstens 44px zodat
    je in de winkel goed kunt tikken. Elke regel heeft zijn eigen lijn (geen vast patroon
    op de achtergrond), dus een lange naam past gewoon over twee regels. */
+#view-shop .seg button.on { background: var(--shop); } /* kleur van dit scherm (1.16.0) */
 #shop-panel .list-sort-row { gap: 8px; }
 #shop-panel .list-sort { flex: 0 1 auto; width: auto; min-width: 0; } /* zo breed als nodig, ▦/☰ er direct naast */
 #shop-panel .list-sort button { padding: 6px 14px; }
@@ -1380,7 +1416,7 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
 /* "Verplaatsen…" in de kop van In je mandje */
 .panel-title:has(.move-start) { display: flex; align-items: center; gap: 6px; }
 .panel-title .move-start { margin-left: auto; font-weight: 400; }
-/* Zoeken: vaste regel onder de categorieën met Meer tonen en + als nieuw product */
+/* Zoeken: vaste regel onder de categorieën met + als nieuw product */
 .search-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .search-actions[hidden] { display: none; }
 .search-actions .new-row { width: auto; flex: 1 1 auto; margin: 0; padding: 8px 12px; border-width: 1px; }

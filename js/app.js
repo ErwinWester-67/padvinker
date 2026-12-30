@@ -1218,11 +1218,24 @@ const START_PRODUCTS = ['Melk', 'Brood', 'Eieren', 'Kaas', 'Boter', 'Bananen', '
 const liveProductCount = () => Object.values(state.products).filter((p) => !p.deleted).length;
 // Alle gekochte producten (m.boughtProducts, vaakst eerst). Eerst de eerste MAX_HITS (80;
 // Erwin: op de telefoon mag het veel meer zijn dan één scherm), scrollen voor de rest
-// daarvan; wat erna komt achter "Meer tonen (n)" in de vaste regel onder het
-// zoekveld (#search-actions). Na een tik daarop (showAllFor = HOME_KEY) staan ze er
+// daarvan; wat erna komt achter "Meer tonen (n)" onder het zoekveld (setMore). Na een tik daarop (showAllFor = HOME_KEY) staan ze er
 // allemaal, ook terwijl je tegels aantikt; typen zet showAllFor terug (q input).
 // Minder dan 6 gekocht: aangevuld met basisproducten tot 12, zonder Meer tonen.
 const HOME_KEY = '|home|';
+// Knop "Meer tonen (n)" (#more-btn, naast de categorieën). n = aantal dat nog verborgen is,
+// 0 = knop weg. key = wat showAllFor wordt na een tik (dan staat alles er).
+// Op een smal scherm verbergt styles.css het woord "tonen" (.more-long).
+let moreKey = null;
+function setMore(n, key) {
+  moreKey = key;
+  const btn = $('#more-btn');
+  btn.hidden = !(n > 0);
+  btn.replaceChildren('Meer', h('span', { class: 'more-long' }, ' tonen'), ` (${n})`);
+  btn.setAttribute('aria-label', `Meer tonen (${n})`);
+  updateBandFade(); // de categorieën krijgen meer of minder ruimte
+}
+$('#more-btn').addEventListener('pointerdown', (e) => e.preventDefault()); // toetsenbord blijft open
+$('#more-btn').addEventListener('click', () => { showAllFor = moreKey; renderSearch(); });
 function renderHome(on) {
   const bought = m.boughtProducts(state);
   const names = new Set(bought.map((p) => m.norm(p.name)));
@@ -1232,13 +1245,7 @@ function renderHome(on) {
   const all = [...bought, ...extra];
   const shown = showAllFor === HOME_KEY ? all : all.slice(0, MAX_HITS);
   $('#often').replaceChildren(...starTiles(shown, on));
-  const more = all.length - shown.length;
-  $('#search-actions').replaceChildren(...(more > 0 ? [h('button', {
-    type: 'button', class: 'pill-sm more-btn',
-    onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open
-    onclick: () => { showAllFor = HOME_KEY; renderSearch(); },
-  }, `Meer tonen (${more})`)] : []));
-  $('#search-actions').hidden = !(more > 0);
+  setMore(all.length - shown.length, HOME_KEY);
 }
 
 // Bladeren: kop "‹ Terug  Ontbijt (42)" en de producttegels.
@@ -1318,13 +1325,7 @@ function renderSearch() {
   if (cat.length) parts.push(tilesSep(own.length ? 'nog niet gekocht' : 'uit de Productgids'), tiles(cat, on));
   // Acties staan in de vaste regel onder het zoekveld (#search-actions), niet onder de tegels.
   const actions = [];
-  if (more > 0) {
-    actions.push(h('button', {
-      type: 'button', class: 'pill-sm more-btn',
-      onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open
-      onclick: () => { showAllFor = showKey; renderSearch(); },
-    }, `Meer tonen (${more})`));
-  }
+  setMore(more, showKey);
   const showActions = () => { $('#search-actions').replaceChildren(...actions); $('#search-actions').hidden = !actions.length; };
   if (!r) { $('#hits').replaceChildren(...parts); showActions(); return; }
   // Tikfout? "Bedoelde je …" zet dat woord in het zoekveld.

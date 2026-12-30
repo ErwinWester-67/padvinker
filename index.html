@@ -57,8 +57,12 @@
         <!-- Categoriebalk: altijd één regel ("Treffers in:" staat er altijd, zodat het scherm
              niet verspringt), met de categorieën binnen de gekozen groep of de treffers
              (met aantallen). Past het niet, dan opzij vegen (renderFilterChips in app.js). -->
-        <div id="filter-chips" class="filter-chips" role="group" aria-label="Categorieën"></div>
-        <!-- Vaste regel onder de categorieën: "Meer tonen (n)" en "+ als nieuw product"
+        <div class="band-row">
+          <div id="filter-chips" class="filter-chips" role="group" aria-label="Categorieën"></div>
+          <!-- "Meer tonen (n)", naast de schuivende categorieën (setMore in app.js) -->
+          <button id="more-btn" type="button" class="pill-sm more-btn" hidden></button>
+        </div>
+        <!-- Vaste regel onder de categorieën: "+ als nieuw product"
              (renderSearch in app.js). Zo staan ze altijd in beeld, niet onder een lange lijst. -->
         <div id="search-actions" class="search-actions" hidden></div>
       </div>
