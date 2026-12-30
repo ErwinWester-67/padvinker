@@ -1005,20 +1005,25 @@ function bestLike(product, known) {
 
 // Tekst voor de plek van een product (UI: tekst met een pin), uit routeInfo.
 // known = false bij "plek nog onbekend", zodat de UI dat minder nadrukkelijk toont.
-//   learned     naam van de eigen plek, anders "geleerd"
-//   own         naam van de eigen plek
-//   like        "Pasta / Kruiden (zoals Olijfolie)", zonder plek "zoals Olijfolie"
-//   catLearned  "Pasta / Kruiden (gok)", zonder plek "gok"
+// label = wie dat zegt, voor de tekst in Wijzigen ("" als de plek onbekend is).
+//   learned     "Zelf gekozen:" naam van de eigen plek; zonder plek "Geleerd in de winkel:"
+//   own         "Zelf gekozen:" naam van de eigen plek
+//   like        "Padvinker denkt:" "Pasta / Kruiden (zoals Olijfolie)", zonder plek "zoals Olijfolie"
+//   catLearned  "Padvinker denkt:" "Pasta / Kruiden (door de categorie)", zonder plek "door de categorie"
 //   default / other  "plek nog onbekend"
+// "Zelf gekozen" is een plek uit Wijzigen of uit Route vastleggen, ook van een gezinslid:
+// de app bewaart daar geen verschil tussen.
 export function placeText(state, storeId, productId, known = null) {
   const info = routeInfo(state, storeId, productId, known);
   const name = state.stores[storeId]?.spots.find((x) => x.id === info.spotId)?.name;
+  const OWN = 'Zelf gekozen:', GUESS = 'Padvinker denkt:';
   switch (info.source) {
-    case 'learned': return { text: name || 'geleerd', known: true };
-    case 'own': return { text: name, known: true };
-    case 'like': return { text: name ? `${name} (zoals ${info.like})` : `zoals ${info.like}`, known: true };
-    case 'catLearned': return { text: name ? `${name} (gok)` : 'gok', known: true };
-    default: return { text: 'plek nog onbekend', known: false };
+    case 'learned': return name ? { text: name, known: true, label: OWN }
+      : { text: 'alleen de volgorde, nog geen plek', known: true, label: 'Geleerd in de winkel:' };
+    case 'own': return { text: name, known: true, label: OWN };
+    case 'like': return { text: name ? `${name} (zoals ${info.like})` : `zoals ${info.like}`, known: true, label: GUESS };
+    case 'catLearned': return { text: name ? `${name} (door de categorie)` : 'door de categorie', known: true, label: GUESS };
+    default: return { text: 'plek nog onbekend', known: false, label: '' };
   }
 }
 

@@ -112,7 +112,7 @@ function thumb(imageId) {
     if (!url) return;
     img.src = url;
     img.hidden = false;
-    img.addEventListener('click', () => { $('#photo-big').src = url; $('#photo-dialog').showModal(); });
+    img.addEventListener('click', () => openBigPhoto(url, true));
   });
   return img;
 }
@@ -128,20 +128,28 @@ function editBtn(productId, name) {
 const notForRow = (e) => !!e.target.closest('.thumb, .edit-btn, .cat-chip');
 
 
+// Foto of plaatje groot tonen: één functie voor tegels, lijstje, Wijzigen en Eigen producten.
+// src = adres van het plaatje; own = true bij een eigen foto (zo groot als het scherm),
+// false bij een gidsplaatje (doorzichtig, 256 px: op een wit kaartje, zie .photo-dialog.gids).
+function openBigPhoto(src, own) {
+  $('#photo-dialog').classList.toggle('gids', !own);
+  $('#photo-big').src = src;
+  $('#photo-dialog').showModal();
+}
 // Foto sluiten: tikken waar dan ook (de foto vult het scherm).
 $('#photo-dialog').addEventListener('click', (e) => e.currentTarget.close());
 
-// Tegels (Lijst maken en Winkelen, v1.7.9): een tik op een EIGEN foto toont hem groot in
-// plaats van de gewone actie van de tegel. Gidsplaatjes (128 px, groot wazig) niet: daar
-// doet de tegel gewoon wat hij doet. Het ✓ op de foto telt niet als foto.
-// Eigen foto = <img class="tile-photo" data-own="1"> (gezet bij het laden in de tegel).
-// Geeft true als de foto geopend is (dan doet de tegel verder niets).
+// Tegels (Lijst maken en Winkelen) en regels van het lijstje: een tik op de foto of het
+// gidsplaatje toont het groot, in plaats van de gewone actie (kiezen of afvinken). Ernaast
+// tikken doet de gewone actie wel. Sinds 1.17.0 ook voor gidsplaatjes en in het lijstje.
+// Het ✓ op de foto telt niet als foto; een plaatje dat (nog) niet geladen is ook niet.
+// Eigen foto = <img data-own="1"> (gezet bij het laden in de tegel of regel).
+// Geeft true als de foto geopend is (dan doet de tegel of regel verder niets).
 function openTilePhoto(e) {
   if (e.target.closest('.tile-check')) return false;
-  const im = e.target.closest('.tile-photo-wrap')?.querySelector('img.tile-photo');
-  if (im?.dataset.own !== '1' || !im.src) return false;
-  $('#photo-big').src = im.src;
-  $('#photo-dialog').showModal();
+  const im = e.target.closest('.tile-photo-wrap, .line-photo')?.querySelector('img');
+  if (!im?.naturalWidth) return false; // leeg, of niet op te halen (geen internet)
+  openBigPhoto(im.src, im.dataset.own === '1');
   return true;
 }
 
@@ -411,7 +419,7 @@ function renderSpotBar(storeId) {
   $('#route-name').placeholder = 'Naam, bijv. Gangpad 4 of Kassa';
   $('#route-save').textContent = form === 'rename' ? 'Bewaren' : 'Toevoegen';
   $('#route-here').replaceChildren(...(cur
-    ? ['2. Vink af wat je hier in je mandje doet. Ik onthoud dat het op de plek ', h('b', {}, cur.name), ' ligt.']
+    ? ['2. Vink af wat je hier in je mandje doet. Padvinker onthoudt dat het op de plek ', h('b', {}, cur.name), ' ligt.']
     : []));
   $('#route-here').hidden = !cur;
   for (const el of document.querySelectorAll('#spot-bar .route-more')) el.hidden = visit.assigned.length > 0;
@@ -560,7 +568,7 @@ function storeFirstCard() {
   }, input, h('button', { class: 'primary' }, 'Toevoegen'));
   return h('section', { class: 'panel fixed store-first' },
     h('h2', { class: 'panel-title' }, 'Eerst je winkel'),
-    h('p', {}, 'Padvinker zet je boodschappenlijst op volgorde van je route door de winkel. Daarvoor moet ik eerst weten in welke winkel je je boodschappen doet.'),
+    h('p', {}, 'Padvinker zet je boodschappenlijst op volgorde van je route door de winkel. Daarvoor moet hij eerst weten in welke winkel je je boodschappen doet.'),
     form,
     h('p', { class: 'hint' }, 'Doe je boodschappen in meer winkels? Die voeg je later toe bij ⚙ → Winkels en plekken. Plekken, zoals gangpaden, hoeven nu nog niet: die leg je vast als je in de winkel bent.'),
     h('p', { class: 'hint store-first-family' }, 'De winkel komt ook bij de rest van je gezin.'));
@@ -743,7 +751,7 @@ function shopItemAttrs(item, cls) {
     onclick: (e) => {
       const el = e.currentTarget;
       if (el.dataset.long === '1') { el.dataset.long = ''; return; } // was lang indrukken
-      if (!selecting && openTilePhoto(e)) return; // eigen foto groot (alleen op tegels, niet tijdens Verplaatsen)
+      if (!selecting && openTilePhoto(e)) return; // plaatje groot (niet tijdens Verplaatsen)
       toggleInShop(item);
     },
     onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleInShop(item); } },
@@ -759,8 +767,8 @@ const lineQty = (qty) => (/^\d+$/.test(String(qty).trim()) ? `${String(qty).trim
 
 // Eén regel van het klassieke lijstje in Winkelen: rondje (✓ = in je mandje), miniatuur
 // (eigen foto, anders het gidsplaatje, anders lege ruimte), naam en direct daarachter de
-// hoeveelheid. Een tik op de miniatuur vinkt gewoon af: vergroten zou je hier, zo dicht bij
-// het rondje, te snel per ongeluk doen (daarom .line-photo en niet .tile-photo-wrap).
+// hoeveelheid. Een tik op de miniatuur toont hem groot (openTilePhoto); de rest van de
+// regel, ook de lege plaatsruimte, vinkt af.
 function shopLine(item) {
   const { showCheck, attrs } = shopItemAttrs(item, 'shop-line');
   const img = h('img', { alt: '' });
@@ -1076,7 +1084,7 @@ function productTile(x, on, avg) {
     onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open: door blijven typen kan
     onclick: (e) => {
       if (tile.dataset.long === '1') { tile.dataset.long = ''; return; } // was lang indrukken
-      if (openTilePhoto(e)) return; // eigen foto: groot tonen
+      if (openTilePhoto(e)) return; // foto of plaatje: groot tonen
       if (!e.target.closest('.qty-pill')) toggle();
     },
     onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } },
@@ -1468,6 +1476,9 @@ q.addEventListener('paste', (e) => {
 });
 // Hoogte van het vaste bovenstuk (veld + balk) → --st-h: daar plakt de strook links onder.
 new ResizeObserver(() => document.documentElement.style.setProperty('--st-h', `${$('#search-top').offsetHeight}px`)).observe($('#search-top'));
+// Hoogte van de regel met het zoekveld → --sr-h: het lipje "Lijst" is zo hoog als de strook
+// daaromheen (dus zonder de categorieën, die er bij typen onder komen).
+new ResizeObserver(() => document.documentElement.style.setProperty('--sr-h', `${$('.search-row').offsetHeight}px`)).observe($('.search-row'));
 // Hoogte van de kopbalk (blijft altijd bovenaan) → --tb-h: daaronder plakt de rest (styles.css).
 new ResizeObserver(() => document.documentElement.style.setProperty('--tb-h', `${$('.topbar').offsetHeight}px`)).observe($('.topbar'));
 // Door de tegels vegen: toetsenbord weg, zodat je meer ziet.
@@ -1766,7 +1777,7 @@ function importDone(saved = 0) {
   if (impInfo) parts.push(`${count(impInfo.added, 'product staat', 'producten staan')} nu bij je producten` + (impInfo.had ? ` (en ${impInfo.had} had je al)` : '') + '.');
   const done = impChecked + saved;
   if (done) parts.push(`${count(done, 'product', 'producten')} nagekeken.`);
-  parts.push(left ? `${count(left, 'product heb', 'producten heb')} je niet nagekeken: die blijven zoals ik ze koos. Aanpassen kan later bij Wijzigen.` : impInfo ? 'Tik er een aan om hem op je lijst te zetten.' : 'Alles is nagekeken.');
+  parts.push(left ? `${count(left, 'product heb', 'producten heb')} je niet nagekeken: die blijven zoals Padvinker ze koos. Aanpassen kan later bij Wijzigen.` : impInfo ? 'Tik er een aan om hem op je lijst te zetten.' : 'Alles is nagekeken.');
   $('#import-done').textContent = parts.join(' ');
 }
 
@@ -1777,15 +1788,15 @@ function renderImport() {
   const none = impRows.filter((r) => r.match.kind === 'none');
   const left = impRows.filter((r) => !r.removed).length;
   if (impMode === 'review') {
-    $('#import-summary').textContent = `${impRows.length} producten. ${found.length} staan op mijn Productgids. ` +
-      'Kijk de rest na: tik aan waar het op lijkt, of laat het zo. Wat aan staat, is hoe het nu is. Wat je verandert, bewaar ik pas bij Opslaan.';
+    $('#import-summary').textContent = `${impRows.length} producten. ${found.length} staan in de Productgids. ` +
+      'Kijk de rest na: tik aan waar het op lijkt, of laat het zo. Wat aan staat, is hoe het nu is. Wat je verandert, wordt pas bewaard bij Opslaan.';
   } else if (impInfo) {
-    $('#import-summary').textContent = `${count(impInfo.read, 'product', 'producten')} gelezen en meteen bewaard met mijn beste keuze. ` +
-      `${count(left, 'product', 'producten')} wil ik nog met je nakijken: tik ✓ Klopt als het goed is. Wat je aanpast, bewaar ik meteen. ` +
-      'Stoppen mag: wat je niet nakijkt, blijft zoals ik het koos (aanpassen kan later bij Wijzigen).';
+    $('#import-summary').textContent = `${count(impInfo.read, 'product', 'producten')} gelezen en meteen bewaard met de beste keuze van Padvinker. ` +
+      `Kijk nog ${count(left, 'product', 'producten')} na: tik ✓ Klopt als het goed is. Wat je aanpast, wordt meteen bewaard. ` +
+      'Stoppen mag: wat je niet nakijkt, blijft zoals Padvinker het koos (aanpassen kan later bij Wijzigen).';
   } else {
     $('#import-summary').textContent = left
-      ? `${count(left, 'product', 'producten')} om na te kijken. Tik ✓ Klopt als het goed is. Wat je aanpast, bewaar ik meteen. Stoppen mag: wat je niet nakijkt, blijft hier staan.`
+      ? `${count(left, 'product', 'producten')} om na te kijken. Tik ✓ Klopt als het goed is. Wat je aanpast, wordt meteen bewaard. Stoppen mag: wat je niet nakijkt, blijft hier staan.`
       : 'Alles is nagekeken.';
   }
   impButtons();
@@ -1801,8 +1812,8 @@ function renderImport() {
   const box = $('#import-review');
   const scroll = box.scrollTop;
   box.replaceChildren(...[
-    group('Klopt dit?', 'Tik op het product uit mijn Productgids waar het op lijkt.', choose, true, impRow),
-    group('Niet gevonden', 'Zoek in mijn Productgids waar het op lijkt. Vind je niets, laat het dan leeg: dan leer ik het in de winkel.', none, true, impRow),
+    group('Klopt dit?', 'Tik op het product uit de Productgids waar het op lijkt.', choose, true, impRow),
+    group('Niet gevonden', 'Zoek in de Productgids waar het op lijkt. Vind je niets, laat het dan leeg: dan leert Padvinker het in de winkel.', none, true, impRow),
     group('Gevonden', null, found, impMode === 'todo', impRow),
   ].filter(Boolean));
   box.scrollTop = scroll;
@@ -1908,10 +1919,10 @@ function doubtNote(r, c) {
   const d = r.match.doubt;
   if (!d) return null;
   const why = {
-    part: `${d.a} is maar een deel van de naam, dus ik weet het niet zeker.`,
+    part: `${d.a} is maar een deel van de naam, dus Padvinker weet het niet zeker.`,
     tie: `${d.a} en ${d.b} passen allebei even goed.`,
-    typo: 'ik vond alleen iets als ik een tikfout aanneem.',
-    vega: 'ik vond niets precies; Vleesvervanger is een algemene keus voor vega.',
+    typo: 'er is alleen iets gevonden door een tikfout aan te nemen.',
+    vega: 'er is niets precies gevonden; Vleesvervanger is een algemene keus voor vega.',
     likely: `${d.a} past waarschijnlijk, maar staat nu niet aan.`,
   }[d.kind];
   const act = d.kind === 'tie' || d.kind === 'typo' ? 'Tik aan wat klopt' : 'Tik het aan als het klopt';
@@ -2137,10 +2148,10 @@ function renderDialogCat() {
     if (cat) { form.elements.cat.value = cat; if (cat !== catalogMatch(like)?.cat) form.elements.like.value = ''; renderDialogCat(); renderSpotPickers(); }
   }));
   $('#cat-why').textContent = like
-    ? `Lijkt op ${like}: de categorie heb ik daarvan overgenomen. Die helpt mij bij bepalen waar het ligt.`
+    ? `Lijkt op ${like}: de categorie is daarvan overgenomen. Zo weet Padvinker beter waar het ligt.`
     : known
-    ? 'Staat op mijn Productgids, dus de categorie heb ik daarmee gevonden. Die helpt mij bij bepalen waar het ligt.'
-    : 'Zeg op welk product uit mijn Productgids dit lijkt: dan neem ik de categorie over. Dat helpt mij bij bepalen waar het ligt.';
+    ? 'Staat in de Productgids; daar komt de categorie vandaan. Zo weet Padvinker beter waar het ligt.'
+    : 'Kies op welk product uit de Productgids dit lijkt: dan neemt Padvinker de categorie over en weet hij beter waar het ligt.';
 }
 
 // Keuzes uit de dialog: [{ storeId, value }]; value = spotId, 'new:Naam' of '' (automatisch).
@@ -2193,13 +2204,14 @@ function renderSpotPickers() {
       s.spots.map((sp) => chip(sp.id, sp.name)),
       (editing.newSpots[s.id] || []).map((n) => chip(`new:${n}`, `${n} (nieuw)`)),
       h('button', { type: 'button', class: 'chip ghost', onclick: addNew }, '+ Nieuw'));
-    // Onbekend: alleen "plek nog onbekend" (zelfde label als in de lijst), zonder voorloper.
+    // Voor de plek staat wie dat zegt: "Zelf gekozen:", "Geleerd in de winkel:" of "Padvinker
+    // denkt:" (label uit m.placeText). Onbekend: alleen "plek nog onbekend", zonder voorloper.
     const pv = spotPreview({ storeId: s.id, value });
     const picker = h('div', { class: 'spot-picker', 'data-store': s.id, 'data-value': value },
       h('div', { class: 'edit-sub' }, h('span', { class: 'field-label' }, `Plek in ${s.name}`),
         i === 0 ? h('button', { type: 'button', class: 'link-btn help-btn edit-i', 'aria-label': 'Hoe werkt de volgorde?', title: 'Hoe werkt de volgorde?', onclick: () => helpSheet.showModal() }, 'ⓘ') : null),
       band,
-      h('p', { class: 'spot-now' }, pv.classList.contains('unknown') ? null : 'Ligt volgens mij bij: ', pv),
+      h('p', { class: 'spot-now' }, pv.dataset.label ? h('b', {}, `${pv.dataset.label} `) : null, pv),
       // Ingang naar de handleiding "Klopt de volgorde niet?" (1.13.0), één keer (bij de eerste winkel).
       i === 0 ? h('p', { class: 'order-help' }, h('button', { type: 'button', class: 'link-btn', onclick: guideFromEdit }, 'Klopt de volgorde niet?')) : null);
     return picker;
@@ -2252,6 +2264,9 @@ function showDialogPhoto(url, fallback = null) {
   if (src) img.src = src;
   img.classList.toggle('gids', !url && !!fallback); // doorzichtig plaatje: niet bijsnijden
   $('#dialog-photo-none').hidden = !!src; // niets: 📷 in het vierkantje
+  // Vierkantje: met foto of plaatje toont een tik hem groot, leeg opent het de fotokiezer.
+  $('#photo-square').classList.toggle('zoom', !!src);
+  $('#photo-square').setAttribute('aria-label', url ? 'Foto groot tonen' : src ? 'Plaatje groot tonen' : 'Foto kiezen of maken');
   $('#photo-remove').hidden = !url;
   $('#photo-pick-text').textContent = url ? 'Foto wijzigen' : 'Foto toevoegen';
 }
@@ -2399,11 +2414,17 @@ $('#photo-input').addEventListener('change', async (e) => {
   editing.removed = false;
   showDialogPhoto(URL.createObjectURL(editing.newBlob));
 });
-// Knop en vierkantje openen allebei de bestandskiezer (iPhone: foto maken of kiezen).
+// De knop, en het vierkantje als dat leeg is, openen de bestandskiezer (iPhone: foto maken of
+// kiezen). Staat er een foto of plaatje in het vierkantje, dan toont een tik erop hem groot.
 // Is de fotomap vol (aantal opgehaald bij het openen van het venster), dan eerst
 // de melding en geen camera. Geen await hier: de iPhone opent de kiezer alleen
 // direct na de tik.
 for (const sel of ['#photo-pick', '#photo-square']) $(sel).addEventListener('click', () => {
+  const shown = $('#dialog-photo');
+  if (sel === '#photo-square' && !shown.hidden && shown.naturalWidth) {
+    openBigPhoto(shown.src, !shown.classList.contains('gids'));
+    return;
+  }
   if (editing && isNewPhoto(editing) && fotoMapVol(editing.telling, true)) { fotoMapVolMelding(editing.telling); return; }
   $('#photo-input').click();
 });

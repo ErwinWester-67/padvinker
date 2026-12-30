@@ -1,4 +1,4 @@
-// Productgids-plaatjes: welk plaatje (img/gids/<type>.webp, 128x128, doorzichtig)
+// Productgids-plaatjes: welk plaatje (img/gids/<type>.webp, 256x256, doorzichtig)
 // bij welk artikel uit catalog.js hoort. Eén plaatje per producttype; meerdere
 // artikelen delen dat plaatje (bijv. alle kaassoorten -> 'kaas').
 // Velden: PLAATJES = { type: [artikelnaam, ...] }. De namen zijn de namen uit catalog.js.

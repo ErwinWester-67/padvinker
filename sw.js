@@ -7,7 +7,7 @@
 // Testsite (/padvinker-test/) en echte app staan op hetzelfde domein en delen dus
 // de cache-opslag. Daarom een eigen naamfamilie per site: 'padvinker-vN' of
 // 'padvinker-test-vN'. Bij een release alleen het nummer (VN) ophogen.
-const VN = 122;
+const VN = 123;
 const TEST = self.location.pathname.includes('/padvinker-test/');
 const CACHE = `${TEST ? 'padvinker-test-v' : 'padvinker-v'}${VN}`;
 // Opruimen alleen binnen de eigen familie: de echte app wist nooit de cache van
@@ -20,7 +20,13 @@ const SHELL = [
 ];
 // Plaatjes uit de productgids: niet vooraf binnengehaald (270 stuks), maar bij gebruik
 // bewaard in een eigen cache die een nieuwe app-versie niet leegmaakt (plaatjes veranderen zelden).
-const IMG_CACHE = `${TEST ? 'padvinker-test-img' : 'padvinker-img'}`;
+// Zijn de plaatjes zelf vervangen, verhoog dan IMG_V: dan worden ze opnieuw opgehaald en wordt
+// de oude cache gewist. '256' = de scherpere plaatjes van v1.17.0 (daarvoor 128 px, zonder nummer).
+const IMG_V = '256';
+const IMG_FAMILY = TEST ? 'padvinker-test-img' : 'padvinker-img';
+const IMG_CACHE = `${IMG_FAMILY}-${IMG_V}`;
+// Oude plaatjes-cache van deze site (nooit die van de andere site).
+const oldImg = (k) => (k === IMG_FAMILY || k.startsWith(`${IMG_FAMILY}-`)) && k !== IMG_CACHE;
 const NETWORK_TIMEOUT = 3000;
 const SHELL_URLS = new Set(SHELL.map((u) => new URL(u, self.location).href));
 
@@ -41,7 +47,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => MINE.test(k) && k !== CACHE).map((k) => caches.delete(k))))
+    .then((keys) => Promise.all(keys.filter((k) => (MINE.test(k) && k !== CACHE) || oldImg(k)).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -86,7 +92,8 @@ async function imgCache(req) {
   const cache = await caches.open(IMG_CACHE);
   const hit = await cache.match(req);
   if (hit) return hit;
-  const res = await fetch(req);
+  // ?v= gaat langs de HTTP-cache: vlak na een release kwam er anders nog een oud plaatje in.
+  const res = await fetch(`${new URL(req.url).pathname}?v=${IMG_V}`);
   if (res.ok) cache.put(req, res.clone());
   return res;
 }

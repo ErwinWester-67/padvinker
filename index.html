@@ -121,7 +121,7 @@
         </form>
         <p id="route-here" class="route-step"></p>
         <p class="route-step route-more">3. Loop je verder, tik dan de volgende plek aan.</p>
-        <p class="hint route-more">Bij <i>Klaar met boodschappen</i> zie je per plek wat ik heb onthouden. Klopt er iets niet, vink het daar dan uit.</p>
+        <p class="hint route-more">Bij <i>Klaar met boodschappen</i> zie je per plek wat Padvinker heeft onthouden. Klopt er iets niet, vink het daar dan uit.</p>
       </div>
       <!-- Plekken: los paneel van één regel onder Route vastleggen, dat bij scrollen
            bovenaan blijft staan (sticky). Getekend door renderSpotBar in app.js. -->
@@ -439,7 +439,7 @@
         <h2 id="edit-title" class="qty-title">Wijzigen</h2>
         <button value="cancel" formnovalidate class="qty-x close-x" aria-label="Sluiten zonder bewaren">✕&#xFE0E;</button>
       </div>
-      <!-- Foto: vierkantje met voorbeeld (tik erop of op de knop = foto kiezen of maken) naast de
+      <!-- Foto: vierkantje met voorbeeld (tik erop = groot tonen; leeg = foto kiezen of maken) naast de
            naam, en eronder een duidelijke knop "📷 Foto toevoegen" / "Foto wijzigen" en "Weghalen".
            De knop is een echte <button> die #photo-input opent (betrouwbaarder op iPhone dan een
            verborgen invoerveld in een label). Zonder eigen foto toont het vierkantje het plaatje
@@ -456,8 +456,8 @@
         <button type="button" id="photo-remove" class="link-btn" hidden>Weghalen</button>
         <input id="photo-input" type="file" accept="image/*" class="file-hidden" tabindex="-1" aria-hidden="true">
       </div>
-      <!-- Plek per winkel: chips Automatisch / plekken / + Nieuw, met "Ligt volgens mij bij:"
-           eronder. Automatisch = geen eigen plek (wist ook de geleerde volgorde). -->
+      <!-- Plek per winkel: chips Automatisch / plekken / + Nieuw, met eronder wie
+           wat zegt ("Zelf gekozen:", "Padvinker denkt:"; m.placeText). Automatisch = geen eigen plek (wist ook de geleerde volgorde). -->
       <div id="spot-pickers" class="spot-pickers"></div>
       <!-- ▸ Meer (v1.7.9, compact Wijzigen): gids of lijkt op/categorie, hoe vaak gekocht en
            de geleerde volgorde per winkel (procent, met Wissen). Dicht bij openen, behalve bij
@@ -583,16 +583,16 @@
         <li data-s="1">Plakken</li><li data-s="2">Nakijken</li><li data-s="3">Klaar</li>
       </ol>
       <div id="import-step1" class="dialog-form-body">
-        <p class="hint">Plak je lijst. Ik zoek elk product op in mijn <b>Productgids</b>, jij kijkt het na, en dan staat alles klaar.</p>
+        <p class="hint">Plak je lijst. Padvinker zoekt elk product op in de <b>Productgids</b>, jij kijkt het na, en dan staat alles klaar.</p>
         <textarea id="import-text" rows="8" aria-label="Je lijst" placeholder="Melk 2 liter&#10;- pindakaas&#10;☐ eieren 10&#10;kattenvoer (groot pak)"></textarea>
         <div class="imp-howto">
           <p><b>Zo ziet je lijst eruit</b></p>
           <ul>
             <li>Eén product per regel.</li>
-            <li>Wat erachter staat (<i>2 liter</i>, <i>10</i>, <i>groot pak</i>) bewaar ik bij <b>Hoeveel</b>. Dat hoort bij het product; het is geen aantal keer.</li>
-            <li>Streepjes, bolletjes, vinkjes en nummers vooraan haal ik zelf weg. Kopjes sla ik over.</li>
+            <li>Wat erachter staat (<i>2 liter</i>, <i>10</i>, <i>groot pak</i>) komt bij <b>Hoeveel</b>. Dat hoort bij het product; het is geen aantal keer.</li>
+            <li>Streepjes, bolletjes, vinkjes en nummers vooraan haalt Padvinker zelf weg. Kopjes slaat hij over.</li>
           </ul>
-          <p class="hint">Waarom de Productgids? Kies je een product daaruit, dan weet ik meteen wat voor product het is. Dat helpt mij bij bepalen waar het in de winkel ligt: je lijst staat sneller in de goede volgorde, en plekken toewijzen gaat makkelijker. Noem je iets anders, of staat het er niet in? Dan vraag ik op welk product het lijkt.</p>
+          <p class="hint">Waarom de Productgids? Kies je een product daaruit, dan weet Padvinker meteen wat voor product het is, en beter waar het in de winkel ligt: je lijst staat sneller in de goede volgorde, en plekken toewijzen gaat makkelijker. Noem je iets anders, of staat het er niet in? Dan vraagt Padvinker op welk product het lijkt.</p>
         </div>
       </div>
       <div id="import-step2" class="dialog-form-body" hidden>
@@ -671,7 +671,7 @@
       <!-- Eerst een winkel: zonder winkel slaat de wizard "list" over naar deze stap (onboarding.js step). -->
       <section data-step="store" class="wiz-step" hidden>
         <h2>In welke winkel doe je je boodschappen?</h2>
-        <p>Padvinker zet je boodschappenlijst op volgorde van je route door de winkel. Daarvoor moet ik eerst weten in welke winkel je je boodschappen doet.</p>
+        <p>Padvinker zet je boodschappenlijst op volgorde van je route door de winkel. Daarvoor moet hij eerst weten in welke winkel je je boodschappen doet.</p>
         <form id="wiz-store-form" class="inline-form">
           <input id="wiz-store" autocapitalize="sentences" autocomplete="off" enterkeyhint="done" placeholder="Bijv. Jumbo" aria-label="Naam van je winkel">
           <button class="primary">Verder</button>
@@ -680,9 +680,9 @@
       </section>
       <section data-step="list" class="wiz-step" hidden>
         <h2>Heb je al een boodschappenlijst?</h2>
-        <p>Dan hoef je niet alles opnieuw te typen. Ik zoek elk product op in mijn <b>Productgids</b>: zo weet ik wat het is, en dat helpt mij bij bepalen waar het in de winkel ligt.</p>
+        <p>Dan hoef je niet alles opnieuw te typen. Padvinker zoekt elk product op in de <b>Productgids</b>: zo weet hij wat het is, en beter waar het in de winkel ligt.</p>
         <button type="button" class="choice primary" data-start="paste">Ja, ik plak mijn lijst<span>uit een notitie, to-do-app of OneNote</span></button>
-        <button type="button" class="choice" data-start="type">Nee, ik begin met typen<span>kies uit mijn Productgids, dat gaat snel</span></button>
+        <button type="button" class="choice" data-start="type">Nee, ik begin met typen<span>kies uit de Productgids, dat gaat snel</span></button>
       </section>
       <section data-step="paste" class="wiz-step" hidden>
         <h2>Plak je uitnodiging</h2>

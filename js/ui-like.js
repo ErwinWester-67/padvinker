@@ -108,7 +108,7 @@ export function pickLike({ name = '', current = '', currentCat = '' } = {}) {
   if (sheet.resolve) finish(null);
   Object.assign(sheet, { name, current, currentCat });
   sheet.title.textContent = name ? `Waar lijkt ${name} op?` : 'Waar lijkt het op?';
-  sheet.intro.textContent = 'Kies een product uit mijn Productgids. Dat helpt mij bij bepalen waar het in de winkel ligt.';
+  sheet.intro.textContent = 'Kies een product uit de Productgids. Zo weet Padvinker beter waar het in de winkel ligt.';
   const ideas = name ? vegaExtra(name, candidates(name).map((c) => c.item)) : [];
   sheet.ideas.replaceChildren(...ideas.map((c) => chip(c, c.name === current)));
   sheet.ideas.hidden = !ideas.length;

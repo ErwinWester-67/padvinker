@@ -6,6 +6,11 @@
 // zodat ze de tekstkleur volgen, ook in donkere modus.
 // Met onPick is de chip een knop (tik = categorie-sheet openen, zie ui-category.js);
 // zonder is hij alleen een label, bijv. in een treffer die zelf al een knop is.
+//
+// VASTE REGEL voor alle teksten in de app (1.17.0, Erwin): de app heet "Padvinker" of
+// "de Productgids" en de gebruiker is "jij". "Ik" en "mijn" alleen op knoppen en keuzes
+// waarmee de gebruiker zelf iets zegt ("Ik ben uitgenodigd", "Ja, ik plak mijn lijst").
+// Anders is niet duidelijk wie "ik" is.
 import { OTHER, category } from './categories.js';
 import { placeText } from './model.js';
 
@@ -33,11 +38,13 @@ export function catChip(cat, onPick = null) {
 }
 
 // Plek van een product in een winkel, uit routeInfo (via placeText).
-// Zonder winkel: niets.
+// Zonder winkel: niets. data-label = wie dat zegt ("Padvinker denkt:"), voor Wijzigen.
 export function spotText(state, storeId, productId) {
   if (!storeId) return null;
-  const { text, known } = placeText(state, storeId, productId);
-  return el('span', known ? 'spot-text' : 'spot-text unknown', text);
+  const { text, known, label } = placeText(state, storeId, productId);
+  const e = el('span', known ? 'spot-text' : 'spot-text unknown', text);
+  if (label) e.dataset.label = label;
+  return e;
 }
 
 // Regel onder de productnaam: chip, plek en eventueel extra tekst ("in je mandje").
