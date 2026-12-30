@@ -65,7 +65,7 @@ function ringArt(pct) {
 const doneKey = (KEY, storeId) => `${KEY}rewardDone.${storeId}`;
 const offKey = (KEY) => `${KEY}noRewards`;
 
-// Aanroepen bij "Klaar met boodschappen", vóór het mandje wordt leeggemaakt.
+// Aanroepen bij "Klaar met boodschappen", ná het verwerken van het mandje (m.finishShopping).
 // ctx = { KEY, state, storeId, storeName, checked, learnedNow, openGuide(hash) }
 // Wacht tot de gebruiker de pagina sluit (of doet niets).
 export async function maybeShowReward(ctx) {

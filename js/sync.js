@@ -44,7 +44,13 @@ function sortKeys(v) {
 function normalize(s) {
   return sortKeys(m.merge(m.normalizeState(s, catalogCat, GIDS), m.newState()));
 }
-const mergeAll = (a, b) => sortKeys(m.merge(sortKeys(a), sortKeys(b)));
+// Na het samenvoegen kan een product twee keer op de lijst staan (twee gezinsleden zetten het
+// er tegelijk op, elk met een eigen regel): mergeDoubles maakt er op elk toestel dezelfde regel van.
+const mergeAll = (a, b) => {
+  const s = structuredClone(m.merge(sortKeys(a), sortKeys(b)));
+  m.mergeDoubles(s);
+  return sortKeys(s);
+};
 
 const isEmpty = (s) => ['products', 'stores', 'list'].every((c) => !Object.values(s[c] || {}).some((r) => !r.deleted));
 

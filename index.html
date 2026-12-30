@@ -71,6 +71,12 @@
       <div class="search-body">
         <nav id="group-rail" class="group-rail" aria-label="Groepen"></nav>
         <div class="search-main">
+          <!-- Vorige boodschappen niet afgerond (renderBasketNote in app.js) -->
+          <div id="basket-note" class="basket-note" hidden>
+            <span id="basket-note-text"></span>
+            <button type="button" id="basket-note-done" class="pill-sm">Klaar met boodschappen</button>
+            <button type="button" id="basket-note-later" class="link-btn">Later</button>
+          </div>
           <!-- Leeg veld zonder groep: vaak gekocht -->
           <div id="search-home" class="search-home">
             <h2 class="home-title" id="often-title">Vaak gekocht</h2>
@@ -121,7 +127,7 @@
         </form>
         <p id="route-here" class="route-step"></p>
         <p class="route-step route-more">3. Loop je verder, tik dan de volgende plek aan.</p>
-        <p class="hint route-more">Bij <i>Klaar met boodschappen</i> zie je per plek wat Padvinker heeft onthouden. Klopt er iets niet, vink het daar dan uit.</p>
+        <p class="hint route-more">Bij <i>Klaar met boodschappen</i> kun je de vastgelegde plekken nakijken. Pas daarna onthoudt Padvinker ze.</p>
       </div>
       <!-- Plekken: los paneel van één regel onder Route vastleggen, dat bij scrollen
            bovenaan blijft staan (sticky). Getekend door renderSpotBar in app.js. -->
@@ -745,20 +751,25 @@
     </div>
   </dialog>
 
-  <!-- Samenvatting bij "Klaar met boodschappen" als je plekken hebt vastgelegd.
-       app.js (openVisitSummary) vult #visit-list: per plek de producten met een vinkje.
-       Klaar = bewaren wat aangevinkt is, de rest terugzetten (m.undoAssignsExcept).
-       Terug naar de winkel / Esc / ernaast tikken = niets doen. -->
-  <dialog id="visit-summary" class="sheet" aria-label="Vastgelegde plekken">
+  <!-- Klaar met boodschappen (askFinish in app.js): opent met de knop in Winkelen, als je met een
+       gevuld mandje naar Lijst maken gaat, en vanuit de herinnering op Lijst maken.
+       Pas na Ja of Nee wordt er iets verwerkt. Nog bezig / Esc / ernaast tikken = niets doen.
+       #visit-list: vastgelegde plekken met een vinkje per product, ingeklapt. -->
+  <dialog id="finish" class="sheet" aria-labelledby="finish-title">
     <div class="sheet-body">
-      <h2 class="sheet-title">Vastgelegde plekken</h2>
-      <p class="hint">Dit heeft Padvinker onthouden. Vink uit wat niet klopt; dat wordt teruggezet.</p>
-      <div id="visit-list" class="visit-list"></div>
-      <button type="button" id="visit-none" class="link-btn">Alles uitvinken</button>
-      <div class="dialog-actions">
-        <button type="button" id="visit-back">Terug naar de winkel</button>
-        <button type="button" id="visit-done" class="primary">Klaar</button>
+      <h2 id="finish-title" class="sheet-title">Klaar met boodschappen?</h2>
+      <p class="finish-line"><b id="finish-got"></b> <span id="finish-left"></span></p>
+      <p id="finish-ask" class="finish-line">Heb je ongeveer afgevinkt in de volgorde waarin je liep? Het hoeft niet precies.</p>
+      <div class="finish-actions">
+        <button type="button" id="finish-yes" class="primary">Ja, onthoud de volgorde</button>
+        <button type="button" id="finish-no">Nee, deze keer niet</button>
+        <button type="button" id="finish-busy" class="link-btn">Nog bezig</button>
       </div>
+      <details id="finish-places" class="finish-places">
+        <summary>Vastgelegde plekken <span id="finish-places-n" class="count"></span></summary>
+        <p class="hint">Vink uit wat niet klopt; dat wordt niet onthouden.</p>
+        <div id="visit-list" class="visit-list"></div>
+      </details>
     </div>
   </dialog>
 

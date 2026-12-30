@@ -503,8 +503,12 @@ export function searchProducts(state, query) {
 // ---------- Lijst ----------
 
 export function addToList(state, productId, { qty = '', note = '' } = {}, t = Date.now()) {
-  const open = live(state.list).find((i) => i.productId === productId && !i.checked);
+  const mine = live(state.list).filter((i) => i.productId === productId);
+  const open = mine.find((i) => !i.checked);
   if (open) return open;
+  // Ligt het nog in het mandje (vorige keer niet afgerond)? Dan komt diezelfde regel terug
+  // bij Nog te halen: per product nooit twee regels (1.18.0).
+  if (mine.length) return setChecked(state, mine[0].id, false, t);
   const item = { id: uid(), productId, qty, note, checked: false, checkedAt: null, updatedAt: t };
   state.list[item.id] = item;
   const p = state.products[productId];
@@ -568,23 +572,112 @@ export function updateItem(state, id, changes, t = Date.now()) {
   return i;
 }
 
-// Afvinken in de winkel = gekocht: de teller (useCount, "4× gekocht") gaat
-// omhoog; vinkje weer weghalen zet hem terug.
-export function setChecked(state, id, checked, t = Date.now()) {
+// Afvinken in de winkel (1.18.0): onthoudt alleen wat je deed. Volgorde, plek en "× gekocht"
+// worden pas verwerkt bij Klaar met boodschappen (finishShopping). Zo verschuift er niets
+// als je heen en weer tikt, en laat uitvinken geen spoor na. Het staat op de lijstregel zelf,
+// dus het blijft bewaard als je de app sluit, en gezinsleden zien hetzelfde mandje.
+// Velden op de lijstregel:
+//   checked, checkedAt  in je mandje, en wanneer (dat geeft de volgorde)
+//   storeId             winkel waar je het pakte
+//   spotId              plek waar je stond (Route vastleggen), anders null
+//   learn               true = nog te verwerken bij Klaar. Ontbreekt bij regels die een versie
+//                       vóór 1.18.0 afvinkte: die zijn toen al meteen geteld en geleerd.
+export function setChecked(state, id, checked, t = Date.now(), { storeId = null, spotId = null } = {}) {
   const i = state.list[id];
-  if (i && !!i.checked !== !!checked) {
-    const p = state.products[i.productId];
-    if (p) updateProduct(state, p.id, { useCount: Math.max(0, (p.useCount || 0) + (checked ? 1 : -1)) }, t);
-  }
-  return updateItem(state, id, { checked, checkedAt: checked ? t : null }, t);
+  if (!i) return null;
+  if (checked) return updateItem(state, id, { checked: true, checkedAt: t, storeId, spotId, learn: true }, t);
+  if (i.checked && !i.learn) addCount(state, i.productId, -1, t); // oude regel: was al geteld
+  updateItem(state, id, { checked: false, checkedAt: null, storeId: null, spotId: null, learn: false }, t);
+  mergeDoubles(state); // stond het product intussen opnieuw op de lijst? Dan samen één regel
+  return live(state.list).find((x) => x.productId === i.productId && !x.checked) || i;
+}
+
+// Teller "× gekocht" (useCount) van een product ophogen of verlagen, nooit onder 0.
+function addCount(state, productId, n, t) {
+  const p = state.products[productId];
+  if (p) updateProduct(state, productId, { useCount: Math.max(0, (p.useCount || 0) + n) }, t);
+}
+
+// Verplaatsen in het mandje: andere plek voor deze regels; telt bij Klaar.
+export function movePicked(state, ids, storeId, spotId, t = Date.now()) {
+  for (const id of ids) if (state.list[id]?.checked) updateItem(state, id, { storeId, spotId }, t);
 }
 
 export function removeItem(state, id, t = Date.now()) {
   updateItem(state, id, { deleted: true }, t);
 }
 
-export function clearChecked(state, t = Date.now()) {
-  for (const i of live(state.list)) if (i.checked) removeItem(state, i.id, t);
+// Dubbele regels samenvoegen: hetzelfde product twee keer bij Nog te halen, of twee keer in
+// het mandje (bijv. twee gezinsleden die tegelijk hetzelfde toevoegen). De regel met de
+// kleinste id blijft, zodat elk toestel dezelfde kiest en er nooit twee verschillende
+// verdwijnen. De laatst ingevulde hoeveelheid blijft. updatedAt = nieuwste + 1: overal gelijk.
+export function mergeDoubles(state) {
+  const groups = new Map();
+  for (const i of live(state.list)) {
+    const k = `${i.productId}|${!!i.checked}`;
+    groups.set(k, [...(groups.get(k) || []), i]);
+  }
+  for (const same of groups.values()) {
+    if (same.length < 2) continue;
+    const t = Math.max(...same.map((i) => i.updatedAt || 0)) + 1;
+    const newest = [...same].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0) || (a.id < b.id ? -1 : 1));
+    const keep = same.reduce((a, b) => (a.id < b.id ? a : b));
+    updateItem(state, keep.id, { qty: newest.find((i) => i.qty)?.qty || '' }, t);
+    for (const i of same) if (i !== keep) removeItem(state, i.id, t);
+  }
+}
+
+// Langer dan 4 uur niets afgevinkt: dat bezoek is voorbij. Zo tellen twee keer winkelen
+// zonder afronden als twee bezoeken, en weet Lijst maken wanneer het moet herinneren.
+export const TRIP_GAP = 4 * 60 * 60 * 1000;
+
+// Klaar met boodschappen: verwerkt het mandje en haalt het van de lijst.
+//   learn = false       "Nee, deze keer niet": wel "× gekocht", geen volgorde of plekken
+//   skipSpots = Set     productIds waarvan de vastgelegde plek niet klopt: niets van leren
+// De volgorde is die van checkedAt, per winkel en per bezoek (TRIP_GAP). Eén product
+// alleen zegt niets over de volgorde; dan telt alleen een vastgelegde plek.
+// Geeft een record terug voor Terugzetten (undoFinish).
+export function finishShopping(state, { learn = true, skipSpots = new Set() } = {}, t = Date.now()) {
+  const picked = live(state.list).filter((i) => i.checked).sort((a, b) => (a.checkedAt || 0) - (b.checkedAt || 0) || (a.id < b.id ? -1 : 1));
+  const open = live(state.list).length - picked.length;
+  const rec = { items: picked.map((i) => ({ ...i })), counted: [], places: new Map() };
+  const trips = [];
+  for (const i of picked) {
+    if (!state.stores[i.storeId] || state.stores[i.storeId].deleted) continue;
+    let trip = trips.findLast((x) => x.storeId === i.storeId);
+    if (!trip || i.checkedAt - trip.last > TRIP_GAP) trips.push(trip = { storeId: i.storeId, items: [] });
+    trip.items.push(i);
+    trip.last = i.checkedAt;
+  }
+  for (const trip of learn ? trips : []) {
+    const order = trip.items.filter((i) => i.learn);
+    // Wat je vandaag niet haalde, telt mee in het totaal: dan lijkt het laatste dat je
+    // pakte niet bij de kassa te liggen als je halverwege stopte.
+    const visit = startVisit(trip.storeId, order.length + (t - trip.last < TRIP_GAP ? open : 0));
+    for (const i of trip.items) {
+      if (!state.products[i.productId]) continue;
+      if (skipSpots.has(i.productId)) { visit.count += 1; continue; }
+      const k = pkey(trip.storeId, i.productId);
+      if (!rec.places.has(k)) rec.places.set(k, state.placement[k] ? { ...state.placement[k] } : null);
+      const spot = i.spotId && assignSpot(state, trip.storeId, i.productId, i.spotId, t) ? i.spotId : null;
+      if (i.learn && order.length > 1) learnCheck(state, visit, i.productId, t, spot);
+    }
+  }
+  for (const i of picked) {
+    if (i.learn) { addCount(state, i.productId, 1, t); rec.counted.push(i.productId); }
+    removeItem(state, i.id, t);
+  }
+  return rec;
+}
+
+// Terugzetten na finishShopping: mandje, tellers, plekken en volgorde weer zoals ze waren.
+export function undoFinish(state, rec, t = Date.now()) {
+  restoreItems(state, rec.items, t);
+  for (const id of rec.counted) addCount(state, id, -1, t);
+  for (const [k, was] of rec.places) {
+    const cur = state.placement[k];
+    if (cur) state.placement[k] = { ...cur, spotId: was?.spotId ?? null, pos: was?.pos ?? null, updatedAt: t };
+  }
 }
 
 // Nog te halen wissen (Winkelen → Wissen): alle items die nog niet in het mandje zitten
@@ -1179,60 +1272,18 @@ export function listBlocks(state, storeId, items, mode) {
 // Je loopt door de winkel en geeft aan bij welke plek je bent; wat je afvinkt,
 // krijgt die plek als eigen plek (ook bij importeren met plek-koppen).
 // Andere producten die erop lijken, volgen vanzelf (routeInfo 'like').
-// Geeft een record terug om het ongedaan te maken (undoAssign); null als er
-// niets te doen viel. catSet is altijd false (velden blijven voor undoAssignsExcept).
+// Geeft true, of false als de plek of het product niet (meer) bestaat.
 export function assignSpot(state, storeId, productId, spotId, t = Date.now()) {
   const store = state.stores[storeId];
   const product = state.products[productId];
-  if (!store || !product || !hasSpot(store, spotId)) return null;
-  const pl = getPlacement(state, storeId, productId);
-  const rec = { storeId, productId, spotId, cat: product.cat, catSet: false,
-    oldCatSpot: store.catSpot?.[product.cat] ?? null, oldOwn: pl?.spotId ?? null, oldPos: pl?.pos ?? null };
-  if (rec.oldOwn !== spotId) setProductSpot(state, storeId, productId, spotId, t);
-  return rec;
-}
-
-// Eén toewijzing terugdraaien: eigen plek en geleerde pos zoals ze waren, en de
-// categorie terug naar haar oude plek als assignSpot die had gezet.
-// Meerdere records: in omgekeerde volgorde terugdraaien (undoAssigns).
-export function undoAssign(state, rec, t = Date.now()) {
-  if (!rec) return;
-  if (rec.catSet) setCatSpot(state, rec.storeId, rec.cat, rec.oldCatSpot, t);
-  upsertPlacement(state, rec.storeId, rec.productId, { spotId: rec.oldOwn, pos: rec.oldPos }, t);
-}
-export function undoAssigns(state, recs, t = Date.now()) {
-  undoAssignsExcept(state, recs, new Set(), t);
-}
-
-// Een deel terugdraaien (samenvatting bij Klaar: de gebruiker vinkt uit wat niet
-// klopt). keepIds = productIds die blijven zoals ze nu zijn.
-// - Een categorie gaat alleen terug naar haar oude plek als geen behouden product
-//   daar via die categorie ligt (laatste plek van het product = plek van de categorie).
-// - Blijft de categorie op een andere plek dan bij het begin van het bezoek, dan
-//   krijgt een uitgevinkt product de plek van toen als eigen plek. Lag de
-//   categorie toen nog nergens, dan volgt het product de categorie (meer weten we niet).
-// Twee rondes: eerst de categorieën, dan de producten (die kijken naar de uitkomst).
-export function undoAssignsExcept(state, recs, keepIds, t = Date.now()) {
-  const last = new Map(recs.filter((r) => r.productId).map((r) => [r.productId, r]));
-  const catAt = (rec) => state.stores[rec.storeId]?.catSpot[rec.cat] ?? null;
-  const needed = (rec) => [...last.values()].some((r) => keepIds.has(r.productId) && r.cat === rec.cat && r.spotId === catAt(rec));
-  const catStart = new Map(); // categorie → plek bij het begin van het bezoek
-  for (const r of recs) if (!catStart.has(r.cat)) catStart.set(r.cat, r.oldCatSpot ?? null);
-  const undone = [...recs].reverse().filter((r) => !(r.productId && keepIds.has(r.productId)));
-  for (const rec of undone) {
-    if (rec.catSet && !needed(rec)) setCatSpot(state, rec.storeId, rec.cat, rec.oldCatSpot, t);
-  }
-  for (const rec of undone) {
-    if (!rec.productId) continue;
-    const was = catStart.get(rec.cat);
-    const own = rec.oldOwn ?? (catAt(rec) !== was ? was : null);
-    upsertPlacement(state, rec.storeId, rec.productId, { spotId: own, pos: rec.oldPos }, t);
-  }
+  if (!store || !product || !hasSpot(store, spotId)) return false;
+  if ((getPlacement(state, storeId, productId)?.spotId ?? null) !== spotId) setProductSpot(state, storeId, productId, spotId, t);
+  return true;
 }
 
 // ---------- Leren uit de afvinkvolgorde ----------
-// Een bezoek begint bij het openen van de winkelweergave. `total` = aantal
-// open items op dat moment. Elk afvinken telt als rang 0..1 in dat bezoek.
+// Gebeurt bij Klaar met boodschappen (finishShopping). `total` = aantal producten van het
+// bezoek, ook wat je niet haalde. Elk product telt als rang 0..1 in dat bezoek.
 
 export function startVisit(storeId, total) {
   return { storeId, total: Math.max(total, 1), count: 0 };
@@ -1343,6 +1394,7 @@ export function normalizeState(s, catOf = () => OTHER, gids = null) {
     catSpotToOwn(out, st);
   }
   if (gids) migrateGids(out, gids); // koppeling met de Productgids (zie migrateGids)
+  mergeDoubles(out); // hetzelfde product twee keer op de lijst → één regel
   out.schema = SCHEMA_VERSION;
   return out;
 }

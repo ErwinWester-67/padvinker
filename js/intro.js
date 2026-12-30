@@ -162,7 +162,7 @@ function demoContent() {
       done.hidden = false;
       api.setPrimary(true);
     });
-    const done = el('p', 'demo-done', 'Dit doet Padvinker met jouw winkel. Hij leert de volgorde terwijl jij afvinkt.');
+    const done = el('p', 'demo-done', 'Dit doet Padvinker met jouw winkel. Hij leert de volgorde van hoe jij afvinkt.');
     done.hidden = true;
     box.append(count, list, sortBtn, done);
     return box;

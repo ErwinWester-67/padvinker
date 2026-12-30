@@ -316,7 +316,7 @@ test('assignSpot: alleen een eigen plek, de soort blijft erbuiten', () => {
   const { s, st, g1, g2, p } = shop();
   const melk = p('Melk', 'zuivel'), raar = p('Raar ding'), kaas = p('Kaas', 'kaas');
   const r1 = m.assignSpot(s, st.id, melk.id, g1.id);
-  assert.equal(r1.catSet, false);
+  assert.equal(r1, true);
   assert.deepEqual(s.stores[st.id].catSpot, {}, 'geen koppeling categorie → plek');
   assert.deepEqual(m.routeInfo(s, st.id, melk.id), { pos: 0.5 / 3, source: 'own', spotId: g1.id });
   const before = m.getPlacement(s, st.id, melk.id).updatedAt;
@@ -324,23 +324,27 @@ test('assignSpot: alleen een eigen plek, de soort blijft erbuiten', () => {
   assert.equal(m.getPlacement(s, st.id, melk.id).updatedAt, before, 'zelfde plek: niets veranderd');
   m.assignSpot(s, st.id, raar.id, g2.id);
   assert.equal(m.getPlacement(s, st.id, raar.id).spotId, g2.id, 'ook zonder soort');
-  assert.equal(m.assignSpot(s, st.id, kaas.id, 'bestaat-niet'), null);
+  assert.equal(m.assignSpot(s, st.id, kaas.id, 'bestaat-niet'), false);
 });
 
-test('undoAssigns: alles terug zoals het was', () => {
+test('Terugzetten na Klaar: plek, volgorde, teller en mandje zoals ze waren', () => {
   const { s, st, g1, g2, p } = shop();
   const melk = p('Melk', 'zuivel'), yog = p('Yoghurt', 'zuivel');
   m.setProductSpot(s, st.id, yog.id, g2.id);
   m.learnCheck(s, m.startVisit(st.id, 1), yog.id);
   const before = structuredClone(m.getPlacement(s, st.id, yog.id));
-  const recs = [m.assignSpot(s, st.id, melk.id, g1.id), m.assignSpot(s, st.id, yog.id, g1.id)];
-  m.learnCheck(s, m.startVisit(st.id, 1), melk.id, Date.now(), g1.id);
+  [melk, yog].forEach((x, n) => m.setChecked(s, m.addToList(s, x.id).id, true, 1000 + n, { storeId: st.id, spotId: g1.id }));
+  assert.equal(m.getPlacement(s, st.id, yog.id).spotId, g2.id, 'afvinken verandert de plek nog niet');
+  const rec = m.finishShopping(s, {}, 2000);
   assert.equal(m.getPlacement(s, st.id, yog.id).spotId, g1.id);
-  m.undoAssigns(s, recs);
-  const y = m.getPlacement(s, st.id, yog.id);
+  assert.equal(m.listItems(s).length, 0);
+  assert.equal(s.products[melk.id].useCount, 1);
+  m.undoFinish(s, rec, 3000);
+  const y = m.getPlacement(s, st.id, yog.id), ml = m.getPlacement(s, st.id, melk.id);
   assert.deepEqual([y.spotId, y.pos], [before.spotId, before.pos]);
-  const ml = m.getPlacement(s, st.id, melk.id);
   assert.deepEqual([ml.spotId, ml.pos], [null, null], 'geleerde pos van dit bezoek ook terug');
+  assert.equal(s.products[melk.id].useCount, 0);
+  assert.equal(m.listItems(s).filter((i) => i.checked).length, 2);
 });
 
 // ---------- Release 10: catalogus met aliassen ----------
@@ -426,15 +430,108 @@ test('learnCheck met plek: pos blijft binnen die plek', () => {
   assert.ok(m.getPlacement(s, st.id, bier.id).pos <= 1 / 3, 'en andersom: binnen plek 1');
 });
 
-test('undoAssignsExcept: behouden blijft, uitgevinkt gaat terug', () => {
+// Helper: producten op de lijst en in deze volgorde afgevinkt, elke minuut één.
+const pick = (s, st, ps, { t0 = 1e6, spotId = null } = {}) =>
+  ps.map((x, n) => m.setChecked(s, m.addToList(s, x.id).id, true, t0 + n * 60000, { storeId: st.id, spotId }));
+const posOf = (s, st, x) => m.getPlacement(s, st.id, x.id)?.pos ?? null;
+
+test('finishShopping: uitgevinkte plek telt niet, de rest wel', () => {
   const { s, st, g1, g2, p } = shop();
   const melk = p('Melk', 'zuivel'), yog = p('Yoghurt', 'zuivel'), bier = p('Bier', 'alcohol');
   m.setProductSpot(s, st.id, yog.id, g2.id);
-  const recs = [melk, yog, bier].map((x) => m.assignSpot(s, st.id, x.id, g1.id));
-  m.undoAssignsExcept(s, recs, new Set([melk.id]));
+  pick(s, st, [melk, yog, bier], { spotId: g1.id });
+  m.finishShopping(s, { skipSpots: new Set([yog.id, bier.id]) }, 2e6);
   assert.equal(m.getPlacement(s, st.id, melk.id).spotId, g1.id, 'melk blijft');
-  assert.equal(m.getPlacement(s, st.id, yog.id).spotId, g2.id, 'yoghurt terug naar zijn eigen plek');
-  assert.equal(m.getPlacement(s, st.id, bier.id).spotId, null, 'bier wist niets: weer niets');
+  assert.equal(m.getPlacement(s, st.id, yog.id).spotId, g2.id, 'yoghurt houdt zijn eigen plek');
+  assert.equal(m.getPlacement(s, st.id, bier.id)?.spotId ?? null, null, 'bier wist niets: nog steeds niets');
+  assert.equal(s.products[bier.id].useCount, 1, 'wel gekocht');
+});
+
+test('afvinken leert pas bij Klaar; heen en weer tikken laat geen spoor na', () => {
+  const run = (wobble) => {
+    const { s, st, p } = shop();
+    const ps = ['Aap', 'Noot', 'Mies'].map((n) => p(n));
+    const items = ps.map((x) => m.addToList(s, x.id));
+    if (wobble) for (let n = 0; n < 5; n++) { m.setChecked(s, items[2].id, true, 10 + n, { storeId: st.id }); m.setChecked(s, items[2].id, false, 11 + n); }
+    items.forEach((i, n) => m.setChecked(s, i.id, true, 1000 + n, { storeId: st.id }));
+    assert.deepEqual(ps.map((x) => posOf(s, st, x)), [null, null, null], 'voor Klaar niets geleerd');
+    assert.deepEqual(ps.map((x) => s.products[x.id].useCount || 0), [0, 0, 0]);
+    m.finishShopping(s, {}, 2000);
+    assert.deepEqual(ps.map((x) => s.products[x.id].useCount), [1, 1, 1]);
+    return ps.map((x) => posOf(s, st, x));
+  };
+  assert.deepEqual(run(true), run(false));
+  assert.deepEqual(run(false), [0, 0.5, 1]);
+});
+
+test('finishShopping: Nee = wel gekocht, geen volgorde of plek', () => {
+  const { s, st, g1, p } = shop();
+  const a = p('Aap'), b = p('Noot');
+  pick(s, st, [a, b], { spotId: g1.id });
+  m.finishShopping(s, { learn: false }, 2e6);
+  assert.deepEqual([posOf(s, st, a), posOf(s, st, b), m.getPlacement(s, st.id, a.id)], [null, null, null]);
+  assert.equal(s.products[a.id].useCount, 1);
+  assert.equal(m.listItems(s).length, 0);
+});
+
+test('finishShopping: niet gehaald telt mee in het totaal en blijft staan; één product leert geen volgorde', () => {
+  const { s, st, p } = shop();
+  const [a, b, c, d] = ['Aap', 'Noot', 'Mies', 'Wim'].map((n) => p(n));
+  m.addToList(s, c.id); m.addToList(s, d.id);
+  pick(s, st, [a, b]);
+  m.finishShopping(s, {}, 1e6 + 120000);
+  assert.equal(posOf(s, st, a), 0);
+  assert.ok(Math.abs(posOf(s, st, b) - 1 / 3) < 1e-9, 'tweede van vier, niet bij de kassa');
+  assert.equal(m.listItems(s).length, 2);
+  const x = shop(), solo = x.p('Zus');
+  pick(x.s, x.st, [solo]);
+  m.finishShopping(x.s, {}, 2e6);
+  assert.equal(posOf(x.s, x.st, solo), null);
+});
+
+test('finishShopping: twee keer gewinkeld zonder Klaar = twee bezoeken', () => {
+  const { s, st, p } = shop();
+  const [a, b, c, d] = ['Aap', 'Noot', 'Mies', 'Wim'].map((n) => p(n));
+  pick(s, st, [a, b]);
+  pick(s, st, [c, d], { t0: 1e6 + 24 * 3600e3 });
+  m.finishShopping(s, {}, 1e6 + 48 * 3600e3);
+  assert.deepEqual([a, b, c, d].map((x) => posOf(s, st, x)), [0, 1, 0, 1]);
+});
+
+test('oude afgevinkte regel (vóór 1.18.0) wordt niet nog eens geteld of geleerd', () => {
+  const { s, st, p } = shop();
+  const a = p('Aap');
+  const i = m.addToList(s, a.id);
+  m.updateItem(s, i.id, { checked: true, checkedAt: 5 });
+  m.updateProduct(s, a.id, { useCount: 3 });
+  m.finishShopping(s, {}, 100);
+  assert.equal(s.products[a.id].useCount, 3);
+  assert.equal(posOf(s, st, a), null);
+});
+
+test('product in het mandje opnieuw op de lijst: dezelfde regel, met hoeveelheid', () => {
+  const { s, st, p } = shop();
+  const a = p('Rookworst');
+  const i = m.addToList(s, a.id, { qty: '2' });
+  m.setChecked(s, i.id, true, 10, { storeId: st.id });
+  const again = m.addToList(s, a.id);
+  assert.equal(again.id, i.id);
+  assert.deepEqual([again.checked, again.qty, m.listItems(s).length], [false, '2', 1]);
+});
+
+test('mergeDoubles: één regel, laatste hoeveelheid, op elk toestel dezelfde; ook bij laden', () => {
+  const { s, p } = shop();
+  const a = p('Rookworst');
+  const row = (id, qty, updatedAt) => ({ id, productId: a.id, qty, note: '', checked: false, checkedAt: null, updatedAt });
+  Object.assign(s.list, { b: row('b', '2', 10), a: row('a', '', 20), c: row('c', '1', 5) });
+  const out = m.normalizeState(s);
+  assert.deepEqual(m.listItems(out).map((i) => [i.id, i.qty]), [['a', '2']]);
+  assert.deepEqual(m.normalizeState(out).list, out.list, 'nog eens doen verandert niets');
+  // Twee toestellen met een verschillend beeld: er blijft er altijd één over.
+  const x = structuredClone(s), y = structuredClone(s);
+  x.list.c.updatedAt = 50;
+  m.mergeDoubles(x); m.mergeDoubles(y);
+  assert.equal(m.listItems(m.merge(x, y)).length, 1);
 });
 
 test('likeScore en like: lijkt op een product met een bekende plek', () => {
@@ -625,7 +722,7 @@ test('clearList en restoreItems: nog te halen weg, mandje blijft, Terugzetten ge
   assert.equal(back.find((i) => i.id === ia.id).qty, '2');
   assert.equal(back.find((i) => i.id === ib.id).checked, true);
   assert.equal(s.list[ia.id].updatedAt, 200);
-  assert.equal(s.products[b.id].useCount, 1, 'wissen laat useCount staan');
+  assert.equal(s.products[b.id].useCount || 0, 0, 'pas geteld bij Klaar');
 });
 
 test('shopBlocks: blok per plek; gok via plek bij die plek (of eigen ?-blok); categorie-gok eigen blok; Zonder plek apart', () => {

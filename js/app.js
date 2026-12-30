@@ -195,7 +195,11 @@ function showView(name) {
   setMini(false); // ingeschoven minilijst dicht bij elk ander scherm
   storeMenuOpen = false; // winkellijstje dicht
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
-  if (name === 'shop') startShopVisit();
+  // Terug in Winkelen met nog iets in je mandje: hetzelfde bezoek gaat door (ook de plek waar je stond).
+  if (name === 'shop') {
+    if (visit && visit.storeId === shopStoreId() && basketItems().length) Object.assign(visit, { moving: null, routeForm: null });
+    else startShopVisit();
+  }
   render();
   if (name === 'settings') {
     showSettingsPage(null); // altijd eerst het overzicht met tegels
@@ -208,7 +212,7 @@ function showView(name) {
 function updateSwitchRow() {
   $('#view-switch').hidden = currentView === 'compose' || (currentView === 'settings' && $('#settings-home').hidden);
 }
-$('#nav-pill').addEventListener('click', () => showView(currentView === 'shop' ? 'compose' : 'shop'));
+$('#nav-pill').addEventListener('click', () => (currentView === 'shop' ? leaveShop() : showView('shop')));
 $('#settings-back').addEventListener('click', () => showView(viewBeforeSettings));
 
 const stores = initStores({ getState: () => state, h, changed, getStoreId: () => shopStoreId(), setStoreId: (id) => setStoreId(id) });
@@ -316,16 +320,17 @@ function shopStoreId() {
   return list.some((s) => s.id === saved) ? saved : list[0]?.id || null;
 }
 
-// Een bezoek telt de volgorde waarin je afvinkt; het begint bij het openen
-// van de winkelweergave of bij het kiezen van een andere winkel.
-// Bij een bezoek horen ook: spotIndex (plek waar je nu staat, bij Route
-// vastleggen), routeForm (invulveld bij de plekken: null, 'new' of 'rename'),
-// assigned (toewijzingen van dit bezoek, om ongedaan te maken) en moving
-// (geselecteerde items bij Verplaatsen, anders null).
+// Een bezoek = waar je nu mee bezig bent in Winkelen; het begint bij het openen van
+// Winkelen of bij een andere winkel. Wat je pakte (volgorde en plek) staat niet hier maar
+// op de lijstregels zelf (m.setChecked); dat wordt pas verwerkt bij Klaar.
+// Velden: storeId, spotIndex (plek waar je nu staat, bij Route vastleggen), routeForm
+// (invulveld bij de plekken: null, 'new' of 'rename'), moving (geselecteerde items bij
+// Verplaatsen, anders null) en asked (bij verlaten al gevraagd of je klaar bent).
+const basketItems = () => m.listItems(state).filter((i) => i.checked);
 function startShopVisit() {
   const id = shopStoreId();
   const open = m.listItems(state).filter((i) => !i.checked).length;
-  visit = id ? { ...m.startVisit(id, open), spotIndex: 0, routeForm: null, assigned: [], moving: null } : null;
+  visit = id ? { storeId: id, spotIndex: 0, routeForm: null, moving: null, asked: false } : null;
   // Eerste bezoek aan een winkel zonder plekken: vragen of je de route wilt vastleggen.
   const store = id && state.stores[id];
   if (store && !store.spots.length && open && !localStorage.getItem(ASKED_KEY + id)) {
@@ -339,7 +344,7 @@ function startShopVisit() {
 // ---------- Route vastleggen (manier B) ----------
 // Aan of uit per winkel (per apparaat onthouden). Bovenaan staan alle plekken
 // als knopjes in routevolgorde; de aangetikte is waar je staat (visit.spotIndex).
-// toggleInShop geeft wat je afvinkt die plek (m.assignSpot). "+ Nieuwe plek"
+// toggleInShop zet die plek bij wat je afvinkt; bij Klaar wordt hij bewaard. "+ Nieuwe plek"
 // voegt een plek toe direct na de plek waar je stond (m.addSpotAfter); nog eens
 // tikken op de gekozen plek = naam aanpassen. Bij "Klaar met boodschappen" volgt
 // een samenvatting per plek, waarin je kunt uitvinken wat niet klopt.
@@ -422,7 +427,7 @@ function renderSpotBar(storeId) {
     ? ['2. Vink af wat je hier in je mandje doet. Padvinker onthoudt dat het op de plek ', h('b', {}, cur.name), ' ligt.']
     : []));
   $('#route-here').hidden = !cur;
-  for (const el of document.querySelectorAll('#spot-bar .route-more')) el.hidden = visit.assigned.length > 0;
+  for (const el of document.querySelectorAll('#spot-bar .route-more')) el.hidden = basketItems().some((i) => i.spotId);
   showActiveSpot(); // gekozen plek in beeld in de rij, pijltjes bijwerken
 }
 
@@ -500,14 +505,9 @@ $('#route-form').addEventListener('submit', (e) => {
 $('#route-cancel').addEventListener('click', () => { if (visit) { visit.routeForm = null; render(); } });
 
 // Verplaatsen: geselecteerde items uit het mandje naar een andere plek
-// (elk product krijgt die eigen plek; Ongedaan maken bij Klaar kan nog steeds).
+// (bij Klaar wordt dat de eigen plek van het product).
 function moveSelected(targetId) {
-  const ids = [...visit.moving].map((itemId) => state.list[itemId]?.productId).filter(Boolean);
-  const store = state.stores[visit.storeId];
-  for (const id of ids) {
-    const rec = m.assignSpot(state, store.id, id, targetId);
-    if (rec) visit.assigned.push(rec);
-  }
+  m.movePicked(state, visit.moving, visit.storeId, targetId);
   visit.moving = null;
   changed();
 }
@@ -616,68 +616,83 @@ function closeStoreMenu() {
 document.addEventListener('click', (e) => { if (!e.composedPath().some((n) => n.id === 'shop-stores')) closeStoreMenu(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeStoreMenu(); });
 
-// Samenvatting van de vastgelegde plekken (#visit-summary in index.html).
-// recs = per product de laatste toewijzing van dit bezoek.
-// Geeft een Set met de productIds die blijven (aangevinkt), of null = terug naar de winkel.
-function openVisitSummary(recs) {
-  const dlg = $('#visit-summary');
-  const spots = state.stores[visit.storeId]?.spots || [];
-  const groups = spots.map((sp) => [sp, recs.filter((r) => r.spotId === sp.id)]).filter(([, rs]) => rs.length);
-  $('#visit-list').replaceChildren(...groups.map(([sp, rs]) => h('section', { class: 'visit-group' },
-    h('h3', { class: 'visit-spot' }, h('span', { class: 'spot-text' }, sp.name), ` (${rs.length})`),
-    h('ul', {}, ...rs.map((r) => h('li', {}, h('label', { class: 'visit-item' },
-      h('input', { type: 'checkbox', checked: true, 'data-id': r.productId }),
-      h('span', {}, state.products[r.productId]?.name || '?'))))))));
+// Klaar met boodschappen (#finish in index.html, 1.18.0): één rustig scherm met één vraag,
+// of je ongeveer in de looproute afvinkte. Pas hierna worden volgorde, plekken en
+// "× gekocht" verwerkt (m.finishShopping). Vastgelegde plekken staan ingeklapt eronder.
+// inShop = geopend vanuit Winkelen: dan ook tonen wat je niet haalde.
+// Geeft { learn, skipSpots }, 'busy' (Nog bezig) of null (Esc of ernaast getikt).
+function askFinish(inShop) {
+  const dlg = $('#finish');
+  const items = m.listItems(state);
+  const got = items.filter((i) => i.checked);
+  const left = items.filter((i) => !i.checked);
+  const names = left.slice(0, 5).map((i) => i.product.name).join(', ') + (left.length > 5 ? ', …' : '');
+  $('#finish-got').textContent = `${count(got.length, 'product', 'producten')} in je mandje.`;
+  $('#finish-left').hidden = !inShop || !left.length;
+  $('#finish-left').textContent = `${left.length} niet gehaald: ${names}. ${left.length === 1 ? 'Dat blijft' : 'Die blijven'} op je lijst.`;
+  // Eén product zegt niets over de volgorde: dan geen vraag, alleen "Klaar".
+  const ask = got.filter((i) => i.learn).length > 1;
+  $('#finish-ask').hidden = !ask;
+  $('#finish-no').hidden = !ask;
+  $('#finish-yes').textContent = ask ? 'Ja, onthoud de volgorde' : 'Klaar';
+  // Vastgelegde plekken, per winkel en plek, met een vinkje per product.
+  const groups = m.listStores(state).flatMap((s) => s.spots.map((sp) => [sp, got.filter((i) => i.storeId === s.id && i.spotId === sp.id)])).filter(([, is]) => is.length);
+  $('#finish-places').hidden = !groups.length;
+  $('#finish-places').open = false;
+  $('#finish-places-n').textContent = `(${groups.reduce((n, [, is]) => n + is.length, 0)})`;
+  $('#visit-list').replaceChildren(...groups.map(([sp, is]) => h('section', { class: 'visit-group' },
+    h('h3', { class: 'visit-spot' }, h('span', { class: 'spot-text' }, sp.name), ` (${is.length})`),
+    h('ul', {}, ...is.map((i) => h('li', {}, h('label', { class: 'visit-item' },
+      h('input', { type: 'checkbox', checked: true, 'data-id': i.productId }),
+      h('span', {}, i.product.name))))))));
   return new Promise((resolve) => {
-    const boxes = () => [...$('#visit-list').querySelectorAll('input[type=checkbox]')];
-    const finish = (value) => {
-      dlg.removeEventListener('cancel', onCancel);
-      dlg.removeEventListener('click', onBackdrop);
-      $('#visit-done').onclick = $('#visit-back').onclick = $('#visit-none').onclick = null;
-      if (dlg.open) dlg.close();
-      resolve(value);
-    };
-    const onCancel = (e) => { e.preventDefault(); finish(null); };    // Esc
-    const onBackdrop = (e) => { if (e.target === dlg) finish(null); }; // ernaast tikken
-    dlg.addEventListener('cancel', onCancel);
-    dlg.addEventListener('click', onBackdrop);
-    $('#visit-back').onclick = () => finish(null);
-    $('#visit-none').onclick = () => { for (const b of boxes()) b.checked = false; };
-    $('#visit-done').onclick = () => finish(new Set(boxes().filter((b) => b.checked).map((b) => b.dataset.id)));
+    const ctl = new AbortController(); // haalt alle luisteraars hieronder in één keer weg
+    const on = (el, type, fn) => el.addEventListener(type, fn, { signal: ctl.signal });
+    const finish = (value) => { ctl.abort(); if (dlg.open) dlg.close(); resolve(value); };
+    const skipSpots = () => new Set([...$('#visit-list').querySelectorAll('input:not(:checked)')].map((b) => b.dataset.id));
+    on($('#finish-yes'), 'click', () => finish({ learn: true, skipSpots: skipSpots() }));
+    on($('#finish-no'), 'click', () => finish({ learn: false }));
+    on($('#finish-busy'), 'click', () => finish('busy'));
+    on(dlg, 'cancel', (e) => { e.preventDefault(); finish(null); });
+    on(dlg, 'click', (e) => { if (e.target === dlg) finish(null); });
     dlg.showModal();
-    $('#visit-done').focus();
+    $('#finish-yes').focus();
   });
 }
 
-$('#shop-done').addEventListener('click', async () => {
-  // Nog niet alles gehaald? Eerst even vragen; wat open staat, blijft op de lijst.
-  const left = m.listItems(state).filter((i) => !i.checked);
-  if (left.length) {
-    const names = left.slice(0, 5).map((i) => i.product.name).join(', ') + (left.length > 5 ? ', …' : '');
-    const what = left.length === 1 ? 'Er staat nog 1 artikel op je lijst dat' : `Er staan nog ${left.length} artikelen op je lijst die`;
-    if (!confirm(`${what} je niet in je mandje hebt gedaan: ${names}.\n\nToch klaar? Wat je niet hebt, blijft op je boodschappenlijst staan.`)) return;
-  }
-  // Plekken vastgelegd in dit bezoek? Samenvatting per plek; uitgevinkt = terugzetten.
-  // Per product telt de laatste toewijzing (na Verplaatsen staat hij elders).
-  const recs = [...new Map((visit?.assigned || []).filter((r) => r.productId).map((r) => [r.productId, r])).values()];
-  if (recs.length) {
-    const keep = await openVisitSummary(recs);
-    if (!keep) return; // terug naar de winkel: niets veranderd
-    if (keep.size < recs.length) m.undoAssignsExcept(state, visit.assigned, keep);
-  }
+// Vragen en verwerken. Geeft 'done', 'busy' of null (zie askFinish).
+async function finishFlow(inShop) {
+  const answer = await askFinish(inShop);
+  if (!answer || answer === 'busy') return answer;
+  const got = basketItems();
+  const storeId = got.at(-1)?.storeId || shopStoreId();
+  const rec = m.finishShopping(state, answer);
+  visit = null;
+  if (currentView === 'shop') startShopVisit();
+  changed();
   // Beloning (1.13.0, reward.js): 1e en 3e keer "Klaar" in deze winkel een schermvullende
-  // pagina. Vóór clearChecked, zodat we nog weten hoeveel er in het mandje lag.
-  const storeId = visit?.storeId || shopStoreId();
-  await maybeShowReward({
+  // pagina. Alleen als er een volgorde geleerd is, en ná het verwerken (learnedNow).
+  if (answer.learn && got.filter((i) => i.learn).length > 1) await maybeShowReward({
     KEY, state, storeId, storeName: state.stores[storeId]?.name || 'je winkel',
-    checked: m.listItems(state).filter((i) => i.checked).length,
+    checked: got.length,
     learnedNow: storeId ? m.learnedCount(state, storeId) : 0,
     openGuide: (hash) => openGuide(hash),
   });
-  m.clearChecked(state);
-  startShopVisit();
-  changed();
-});
+  showToast('Boodschappen afgerond.', 'Terugzetten', () => { m.undoFinish(state, rec); changed(); });
+  return 'done';
+}
+$('#shop-done').addEventListener('click', () => finishFlow(true));
+
+// Van Winkelen naar Lijst maken met iets in je mandje: vragen of je klaar bent, één keer per
+// bezoek. Nog bezig = gewoon door naar Lijst maken; Esc of ernaast tikken = blijven.
+async function leaveShop() {
+  if (visit && !visit.asked && basketItems().length) {
+    const answer = await finishFlow(true);
+    if (!answer) return;
+    if (visit) visit.asked = true;
+  }
+  showView('compose');
+}
 
 function toggleInShop(item) {
   // Verplaatsen: een tik selecteert (alleen in het mandje).
@@ -686,21 +701,10 @@ function toggleInShop(item) {
     return;
   }
   const nowChecked = !item.checked;
-  m.setChecked(state, item.id, nowChecked);
-  if (nowChecked && visit) {
-    if (visit.storeId !== shopStoreId()) startShopVisit();
-    const sp = curSpot();
-    if (sp) { const rec = m.assignSpot(state, visit.storeId, item.productId, sp.id); if (rec) visit.assigned.push(rec); }
-    m.learnCheck(state, visit, item.productId, Date.now(), sp?.id || null);
-  } else if (!nowChecked && visit) {
-    // Terug uit het mandje: de plek van dit bezoek voor dit product terugdraaien.
-    const i = visit.assigned.findLastIndex((r) => r.productId === item.productId);
-    if (i >= 0) m.undoAssign(state, visit.assigned.splice(i, 1)[0]);
-  }
+  if (nowChecked && visit && visit.storeId !== shopStoreId()) startShopVisit();
+  m.setChecked(state, item.id, nowChecked, Date.now(), { storeId: visit?.storeId || shopStoreId(), spotId: curSpot()?.id || null });
   changed();
 }
-
-const justSet = (productId) => !!visit?.assigned.some((r) => r.productId === productId);
 
 // Plaatje uit de productgids als terugval voor een tegel zonder eigen foto.
 // p = product of artikel ({ name, like? }). Een eigen foto (imageId) gaat altijd voor.
@@ -759,8 +763,8 @@ function shopItemAttrs(item, cls) {
   } };
 }
 
-// "net vastgelegd": in je mandje, met een plek die je in dit bezoek hebt vastgelegd.
-const justSetEl = (item) => (item.checked && justSet(item.productId) ? h('span', { class: 'tile-note' }, 'net vastgelegd') : null);
+// "net vastgelegd": in je mandje, met een plek die je in dit bezoek hebt aangegeven.
+const justSetEl = (item) => (item.checked && item.spotId ? h('span', { class: 'tile-note' }, 'net vastgelegd') : null);
 
 // Hoeveelheid in het lijstje: alleen een getal krijgt een × ("2" → "2×"), tekst zoals
 // "500 gram" blijft gelijk. Alleen voor het tonen; het bewaarde gegeven wijzigt niet.
@@ -977,6 +981,34 @@ let filterCat = null;   // gekozen categorie in de balk (categorie-id) of null =
 const openItems = () => new Map(m.listItems(state).filter((i) => !i.checked).map((i) => [i.productId, i]));
 const onListIds = () => new Set(openItems().keys());
 
+// Wat nog in je mandje ligt, per product (gevuld in renderSearch): op de tegel staat dan
+// "in je mandje", en een tik zet diezelfde regel terug bij Nog te halen (m.addToList).
+let inBasket = new Map();
+// Melding daarna, met Ongedaan maken: was = de regel zoals hij in het mandje lag.
+function toastFromBasket(name, was) {
+  showToast(`✓ ${name} weer op je lijst (lag in je mandje)`, 'Ongedaan maken', () => { m.restoreItems(state, [was]); changed(); });
+}
+// De regel van dit product in het mandje (kopie zonder product), of null als hij er niet ligt
+// of al bij Nog te halen staat.
+function basketCopy(productId) {
+  const mine = m.listItems(state).filter((i) => i.productId === productId);
+  if (!mine.length || mine.some((i) => !i.checked)) return null;
+  const { product, ...was } = mine[0];
+  return was;
+}
+
+// Boven de tegels: herinnering als je de vorige boodschappen vergat af te ronden. Pas als er
+// 4 uur (m.TRIP_GAP) niets is afgevinkt; Later verbergt hem tot je de app opnieuw opent.
+let noteLater = false;
+function renderBasketNote() {
+  const got = [...inBasket.values()];
+  const last = Math.max(0, ...got.map((i) => i.checkedAt || 0));
+  $('#basket-note').hidden = noteLater || !got.length || Date.now() - last < m.TRIP_GAP;
+  $('#basket-note-text').textContent = got.length === 1 ? 'Er zit nog 1 product in je mandje.' : `Er zitten nog ${got.length} producten in je mandje.`;
+}
+$('#basket-note-done').addEventListener('click', () => finishFlow(false));
+$('#basket-note-later').addEventListener('click', () => { noteLater = true; renderBasketNote(); });
+
 // Eén artikel op de lijst: eigen product, anders het gangbare artikel met
 // dezelfde naam (met zijn soort), anders nieuw met de beste gok (autoCat;
 // geen gok = 'anders'). De plek volgt uit producten die erop lijken (routeInfo).
@@ -992,10 +1024,11 @@ function addOne(text) {
   const p = had || (c ? m.addGidsProduct(state, c) : m.addProduct(state, { name: r.name, cat: autoCat(r.name) }));
   const unknown = !had && !c;
   const wasOn = onListIds().has(p.id);
+  const was = basketCopy(p.id);
   const item = m.addToList(state, p.id, { qty: r.qty });
   if (r.qty && item.qty !== r.qty) m.setQty(state, item.id, r.qty);
   else if (r.qty) m.recordQty(state, p.id, r.qty);
-  return { product: p, wasOn, unknown };
+  return { product: p, wasOn, unknown, was };
 }
 
 // Na toevoegen: voor elk nieuw product dat niet op de Productgids staat het
@@ -1027,7 +1060,7 @@ function addPicked(x) {
     if (!r) return;
     pickedNow.add(r.product.id);
     changed();
-    toastAdded(r.product.name);
+    if (r.was) toastFromBasket(r.product.name, r.was); else toastAdded(r.product.name);
     selectQuery();
     askLike([r]);
     return;
@@ -1035,10 +1068,11 @@ function addPicked(x) {
   // Artikel uit de gids → het gidsproduct (gekoppeld via gid); anders op naam.
   const g = !x.id && catalogItem(x.name);
   const p = x.id ? x : g ? m.addGidsProduct(state, g) : m.findProductByName(state, x.name) || m.addProduct(state, { name: x.name, cat: x.cat || autoCat(x.name) });
+  const was = basketCopy(p.id);
   m.addToList(state, p.id);
   pickedNow.add(p.id);
   changed();
-  toastAdded(p.name);
+  if (was) toastFromBasket(p.name, was); else toastAdded(p.name);
   selectQuery();
 }
 
@@ -1072,6 +1106,7 @@ function longPress(el, onLong) {
 // avg: gemiddeld aantal keer gekocht, voor de sterren (starsEl).
 function productTile(x, on, avg) {
   const item = x.id ? on.get(x.id) : null;
+  const basket = !item && x.id && inBasket.has(x.id); // ligt nog in je mandje
   const toggle = () => (item ? removeFromList(item) : addPicked(x));
   // Volgorde: naam, dan de foto (als die er is), dan het pilletje. Het ✓ staat altijd
   // rechtsboven in de tegel (v1.7.9, ook met foto; groen, zie styles.css).
@@ -1086,12 +1121,12 @@ function productTile(x, on, avg) {
   } else queueMicrotask(() => gidsFoto(x, img, photo, tile, null));
   const tile = h('div', {
     class: item ? 'tile on' : 'tile', role: 'button', tabindex: '0',
-    'aria-pressed': String(!!item), 'aria-label': item ? `${x.name} van de lijst halen` : `${x.name} op de lijst zetten`,
+    'aria-pressed': String(!!item), 'aria-label': item ? `${x.name} van de lijst halen` : basket ? `${x.name} ligt in je mandje, weer op de lijst zetten` : `${x.name} op de lijst zetten`,
     onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open: door blijven typen kan
     onclick: (e) => {
       if (tile.dataset.long === '1') { tile.dataset.long = ''; return; } // was lang indrukken
       if (openTilePhoto(e)) return; // foto of plaatje: groot tonen
-      if (!e.target.closest('.qty-pill')) toggle();
+      if (!e.target.closest('button.qty-pill')) toggle(); // "in je mandje" is geen knop: telt als de tegel
     },
     onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } },
   }, h('span', { class: 'tile-text' }, x.name),
@@ -1102,7 +1137,7 @@ function productTile(x, on, avg) {
     type: 'button', class: item.qty ? 'pill-sm qty-pill set' : 'pill-sm qty-pill',
     'aria-label': `Hoeveel ${x.name}`,
     onclick: (e) => { e.stopPropagation(); openQtyDialog(item); },
-  }, item.qty || 'hoeveel?') : null);
+  }, item.qty || 'hoeveel?') : basket ? h('span', { class: 'pill-sm qty-pill basket-pill' }, 'in je mandje') : null);
   if (x.id) longPress(tile, () => editProduct(x.id));
   return tile;
 }
@@ -1268,6 +1303,8 @@ function renderSearch() {
   const text = query();
   $('#search-actions').hidden = true; // wordt hieronder gevuld als er iets te doen is
   const on = openItems();
+  inBasket = new Map(basketItems().map((i) => [i.productId, i]));
+  renderBasketNote();
   $('#q-clear').hidden = !q.value;
   const r = searchAll(state, text, shopStoreId());
   // Leeg veld zonder groep: het begin (vaak gekocht).

@@ -1151,15 +1151,29 @@ dialog.like-sheet { height: min(85vh, calc(var(--vvh, 100vh) - env(safe-area-ins
 .shop-tools[hidden] { display: none; }
 .shop-tools .help-btn { font-size: 20px; padding: 4px 8px; }
 
-/* Samenvatting bij Klaar (plekken vastleggen): per plek de producten met een vinkje. */
-.visit-list { overflow-y: auto; min-height: 0; flex: 1; border-top: 1px solid var(--line); }
+/* Klaar met boodschappen (#finish): één vraag, knoppen onder elkaar, plekken ingeklapt. */
+#finish .sheet-body { overflow-y: auto; }
+.finish-line { margin: 0; }
+.finish-actions { display: flex; flex-direction: column; gap: 8px; }
+.finish-actions button:not(.link-btn) { min-height: 48px; }
+.finish-actions .link-btn { align-self: center; min-height: 40px; }
+.finish-places { border-top: 1px solid var(--line); padding-top: 8px; }
+.finish-places summary { cursor: pointer; font-weight: 600; }
+.finish-places .count { color: var(--muted); font-weight: 500; }
+/* Herinnering boven de tegels van Lijst maken, en "in je mandje" op een tegel. */
+.basket-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 var(--gap); padding: 8px 12px;
+  border: 1px solid var(--line); border-left: 4px solid var(--shop); border-radius: 10px; background: var(--card);
+}
+.basket-note[hidden] { display: none; }
+.basket-note .pill-sm { border-color: var(--shop-text); color: var(--shop-text); }
+.tile .basket-pill { color: var(--shop-text); cursor: inherit; }
 .visit-group h3.visit-spot { margin: 12px 0 4px; font-size: var(--fs-body); }
 .visit-group ul { list-style: none; margin: 0; padding: 0; }
 .visit-item { display: flex; align-items: center; gap: 10px; padding: 8px 2px; cursor: pointer; }
 .visit-item input { width: 20px; height: 20px; flex: none; accent-color: var(--brand); }
 .visit-item .cat-chip { margin-left: auto; }
-#visit-summary .hint { margin: 0; }
-#visit-none { align-self: flex-start; }
+#finish .hint { margin: 6px 0 0; }
 
 /* ---------- Eerst een winkel (storeFirstCard in app.js) ----------
    Zonder winkel (body.no-store) tonen Boodschappenlijst en In de winkel alleen
