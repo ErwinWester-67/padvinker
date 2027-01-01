@@ -2,6 +2,7 @@
 import { KEY, IS_TEST } from './env.js';
 import { VERSION, newsSince } from './version.js';
 import { showFullPage } from './fullpage.js';
+import { createWakeLock } from './wakelock.js';
 import { maybeShowReward } from './reward.js';
 import { ask, askSave, tell } from './ask.js';
 import * as m from './model.js';
@@ -738,36 +739,35 @@ function toggleInShop(item) {
 // p = product of artikel ({ name, like? }). Een eigen foto (imageId) gaat altijd voor.
 // Het plaatje is doorzichtig en staat in .gids (object-fit: contain), niet bijgesneden.
 // Laadt het niet (offline, nog niet in de cache), dan blijft de tegel gewoon zonder foto.
-function gidsFoto(p, img, photo, tile, check) {
+function gidsFoto(p, img, photo, tile) {
   // Gidsproduct: plaatje van zijn gidsartikel (ook met een eigen omschrijving); eigen
   // product: op naam, anders van waar het op lijkt.
   const src = (p.gid && gidsPlaatje(p.gid)) || gidsPlaatje(p.name) || (p.like ? gidsPlaatje(p.like) : null);
   if (!src) return;
   img.onload = () => {
     photo.hidden = false; photo.classList.add('gids'); tile.classList.add('has-photo');
-    if (check) photo.append(check);
   };
   img.src = src;
 }
 
-// Eén karretje (1.20.0): handvat, gevulde mand en twee losse wielen, zelf getekend zodat het op
-// elk toestel gelijk is en een kleur kan krijgen (--cart en --cart-line, styles.css).
-// shine = lichtstreep op de mand (brons, zilver, goud), star = sterretje op de hoek (goud).
-const cartSvg = (shine, star) => '<svg viewBox="0 0 16 14"><path class="cart-body" d="M4 3.4h11.1l-1.5 5.1H5.3z"/><path class="cart-bar" d="M.9 1h2.2l2.2 7.5"/>'
-  + (shine ? '<path class="cart-shine" d="M8 4.1h2.3L9 7.8H6.9z"/>' : '')
+// Karretje (1.20.0): handvat, mand en twee losse wielen, zelf getekend zodat het op elk
+// toestel gelijk is en een kleur kan krijgen (--cart en --cart-line, styles.css).
+// star = schittering op de hoek: '' (geen), klein (zilver) of groot (goud).
+const cartSvg = (star) => '<svg viewBox="0 0 16 14"><path class="cart-body" d="M4 3.4h11.1l-1.5 5.1H5.3z"/><path class="cart-bar" d="M.9 1h2.2l2.2 7.5"/>'
   + '<circle cx="6.6" cy="12" r="1.35"/><circle cx="12.3" cy="12" r="1.35"/>'
-  + (star ? '<path class="cart-star" d="M15-2.6q.5 3.5 4 4-3.5.5-4 4-.5-3.5-4-4 3.5-.5 4-4z"/>' : '') + '</svg>';
-// Tekening per aantal karretjes: CARTS[1] t/m CARTS[4]. Het sterretje staat op het laatste.
-const CARTS = [0, 1, 2, 3, 4].map((n) => Array.from({ length: n }, (_, i) => cartSvg(n > 1, n === 4 && i === 3)).join(''));
+  + (star ? `<path class="cart-star" d="${star}"/>` : '') + '</svg>';
+// Tekening per trap van m.buyCarts: 1 gewoon, 2 brons, 3 zilver, 4 goud.
+const CARTS = ['', cartSvg(''), cartSvg(''), cartSvg('M15-.6q.35 2.35 2.7 2.7-2.35.35-2.7 2.7-.35-2.35-2.7-2.7 2.35-.35 2.7-2.7z'),
+  cartSvg('M15-3.4q.6 4.2 4.8 4.8-4.2.6-4.8 4.8-.6-4.2-4.8-4.8 4.2-.6 4.8-4.8z')];
 
-// Karretjes op een tegel, alleen op Lijst maken (niet in Winkelen): hoe vaak je dit koopt,
-// vergeleken met de rest (m.buyCarts). 1 zonder kleur, 2 brons, 3 zilver, 4 goud; nooit
-// gekocht = null. Geen sterren meer: die lezen als "een beter product" (Erwin).
+// Eén karretje op een tegel, alleen op Lijst maken (niet in Winkelen): hoe vaak je dit koopt,
+// vergeleken met de rest (m.buyCarts). Nooit gekocht = null. Eén in plaats van 1 tot 4 (v1.20.1,
+// Erwin: rustiger). Geen sterren: die lezen als "een beter product".
 // ranks = m.buyRanks(state), één keer berekend voor alle tegels.
 function cartsEl(p, ranks) {
   const n = m.buyCarts(p.useCount, ranks);
   if (!n) return null;
-  const el = h('span', { class: `tile-carts carts-${n}`, 'aria-hidden': 'true', title: `${p.useCount}× gekocht` });
+  const el = h('span', { class: `tile-cart cart-${n}`, 'aria-hidden': 'true', title: `${p.useCount}× gekocht` });
   el.innerHTML = CARTS[n];
   return el;
 }
@@ -781,6 +781,19 @@ const shopView = () => (localStorage.getItem(SHOPVIEW_KEY) === 'tiles' ? 'tiles'
 for (const b of document.querySelectorAll('#shop-view button')) {
   b.addEventListener('click', () => { localStorage.setItem(SHOPVIEW_KEY, b.dataset.view); render(); });
 }
+
+// Scherm aan houden in Winkelen (wakelock.js, v1.20.1). De schakelaar staat bij ⚙ → Winkels en
+// plekken; standaard aan, onthouden op dit toestel ('0' = uit). Kan het toestel dit niet, dan
+// staat de schakelaar er niet. render() roept wake.update() aan.
+const STAYON_KEY = `${KEY}stayOn`;
+const wake = createWakeLock({ getState: () => ({
+  enabled: localStorage.getItem(STAYON_KEY) !== '0',
+  shopping: currentView === 'shop',
+  left: m.listItems(state).filter((i) => !i.checked).length,
+}) });
+$('#stay-on-panel').hidden = !wake.supported;
+$('#stay-on').checked = localStorage.getItem(STAYON_KEY) !== '0';
+$('#stay-on').addEventListener('change', (e) => localStorage.setItem(STAYON_KEY, e.target.checked ? '1' : '0'));
 
 // Gedeeld door tegel (shopRow) en regel (shopLine): de status en de attributen met wat
 // een tik doet. Tik = in/uit je mandje; lang indrukken = Wijzigen (longPress, zelf koppelen).
@@ -830,7 +843,7 @@ function shopLine(item) {
     imageUrl(item.product.imageId).then((url) => {
       if (url) { img.src = url; img.dataset.own = '1'; }
     });
-  } else gidsFoto(item.product, img, photo, line, null);
+  } else gidsFoto(item.product, img, photo, line);
   longPress(line, () => editProduct(item.productId));
   return line;
 }
@@ -838,6 +851,7 @@ function shopLine(item) {
 // Eén tegel in Winkelen, even groot als de tegels op Zoeken (raster .tiles):
 // kleurband van de categorie, naam, foto (als die er is) en de hoeveelheid als pil.
 // In het mandje: lichter, naam doorgestreept, ✓ in limoen en eventueel "net vastgelegd".
+// Het ✓ blijft altijd rechtsboven op de tegel, ook als er een foto of plaatje is (v1.20.1).
 // De plek staat in het strookje boven de tegel (shopFlowEl), niet op de tegel zelf.
 // Geen karretjes (Erwin, v1.8.0): die helpen bij het kiezen op Lijst maken, niet in de winkel.
 function shopRow(item) {
@@ -849,9 +863,8 @@ function shopRow(item) {
     imageUrl(item.product.imageId).then((url) => {
       if (!url) return;
       img.src = url; img.dataset.own = '1'; photo.hidden = false; tile.classList.add('has-photo');
-      if (check) photo.append(check);
     });
-  } else queueMicrotask(() => gidsFoto(item.product, img, photo, tile, check));
+  } else queueMicrotask(() => gidsFoto(item.product, img, photo, tile));
   const tile = h('li', { ...attrs }, // kleur: die van het scherm (styles.css, --cat)
   h('span', { class: 'tile-text' }, item.product.name),
   photo,
@@ -901,18 +914,40 @@ const placePin = () => h('span', { class: 'place-pin', 'aria-hidden': 'true' }, 
 // een schermlezer hoort de plek bij de eerste tegel (aria-label).
 function shopFlowEl(blocks) {
   const named = blocks.some((b) => b.label);
-  return h('ul', { class: `list tiles shop-tiles${named ? ' shop-flow' : ''}` },
+  const ul = h('ul', { class: `list tiles shop-tiles${named ? ' shop-flow' : ''}` },
     blocks.flatMap(({ label, pin, now, items: its }) => its.map(({ item }, i) => {
       const tile = shopRow(item);
       if (!label) return tile;
       tile.prepend(h('span', { class: `flow-head${i === its.length - 1 ? ' last' : ''}${now ? ' now' : ''}`, 'aria-hidden': 'true' },
         i === 0 && pin ? placePin() : null,
-        i === 0 ? h('span', { class: 'flow-name place-name' }, label) : null));
+        i === 0 ? h('span', { class: 'flow-name place-name', title: label }, label) : null));
       if (i === 0) tile.setAttribute('aria-label', `${label}: ${tile.getAttribute('aria-label')}`);
       if (i === 0 && now) tile.setAttribute('aria-current', 'location');
       return tile;
     })));
+  flowSize.disconnect(); // de vorige lijst is weg
+  if (named) flowSize.observe(ul);
+  return ul;
 }
+// De naam van een plek loopt door over alle tegels van die plek op dezelfde rij, en krijgt pas
+// daarna "…" (v1.20.1, Erwin). Het strookje van de eerste tegel wordt daarvoor verlengd (--span)
+// en de strookjes die eronder zouden liggen, gaan uit (.covered). Hoeveel tegels er op een rij
+// staan, weten we pas als de lijst in beeld is; ResizeObserver meldt dat vóór het tekenen, en
+// opnieuw als het scherm breder of smaller wordt.
+const flowSize = new ResizeObserver(([{ target }]) => {
+  const cols = getComputedStyle(target).gridTemplateColumns.split(' ').length;
+  const heads = [...target.children].map((tile) => tile.querySelector('.flow-head'));
+  for (const head of heads) head?.classList.remove('covered');
+  heads.forEach((head, i) => {
+    if (!head?.querySelector('.flow-name')) return;
+    let n = 1;
+    while (heads[i + n] && !heads[i + n].querySelector('.flow-name')) n += 1;
+    const span = m.flowSpan(i, n, cols);
+    head.style.setProperty('--span', span);
+    head.classList.toggle('last', span === n);
+    for (let k = 1; k < span; k++) heads[i + k].classList.add('covered');
+  });
+});
 
 // Winkelen: "Klopt de volgorde niet?" onder de lijst → handleiding bij dat stuk.
 $('#order-help-btn').addEventListener('click', () => openGuide('#klopt-niet'));
@@ -1175,6 +1210,7 @@ function productTile(x, on, ranks) {
   const item = x.id ? on.get(x.id) : null;
   const basket = !item && x.id && inBasket.has(x.id); // ligt nog in je mandje
   const toggle = () => (item ? removeFromList(item) : addPicked(x));
+  const bought = x.useCount ? `, ${x.useCount}× gekocht` : ''; // het karretje zelf is alleen voor het oog
   // Volgorde: naam, dan de foto (als die er is), dan het pilletje. Het ✓ staat altijd
   // rechtsboven in de tegel (v1.7.9, ook met foto; groen, zie styles.css).
   const img = h('img', { class: 'tile-photo', alt: '' });
@@ -1185,10 +1221,10 @@ function productTile(x, on, ranks) {
       if (!url) return;
       img.src = url; img.dataset.own = '1'; photo.hidden = false; tile.classList.add('has-photo');
     });
-  } else queueMicrotask(() => gidsFoto(x, img, photo, tile, null));
+  } else queueMicrotask(() => gidsFoto(x, img, photo, tile));
   const tile = h('div', {
     class: item ? 'tile on' : 'tile', role: 'button', tabindex: '0',
-    'aria-pressed': String(!!item), 'aria-label': item ? `${x.name} van de lijst halen` : basket ? `${x.name} ligt in je mandje, weer op de lijst zetten` : `${x.name} op de lijst zetten`,
+    'aria-pressed': String(!!item), 'aria-label': (item ? `${x.name} van de lijst halen` : basket ? `${x.name} ligt in je mandje, weer op de lijst zetten` : `${x.name} op de lijst zetten`) + bought,
     onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open: door blijven typen kan
     onclick: (e) => {
       if (tile.dataset.long === '1') { tile.dataset.long = ''; return; } // was lang indrukken
@@ -2204,6 +2240,7 @@ function render() {
   renderTabCount();
   if (currentView === 'shop') renderShop();
   if (currentView === 'settings') stores.render();
+  wake.update();
 }
 
 // Welkomstwizard (onboarding.js): "Ik plak mijn lijst" → Lijst plakken;
@@ -2745,10 +2782,10 @@ async function showNews(news) {
   const choice = await showFullPage({
     art: h('img', { src: 'icons/icon.svg', alt: '', class: 'fp-logo' }),
     title: 'Nieuw in Padvinker',
-    lines: [`Dit is er veranderd in versie ${news.version}. Je lijst, producten en winkels zijn gewoon gebleven.`],
+    lines: [`Je hebt nu versie ${VERSION}. Je lijst, producten en winkels zijn gewoon gebleven.`],
     list: news.points,
     primary: 'Verder',
-    secondary: 'Meer over deze versie',
+    secondary: 'Meer over wat er nieuw is', // de punten kunnen van meer versies zijn
     skipLabel: 'Sluiten',
   });
   if (choice === 'secondary') openGuide(news.guide);

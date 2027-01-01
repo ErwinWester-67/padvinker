@@ -7,6 +7,14 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.20.1 (1 januari 2027)
+
+- Lijst maken: een gekozen tegel is rustiger: alleen de linkerrand is dik, met een groen vinkje zonder rondje.
+- Lijst maken: één karretje per tegel in plaats van één tot vier. Gewoon, brons, zilver of goud: goud koop je het vaakst.
+- Opgelost: in je mandje stond het vinkje bij producten met een plaatje midden op de tegel. Het staat nu altijd rechtsboven.
+- Winkelen met tegels: de naam van een plek loopt door over al zijn tegels op de rij en wordt minder snel afgekapt.
+- Winkelen: het scherm blijft aan zolang je nog iets moet halen, tot je 10 minuten niets aanraakt. Uit te zetten bij ⚙ → Winkels en plekken.
+
 ## 1.20.0 (1 januari 2027)
 
 - Lijst maken: een product dat op je lijst staat, valt beter op (sterkere kleur en dikke rand).

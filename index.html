@@ -213,6 +213,14 @@
           <button id="store-delete" type="button" class="danger-link">Winkel weghalen…</button>
         </div>
       </section>
+      <!-- Scherm aan houden in Winkelen (wakelock.js); verborgen als het toestel dit niet kan. -->
+      <section id="stay-on-panel" class="panel fixed" hidden>
+        <label class="switch-row">
+          <span>Scherm aan houden tijdens het winkelen</span>
+          <input id="stay-on" type="checkbox" role="switch" aria-describedby="stay-on-hint">
+        </label>
+        <p id="stay-on-hint" class="hint">Alleen in Winkelen, zolang je nog iets moet halen. Raak je 10 minuten niets aan, dan mag het scherm uit. Dit geldt voor dit toestel.</p>
+      </section>
       </div>
 
       <!-- Producten: jouw producten (renderOwnList in app.js) en Lijst plakken.

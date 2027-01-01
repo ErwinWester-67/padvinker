@@ -933,11 +933,11 @@ function inSpot(store, spotId, pos) {
 // karretjes (Erwin). Gerekend over alles wat minstens één keer gekocht is:
 //   4 (goud) de top 10% · 3 (zilver) tot en met 30% · 2 (brons) tot en met 60% ·
 //   1 de rest, en altijd als je iets pas één keer kocht · 0 nooit gekocht.
-// CART_SHARES: [aantal karretjes, welk deel van de gekochte producten er hooguit in of boven valt].
+// CART_SHARES: [soort karretje (4 goud, 3 zilver, 2 brons), welk deel van de gekochte producten er hooguit in of boven valt].
 export const CART_SHARES = [[4, 0.1], [3, 0.3], [2, 0.6]];
 
-// Vanaf hoeveel keer gekocht krijg je 2, 3 of 4 karretjes? Geeft bijv. { 4: 30, 3: 12, 2: 5 }.
-// Even vaak gekocht = evenveel karretjes: past een groep gelijke aantallen niet helemaal in
+// Vanaf hoeveel keer gekocht krijg je brons (2), zilver (3) of goud (4)? Geeft bijv. { 4: 30, 3: 12, 2: 5 }.
+// Even vaak gekocht = hetzelfde karretje: past een groep gelijke aantallen niet helemaal in
 // het deel, dan valt de hele groep een stap lager. Infinity = niemand haalt deze stap (goud
 // kan dus pas vanaf 10 gekochte producten). Eén keer berekenen per keer tekenen.
 export function buyRanks(state) {
@@ -951,7 +951,7 @@ export function buyRanks(state) {
   }
   return ranks;
 }
-// Aantal karretjes (0–4) voor een product dat count keer gekocht is; ranks uit buyRanks.
+// Soort karretje (0 geen, 1 gewoon, 2 brons, 3 zilver, 4 goud) voor een product dat count keer gekocht is; ranks uit buyRanks.
 export function buyCarts(count, ranks) {
   if (!count) return 0;
   return CART_SHARES.find(([carts]) => count >= ranks[carts])?.[0] || 1;
@@ -1288,6 +1288,13 @@ export function shopBlocks(groups) {
     cur.items.push({ item, guess: !!guess && label !== 'Zonder plek' });
   }
   return blocks;
+}
+
+// Over hoeveel tegels mag de naam van een plek doorlopen (Winkelen als tegels, v1.20.1)?
+// index = plaats van de eerste tegel in het raster (vanaf 0), count = tegels van die plek,
+// cols = kolommen. Niet verder dan de plek zelf, en niet verder dan het einde van de rij.
+export function flowSpan(index, count, cols) {
+  return Math.max(1, Math.min(count, cols - (index % cols)));
 }
 
 // Huidige plek in Winkelen (v1.20.0, Erwin): bij welke blokken van de route sta je nu?

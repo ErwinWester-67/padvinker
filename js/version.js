@@ -1,14 +1,23 @@
 // Versie van de app. Bij elke release samen met CACHE in sw.js ophogen.
-export const VERSION = '1.20.0';
+export const VERSION = '1.20.1';
 
 // "Nieuw in Padvinker": wat een gebruiker na een update één keer te zien krijgt
 // (app.js, maybeShowNews), en later bij ⚙ → "Wat is er nieuw?". Nieuwste versie bovenaan.
 // Alleen kleine reparaties in een versie? Dan geen regels hier, en dus ook geen pagina.
 //   version: versie waarin het nieuw was
 //   points:  korte regels in gewone taal, belangrijkste eerst (hooguit 5)
-//   guide:   plek in handleiding.html met de uitleg per versie ("Meer over deze versie")
+//   guide:   plek in handleiding.html met de uitleg per versie ("Meer over wat er nieuw is")
 // De tekst komt uit WIJZIGINGEN.md; die is uitgebreider.
 export const NEWS = [
+  {
+    version: '1.20.1',
+    points: [
+      'Winkelen: je scherm blijft aan. Uitzetten kan bij ⚙ → Winkels en plekken.',
+      'Lijst maken is rustiger: nog één karretje per tegel. Goud koop je het vaakst.',
+      'Namen van plekken zijn beter te lezen.',
+    ],
+    guide: '#nieuw',
+  },
   {
     version: '1.20.0',
     points: [
