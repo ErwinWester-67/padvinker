@@ -7,6 +7,11 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.21.7 (2 januari 2027)
+
+- Hoeveel: Wijzigen… en Van de lijst zijn nu knoppen, bovenaan onder de titel.
+- Hoeveel: met ✕ in het veld maak je het leeg, en met Klaar bewaar je dat. De knop Leeg en het ✕ rechtsboven zijn weg; ernaast tikken sluit het venster zonder iets te veranderen.
+
 ## 1.21.6 (2 januari 2027)
 
 - Opgelost: in het venster Hoeveel stond op de pc een schuifbalk onder de regels uit recepten.

@@ -950,8 +950,9 @@ body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
   font: inherit; font-size: 13px; line-height: 28px; color: var(--muted); opacity: .75;
 }
 .mini-x:active { color: var(--danger); opacity: 1; }
-/* Hoeveel-kaart: Wijzigen… links en Van de lijst rechts, onder de voorstellen */
-.qty-more { display: flex; justify-content: space-between; align-items: center; padding-top: 2px; }
+/* Hoeveel-kaart: Wijzigen… en Van de lijst, twee even brede knoppen onder de titel */
+.qty-more { display: flex; gap: 8px; padding-bottom: 4px; }
+.qty-more button { flex: 1 1 0; min-height: 44px; }
 .mini-empty { margin: 0; padding: 0 8px 6px 32px; line-height: 28px; color: var(--muted); font-style: italic; }
 .mini-empty[hidden] { display: none; }
 /* De bovenkant van de minilijst is gelijk met die van de strook om het zoekveld (.search-top),
@@ -1024,7 +1025,10 @@ dialog.qty-card::backdrop { background: rgb(0 0 0 / .25); }
 .qty-card-body { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 10px; }
 .qty-head { display: flex; align-items: center; gap: 8px; }
 .qty-title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-body); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qty-clear { flex: none; padding: 4px 6px; font-size: var(--fs-small); }
+/* ✕ rechts in het veld: leegmaken (zoals bij het zoekveld) */
+.qty-field { position: relative; flex: 1; min-width: 0; display: flex; }
+.qty-row .qty-field .qty { padding-right: 46px; }
+.qty-field .qty-clear { top: 50%; right: 5px; width: 34px; height: 34px; line-height: 34px; transform: translateY(-50%); }
 .qty-x {
   flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
   background: var(--bg); color: var(--muted); font: inherit; font-size: 15px; cursor: pointer;
@@ -1544,8 +1548,6 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
 @media (max-width: 350px) {
   .topbar .app-name { display: none; }
 }
-.qty-more .danger-link { margin: 0; padding: 4px 0; }
-.qty-more .link-btn { font-size: var(--fs-small); font-weight: 600; padding: 4px 0; }
 
 /* ---------- Wijzigen compact (v1.7.9): ▸ Meer met gids/lijkt op, gekocht en volgorde ---------- */
 .edit-more { border-top: 1px solid var(--line); padding-top: 4px; }
@@ -1775,7 +1777,7 @@ button.part-name { padding: 0; text-align: left; font-size: inherit; }
 /* Wijzigen en Verwijderen in het receptvenster: twee knoppen. Op een telefoon even breed. */
 .recipe-manage { justify-content: flex-start; gap: 8px; }
 @media (max-width: 480px) { .recipe-manage button { flex: 1 1 0; } }
-@media (prefers-color-scheme: dark) { .recipe-manage .danger-btn { border-color: #8a3b36; color: #f2a19b; } }
+@media (prefers-color-scheme: dark) { .recipe-manage .danger-btn, .qty-more .danger-btn { border-color: #8a3b36; color: #f2a19b; } }
 .recipe-add { display: flex; gap: 8px; }
 .recipe-add input { flex: 1; min-width: 0; }
 .recipe-skipped ul { list-style: none; margin: 6px 0 0; padding: 0; }

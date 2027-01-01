@@ -1272,6 +1272,7 @@ function openQtyDialog(item) {
   $('#qty-title').textContent = `Hoeveel ${item.product.name}?`;
   const input = $('#qty-input');
   input.value = item.qty || '';
+  $('#qty-clear').hidden = !input.value;
   const save = (v) => qtyDone(item.id, v);
   $('#qty-chips').replaceChildren(...m.qtySuggestions(item.product, defaultQty(item.product)).map((v) =>
     h('button', { type: 'button', class: v === item.qty ? 'chip on' : 'chip', onclick: () => save(v) }, v)));
@@ -1342,13 +1343,15 @@ function renderQtyParts(item) {
       p.recipeId ? h('button', { type: 'button', class: 'part-x', 'aria-label': `${p.name} eraf halen`, onclick: () => drop(i) }, '✕\uFE0E') : null))),
     m.isTyped(item) && sum ? h('button', { type: 'button', class: 'link-btn part-back', onclick: () => qtyDone(item.id, sum) }, `Terug naar ${sum}`) : '');
 }
-$('#qty-clear').addEventListener('click', () => { if (qtyItem) qtyDone(qtyItem.id, ''); });
+// ✕ in het veld: leegmaken, en het toetsenbord blijft open. Pas Klaar bewaart. Leeg veld: geen ✕.
+$('#qty-input').addEventListener('input', () => { $('#qty-clear').hidden = !$('#qty-input').value; });
+$('#qty-clear').addEventListener('pointerdown', (e) => e.preventDefault());
+$('#qty-clear').addEventListener('click', () => { $('#qty-input').value = ''; $('#qty-clear').hidden = true; $('#qty-input').focus(); });
 // Wijzigen…: kaart dicht, Wijzigen-venster van dit product open (naam, foto, plek).
 $('#qty-edit').addEventListener('click', () => { if (!qtyItem) return; const id = qtyItem.productId; qtyDlg.close(); editProduct(id); });
 // Van de lijst: kaart dicht, product van de lijst (melding met Terugzetten).
 $('#qty-remove').addEventListener('click', () => { if (!qtyItem) return; const it = qtyItem; qtyDlg.close(); removeFromList(it); });
-// ✕: sluiten zonder iets te veranderen (net als ernaast tikken of Escape).
-$('#qty-close').addEventListener('click', () => qtyDlg.close());
+// Ernaast tikken of Escape: sluiten zonder iets te veranderen.
 closeOnBackdrop(qtyDlg);
 
 // Tussenkop tussen tegels ("nog niet gekocht").

@@ -574,30 +574,31 @@
   <!-- Hoeveel: vanaf de pil op een producttegel (openQtyDialog in app.js).
        Suggesties = eigen geschiedenis, dan standaardwaarden (m.qtySuggestions). -->
   <!-- Hoeveelheid: compacte kaart bovenaan, over het zoekveld heen (openQtyDialog in
-       app.js). Kop: titel, "Leeg" (hoeveelheid wissen) en ✕ (sluiten zonder iets te
-       veranderen). Dan veld + Klaar op één regel, voorstellen op één regel om te vegen.
+       app.js). Titel, dan de knoppen Wijzigen… (naam, foto, plek) en Van de lijst (met
+       Terugzetten): die staan zo altijd op dezelfde plek (v1.21.7, Erwin). Dan het veld met ✕
+       (leegmaken) en Klaar op één regel, en de voorstellen op één regel om te vegen.
+       Sluiten zonder iets te veranderen: ernaast tikken of Escape.
        Bovenaan, zodat het toetsenbord van de telefoon de kaart niet bedekt. -->
   <dialog id="qty-dialog" class="qty-card" aria-labelledby="qty-title">
     <form id="qty-form" class="qty-card-body">
       <div class="qty-head">
         <h2 id="qty-title" class="qty-title">Hoeveel?</h2>
-        <button type="button" id="qty-clear" class="link-btn qty-clear">Leeg</button>
-        <button type="button" id="qty-close" class="qty-x close-x" aria-label="Sluiten">✕&#xFE0E;</button>
+      </div>
+      <div class="qty-more">
+        <button type="button" id="qty-edit">Wijzigen…</button>
+        <button type="button" id="qty-remove" class="danger-btn">Van de lijst</button>
       </div>
       <div class="qty-row">
-        <input id="qty-input" class="qty" autocomplete="off" enterkeyhint="done" placeholder="bijv. 2, 500 gram" aria-label="Hoeveel" autofocus>
+        <span class="qty-field">
+          <input id="qty-input" class="qty" autocomplete="off" enterkeyhint="done" placeholder="bijv. 2, 500 gram" aria-label="Hoeveel" autofocus>
+          <button type="button" id="qty-clear" class="search-clear qty-clear" aria-label="Hoeveelheid leegmaken" hidden>✕&#xFE0E;</button>
+        </span>
         <button class="primary qty-ok">Klaar</button>
       </div>
       <div id="qty-chips" class="qty-chips qty-card-chips"></div>
       <!-- Waar de hoeveelheid vandaan komt, alleen als er een recept meedoet (renderQtyParts):
            per deel de hoeveelheid, het recept met de receptregel, en ✕ om het eraf te halen. -->
       <div id="qty-parts" class="qty-parts" hidden></div>
-      <!-- Onderaan: Wijzigen… (naam, foto, plek) en Van de lijst (met Terugzetten). Zo kun je
-           vanuit het lijstje rechts op Zoeken alles met een product op de lijst doen (1.7.2). -->
-      <div class="qty-more">
-        <button type="button" id="qty-edit" class="link-btn">Wijzigen…</button>
-        <button type="button" id="qty-remove" class="link-btn danger-link">Van de lijst</button>
-      </div>
     </form>
   </dialog>
 
