@@ -775,17 +775,20 @@ body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
 .search-row .search { flex: 1; min-width: 0; }
 .search-top .search input { font-size: 20px; min-height: 54px; }  /* groot, niet te groot; >=16px: geen inzoomen op iPhone */
 .search-top .search-clear { top: 9px; }
-/* Regel met de categorieën (schuiven opzij) en rechts, op een vaste plek, "Meer tonen (n)".
-   Op een smal scherm staat er alleen "Meer (n)". */
-.band-row { display: flex; align-items: center; gap: var(--gap); }
-.band-row .more-btn { flex: none; margin-top: 8px; white-space: nowrap; }
+/* Regel boven de tegels: de titel of de categorieën (schuiven opzij), en rechts "Meer tonen (n)".
+   Op een smal scherm staat er alleen "Meer (n)". Hij zit in het tegelpaneel en plakt onder het
+   zoekveld (--st-h), zodat de strook links nooit verschuift (v1.21.4, Erwin). Vaste hoogte: de
+   tegels beginnen met titel en met categorieën even hoog. */
+.panel-top { position: sticky; top: calc(var(--tb-h, 64px) + var(--st-h, 72px)); z-index: 7; background: var(--tint); }
+.band-row { display: flex; align-items: center; gap: var(--gap); min-height: 40px; margin: 0 0 8px; }
+.band-row .more-btn { flex: none; margin-left: auto; white-space: nowrap; }
 @media (max-width: 699px) { .more-long { display: none; } }
 /* Categoriebalk: altijd één regel van vaste hoogte (ook met alleen "Treffers in:"),
    zodat de tegels nooit verspringen. Past het niet, dan opzij vegen (geen scrollbalk);
    de rand vervaagt aan de kant waar nog chips staan (fade-l/fade-r, updateBandFade). */
 .filter-chips {
   flex: 1 1 auto; min-width: 0;
-  display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; margin-top: 8px; min-height: 30px;
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-height: 30px;
   overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
 }
 .filter-chips::-webkit-scrollbar { display: none; }
@@ -799,7 +802,7 @@ body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
 .filter-label { flex: none; font-size: var(--fs-small); color: var(--muted); }
 .chip-n { margin-left: 6px; font-weight: 700; opacity: .75; }
 /* Begin: vaak gekocht */
-.home-title { font-size: var(--fs-head); margin: 0 0 12px; color: var(--view-text); line-height: 1.4; }
+.home-title { font-size: var(--fs-head); margin: 0; color: var(--view-text); line-height: 1.4; }
 /* ▸-regels: de categorie of plek zelf */
 /* Producttegels: aantal per rij volgt de schermbreedte (min 150px: 2 op een telefoon).
    --cat = kleur van de kleurgroep (catColor in categories.js), gezet per tegel. */
@@ -1516,7 +1519,7 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
 .panel-title:has(.move-start) { display: flex; align-items: center; gap: 6px; }
 .panel-title .move-start { margin-left: auto; font-weight: 400; }
 /* Zoeken: vaste regel onder de categorieën met + als nieuw product */
-.search-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.search-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-bottom: 8px; }
 .search-actions[hidden] { display: none; }
 .search-actions .new-row { width: auto; flex: 1 1 auto; margin: 0; padding: 8px 12px; border-width: 1px; }
 /* Vensters (sheets): titel links, sluit-✕ rechts in de kop */

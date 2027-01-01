@@ -7,6 +7,10 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.21.4 (1 januari 2027)
+
+- Lijst maken: "Meer tonen", de categorieën en "+ als nieuw product" staan nu bij de tegels. De groepen links en het lijstje rechts verspringen niet meer als je een groep kiest, Recepten opent of zoekt.
+
 ## 1.21.3 (1 januari 2027)
 
 - Lijst maken: Recepten staat nu los bovenaan, boven Alles. De knop blijft ook tijdens het zoeken staan.

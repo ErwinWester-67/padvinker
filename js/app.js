@@ -1029,7 +1029,7 @@ function renderShop() {
 // Wat past bij de tekst komt uit search.js (searchAll); hier alleen tekenen en tikken.
 // Twee niveaus filteren, in de kleuren van de tegels:
 // - strook links: de 9 kleurgroepen met plaatjes (filterGroup), met aantallen tijdens zoeken;
-// - balk onder het zoekveld: de categorieën binnen de groep of de treffers (filterCat).
+// - balk boven de tegels: de categorieën binnen de groep of de treffers (filterCat).
 // - Leeg veld zonder groep: "Vaak gekocht" (producttegels).
 // - Leeg veld met groep: alles uit die groep (eigen eerst, dan Productgids).
 // - Na typen alleen wat helpt het product te vinden: producttegels, eigen producten
@@ -1452,7 +1452,7 @@ const START_PRODUCTS = ['Melk', 'Brood', 'Eieren', 'Kaas', 'Boter', 'Bananen', '
 const liveProductCount = () => Object.values(state.products).filter((p) => !p.deleted && !p.loose).length;
 // Alle gekochte producten (m.boughtProducts, vaakst eerst). Eerst de eerste MAX_HITS (80;
 // Erwin: op de telefoon mag het veel meer zijn dan één scherm), scrollen voor de rest
-// daarvan; wat erna komt achter "Meer tonen (n)" onder het zoekveld (setMore). Na een tik daarop (showAllFor = HOME_KEY) staan ze er
+// daarvan; wat erna komt achter "Meer tonen (n)" boven de tegels (setMore). Na een tik daarop (showAllFor = HOME_KEY) staan ze er
 // allemaal, ook terwijl je tegels aantikt; typen zet showAllFor terug (q input).
 // Minder dan 6 gekocht: aangevuld met basisproducten tot 12, zonder Meer tonen.
 const HOME_KEY = '|home|';
@@ -1498,7 +1498,7 @@ function renderSearch() {
     renderRail(r ? countGroups([...r.own, ...r.catalog]) : null);
     $('#search-home').hidden = true; $('#search-hits').hidden = false;
     renderFilterChips([], 0);
-    $('#filter-chips').hidden = true;
+    $('#band-row').hidden = true;
     setMore(0, '');
     $('#hits').replaceChildren(...recipes.tiles(text));
     return;
@@ -1510,11 +1510,13 @@ function renderSearch() {
     renderFilterChips([], 0);
     // Rustigere UI (1.11.0, Erwins keuze): bij een leeg zoekveld geen categoriebalk.
     // Hij komt terug zodra je typt of een groep kiest (zie hieronder).
+    $('#band-row').hidden = false; $('#often-title').hidden = false;
     $('#filter-chips').hidden = true;
     renderHome(on);
     return;
   }
   $('#search-home').hidden = true; $('#search-hits').hidden = false;
+  $('#band-row').hidden = false; $('#often-title').hidden = true;
   $('#filter-chips').hidden = false; // categoriebalk weer tonen (verborgen bij leeg veld)
   // Treffers: getypt (searchAll) of alles uit de gekozen groep (inGroup).
   const all = r || inGroup(state, filterGroup);
@@ -1570,7 +1572,7 @@ function renderSearch() {
   }
   if (own.length) parts.push(tiles(own, on));
   if (cat.length) parts.push(tilesSep(own.length ? 'nog niet gekocht' : 'uit de Productgids'), tiles(cat, on));
-  // Acties staan in de vaste regel onder het zoekveld (#search-actions), niet onder de tegels.
+  // Acties staan in de vaste regel boven de tegels (#search-actions), niet eronder.
   const actions = [];
   setMore(more, showKey);
   const showActions = () => { $('#search-actions').replaceChildren(...actions); $('#search-actions').hidden = !actions.length; };

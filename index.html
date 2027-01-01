@@ -54,17 +54,6 @@
             <button id="q-clear" type="button" class="search-clear" aria-label="Zoekveld leegmaken" hidden>✕&#xFE0E;</button>
           </div>
         </div>
-        <!-- Categoriebalk: altijd één regel ("Treffers in:" staat er altijd, zodat het scherm
-             niet verspringt), met de categorieën binnen de gekozen groep of de treffers
-             (met aantallen). Past het niet, dan opzij vegen (renderFilterChips in app.js). -->
-        <div class="band-row">
-          <div id="filter-chips" class="filter-chips" role="group" aria-label="Categorieën"></div>
-          <!-- "Meer tonen (n)", naast de schuivende categorieën (setMore in app.js) -->
-          <button id="more-btn" type="button" class="pill-sm more-btn" hidden></button>
-        </div>
-        <!-- Vaste regel onder de categorieën: "+ als nieuw product"
-             (renderSearch in app.js). Zo staan ze altijd in beeld, niet onder een lange lijst. -->
-        <div id="search-actions" class="search-actions" hidden></div>
       </div>
       <!-- Strook links: de kleurgroepen met plaatjes (renderRail in app.js), plakt
            onder het zoekveld. Rechts het begin (leeg veld) of de tegels. -->
@@ -77,9 +66,22 @@
             <button type="button" id="basket-note-done" class="pill-sm">Klaar met boodschappen</button>
             <button type="button" id="basket-note-later" class="link-btn">Later</button>
           </div>
+          <!-- Boven de tegels, in het tegelpaneel zelf (v1.21.4): verschijnt of verdwijnt hier iets,
+               dan blijven de strook links en het lijstje staan. Plakt onder het zoekveld bij scrollen.
+               Leeg veld: "Vaak gekocht". Anders de categoriebalk: "Treffers in:" met de categorieën
+               van de gekozen groep of de treffers; past het niet, dan opzij vegen (renderFilterChips). -->
+          <div class="panel-top">
+          <div id="band-row" class="band-row">
+            <h2 class="home-title" id="often-title">Vaak gekocht</h2>
+            <div id="filter-chips" class="filter-chips" role="group" aria-label="Categorieën"></div>
+            <!-- "Meer tonen (n)", rechts naast de titel of de categorieën (setMore in app.js) -->
+            <button id="more-btn" type="button" class="pill-sm more-btn" hidden></button>
+          </div>
+          <!-- "+ als nieuw product" (renderSearch in app.js): altijd in beeld, niet onder een lange lijst -->
+          <div id="search-actions" class="search-actions" hidden></div>
+          </div>
           <!-- Leeg veld zonder groep: vaak gekocht -->
           <div id="search-home" class="search-home">
-            <h2 class="home-title" id="often-title">Vaak gekocht</h2>
             <div id="often" class="tiles often"></div>
           </div>
           <!-- Na typen of met een groep: de tegels -->
