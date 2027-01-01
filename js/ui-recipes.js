@@ -13,7 +13,7 @@
 //   recipes.hits(tekst)       recepten die bij de zoektekst passen ('' = alle)
 //   recipes.tiles(tekst)      de tegels voor Lijst maken
 import * as m from './model.js';
-import { parseRecipe, parseIngredient, toRecipe, recipeRows, rememberTick, productFor } from './recipe.js';
+import { parseRecipe, parseIngredient, toRecipe, recipeRows, groupRows, rememberTick, productFor } from './recipe.js';
 import { searchKnown, candidates } from './match.js';
 import { ask, askSave, tell } from './ask.js';
 
@@ -135,8 +135,9 @@ export function initRecipes({ getState, changed, save, showToast }) {
       return { ...row, picked, basket, isPart, on: ticks.get(key) ?? (row.on && !basket) };
     });
   }
-  function rowEl(row, { checked, disabled = false, onTick, onMore }) {
-    const { item, home, basket, picked } = row;
+  // Eén regel op het scherm: een groep van groupRows (meestal één ingrediënt).
+  function rowEl({ rows, qty }, { checked, disabled = false, onTick, onMore }) {
+    const row = rows[0], { item, home, basket, picked } = row;
     const name = (!item.doubt && row.product?.name) || item.name; // zoals het op je lijst komt
     const label = basket ? 'ligt in je mandje' : home ? 'In huis' : item.doubt ? 'zoals in het recept' : '';
     const box = el('input', { type: 'checkbox', checked, disabled, 'aria-label': name });
@@ -144,11 +145,11 @@ export function initRecipes({ getState, changed, save, showToast }) {
     return el('li', { class: 'recipe-row' },
       el('label', { class: 'recipe-tick' }, box,
         el('span', { class: 'recipe-text' },
-          el('span', { class: 'recipe-name' }, name, item.qty ? el('b', {}, ` ${item.qty}`) : null),
-          item.doubt ? null : el('span', { class: 'recipe-line' }, item.text),
+          el('span', { class: 'recipe-name' }, name, qty ? el('b', {}, ` ${qty}`) : null),
+          item.doubt ? null : rows.map((x) => el('span', { class: 'recipe-line' }, x.item.text)),
           label ? el('span', { class: home && !basket ? 'recipe-tag home' : 'recipe-tag' }, label) : null,
           home && !basket && checked && !picked ? el('span', { class: 'recipe-line' }, 'Op? Dan komt het deze keer op je lijst.') : null)),
-      onMore ? el('button', { type: 'button', class: 'recipe-more', 'aria-label': `${item.name}: kiezen of weghalen`, 'aria-expanded': String(panel === item), onclick: onMore }, '⋯') : null);
+      onMore ? el('button', { type: 'button', class: 'recipe-more', 'aria-label': `${item.name}: kiezen of weghalen`, 'aria-expanded': String(rows.some((x) => x.item === panel)), onclick: onMore }, '⋯') : null);
   }
 
   // ---------- Nakijken en wijzigen ----------
@@ -169,14 +170,14 @@ export function initRecipes({ getState, changed, save, showToast }) {
         el('label', { class: 'recipe-name-field' }, 'Naam', name),
         el('label', { class: 'recipe-persons' }, 'Personen', persons)),
       el('p', { class: 'hint' }, 'Wat aangevinkt is, komt op je lijst. Tik op ⋯ om een product te kiezen of een regel weg te halen.'),
-      el('ul', { class: 'recipe-rows' }, rows.map((row) => [
-        rowEl(row, {
-          checked: row.on,
-          onTick: (on) => { ticks.set(row.item, on); showCheck(); },
-          onMore: () => { panel = panel === row.item ? null : row.item; showCheck(); },
-        }),
-        panel === row.item ? panelEl(row.item) : null,
-      ])),
+      el('ul', { class: 'recipe-rows' }, groupRows(rows).map((g) => {
+        const open = g.rows.some((x) => x.item === panel);
+        return [rowEl(g, {
+          checked: g.rows[0].on,
+          onTick: (on) => { for (const x of g.rows) ticks.set(x.item, on); showCheck(); },
+          onMore: () => { panel = open ? null : g.rows[0].item; showCheck(); },
+        }), open ? panelEl(g.rows, rows) : null];
+      })),
       el('div', { class: 'recipe-add' }, add, btn('Toevoegen', addLine)),
       skipped.length ? el('details', { class: 'recipe-skipped', open: skipOpen },
         el('summary', { onclick: (e) => { skipOpen = !e.currentTarget.parentNode.open; } }, `Niet meegenomen (${skipped.length})`),
@@ -201,15 +202,29 @@ export function initRecipes({ getState, changed, save, showToast }) {
     return true;
   }
 
-  // Keuzes bij één ingrediënt: een product kiezen, er een eigen product van maken, weghalen.
-  function panelEl(item) {
+  // Keuzes bij één regel op het scherm: een product kiezen, er een eigen product van maken,
+  // weghalen, en los maken of weer samenvoegen als er meer regels van hetzelfde product zijn.
+  // mine = de regels van deze groep, all = alle regels van het recept.
+  function panelEl(mine, all) {
+    const items = mine.map((x) => x.item), item = items[0];
+    // Losse regels van hetzelfde product: dan kan het ook weer één regel worden.
+    const same = all.filter((x) => x.key && x.key === mine[0].key);
+    const setApart = (rows, apart) => {
+      for (const x of rows) {
+        if (apart) x.item.apart = true; else delete x.item.apart;
+        ticks.set(x.item, mine[0].on); // samen = één vinkje
+      }
+      panel = null; showCheck();
+    };
     const pick = (x) => { // x = eigen product ({ id }) of artikel uit de Productgids
       // Was het een twijfelgeval, dan telt nu weer de hoeveelheid die er staat (als die klopt).
-      const read = item.doubt ? parseIngredient(item.text)[0] : null;
-      if (read) item.qty = read.doubt ? '' : read.qty;
-      delete item.doubt;
-      item.name = x.name;
-      item.productId = x.id || null;
+      for (const i of items) {
+        const read = i.doubt ? parseIngredient(i.text)[0] : null;
+        if (read) i.qty = read.doubt ? '' : read.qty;
+        delete i.doubt;
+        i.name = x.name;
+        i.productId = x.id || null;
+      }
       panel = null;
       showCheck();
     };
@@ -235,7 +250,9 @@ export function initRecipes({ getState, changed, save, showToast }) {
           if (!name || !name.trim()) return;
           pick({ name: m.capFirst(name) });
         }, 'link-btn') : null,
-        btn('Haal uit het recept', () => { draft.items = draft.items.filter((i) => i !== item); panel = null; showCheck(); }, 'link-btn danger-link')));
+        mine.length > 1 ? btn('Regels los maken', () => setApart(mine, true), 'link-btn')
+          : same.length > 1 ? btn('Weer samenvoegen', () => setApart(same, false), 'link-btn') : null,
+        btn('Haal uit het recept', () => { draft.items = draft.items.filter((i) => !items.includes(i)); panel = null; showCheck(); }, 'link-btn danger-link')));
   }
 
   // Bewaren, en eventueel meteen op de lijst.
@@ -275,7 +292,7 @@ export function initRecipes({ getState, changed, save, showToast }) {
     const { added, undo } = m.putRecipeOnList(s, r, entries);
     changed();
     if (!added) { showToast(`${r.name} staat al op je lijst.`); return; }
-    showToast(`✓ ${r.name}: ${countItems(entries.length)} op je lijst`, 'Terugzetten', () => { m.undoRecipeList(getState(), undo); changed(); });
+    showToast(`✓ ${r.name}: ${countItems(new Set(entries.map((e) => e.productId)).size)} op je lijst`, 'Terugzetten', () => { m.undoRecipeList(getState(), undo); changed(); });
   }
 
   // ---------- Een bewaard recept ----------
@@ -290,30 +307,35 @@ export function initRecipes({ getState, changed, save, showToast }) {
     const redraw = () => { changed(); showRecipe(id); };
     // Staat het recept op je lijst, dan zet een vinkje dat ene ingrediënt er meteen op of af.
     // Alles hieronder pakt getState() opnieuw: tijdens het kijken kan er gesynchroniseerd zijn.
-    const tickOnList = (row, on) => {
+    const tickOnList = (rows, on) => {
       const now = getState();
       if (on) {
-        m.putRecipeOnList(now, r, [{ productId: productFor(now, id, row.index).id, qty: row.item.qty, text: row.item.text }]);
+        m.putRecipeOnList(now, r, rows.map((row) => ({ productId: productFor(now, id, row.index).id, qty: row.item.qty, text: row.item.text })));
       } else {
-        const i = now.list[row.picked.id];
-        const k = i?.parts?.findIndex(row.isPart) ?? -1;
-        if (k >= 0) m.removePart(now, i.id, k);
+        for (const row of rows) {
+          const i = now.list[row.picked.id];
+          const k = i && !i.deleted && i.parts ? i.parts.findIndex(row.isPart) : -1;
+          if (k >= 0) m.removePart(now, i.id, k);
+        }
       }
       redraw();
     };
-    const tickLater = (row, on) => {
-      ticks.set(row.index, on);
-      if (!row.basket && rememberTick(getState(), id, row.index, on)) save();
+    const tickLater = (rows, on) => {
+      for (const row of rows) {
+        ticks.set(row.index, on);
+        if (!row.basket && rememberTick(getState(), id, row.index, on)) save();
+      }
       showRecipe(id);
     };
-    const n = rows.filter((x) => x.on).length;
+    const groups = groupRows(rows, onList ? (x) => x.picked : (x) => x.on);
+    const n = new Set(rows.filter((x) => x.on).map((x) => x.key || x.index)).size;
     show('recipe', r.name, [
-      el('p', { class: 'recipe-info' }, [r.persons ? `${r.persons} personen` : '', countItems(r.items.length)].filter(Boolean).join(' · '),
+      el('p', { class: 'recipe-info' }, [r.persons ? `${r.persons} personen` : '', countItems(countOf(r))].filter(Boolean).join(' · '),
         r.url ? [' · ', el('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer' }, 'Naar het recept')] : null),
       el('p', { class: 'hint' }, onList ? 'Dit recept staat op je lijst. Met een vinkje zet je een ingrediënt erop of eraf.' : 'Wat aangevinkt is, komt op je lijst.'),
-      el('ul', { class: 'recipe-rows' }, rows.map((row) => (onList
-        ? rowEl(row, { checked: !!row.picked, disabled: !!row.picked?.checked, onTick: (on) => tickOnList(row, on) })
-        : rowEl(row, { checked: row.on, onTick: (on) => tickLater(row, on) })))),
+      el('ul', { class: 'recipe-rows' }, groups.map((g) => (onList
+        ? rowEl(g, { checked: !!g.rows[0].picked, disabled: !!g.rows[0].picked?.checked, onTick: (on) => tickOnList(g.rows, on) })
+        : rowEl(g, { checked: g.rows[0].on, onTick: (on) => tickLater(g.rows, on) })))),
       el('div', { class: 'recipe-manage' },
         btn('Wijzigen', () => {
           draft = structuredClone(r); skipped = []; ticks = new Map(); panel = null;
@@ -333,6 +355,10 @@ export function initRecipes({ getState, changed, save, showToast }) {
     }) : btn(`Op mijn lijst (${n})`, () => { close(); putOn(r, rows.filter((x) => x.on).map((x) => x.index)); }, 'primary')]);
   }
 
+  // Aantal ingrediënten: hetzelfde product telt één keer. Zonder opzoeken in de Productgids,
+  // want dit gebeurt bij elke tegel opnieuw.
+  const countOf = (r) => new Set(r.items.map((i, k) => (i.doubt ? k : i.productId || m.compact(i.name)))).size;
+
   // ---------- Tegels ----------
   const hits = (text = '') => {
     const all = m.allRecipes(getState());
@@ -340,10 +366,10 @@ export function initRecipes({ getState, changed, save, showToast }) {
   };
   function tile(r) {
     const on = m.recipeOnList(getState(), r.id);
-    return el('button', { type: 'button', class: on ? 'tile recipe-tile on' : 'tile recipe-tile', onclick: () => showRecipe(r.id), 'aria-label': `Recept ${r.name}, ${countItems(r.items.length)}${on ? ', staat op je lijst' : ''}` },
+    return el('button', { type: 'button', class: on ? 'tile recipe-tile on' : 'tile recipe-tile', onclick: () => showRecipe(r.id), 'aria-label': `Recept ${r.name}, ${countItems(countOf(r))}${on ? ', staat op je lijst' : ''}` },
       el('span', { class: 'tile-text' }, r.name),
       on ? el('span', { class: 'tile-check', 'aria-hidden': 'true' }, '✓') : null,
-      el('span', { class: 'recipe-count' }, countItems(r.items.length)));
+      el('span', { class: 'recipe-count' }, countItems(countOf(r))));
   }
   function tiles(text = '') {
     const found = hits(text);

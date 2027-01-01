@@ -233,7 +233,7 @@ export function saveRecipe(state, { id = null, name = '', url = '', persons = nu
     name: capFirst(name) || 'Recept',
     url: /^https?:\/\//i.test(url || '') ? url : '',
     persons: persons > 0 ? Number(persons) : null,
-    items: items.map((i) => ({ text: i.text || i.name, name: i.name, qty: i.qty || '', productId: i.productId || null, on: i.on !== false, ...(i.doubt ? { doubt: true } : {}) })),
+    items: items.map((i) => ({ text: i.text || i.name, name: i.name, qty: i.qty || '', productId: i.productId || null, on: i.on !== false, ...(i.doubt ? { doubt: true } : {}), ...(i.apart ? { apart: true } : {}) })),
     updatedAt: t,
   };
   state.recipes[r.id] = r;
@@ -311,23 +311,32 @@ export function restoreProduct(state, id, itemIds = [], t = Date.now()) {
 // - plekken per winkel: alleen voor winkels waar keepId nog geen plek heeft.
 // - recepten: ingrediënten van dropId wijzen voortaan naar keepId;
 // - home (altijd in huis): alleen als keepId daar zelf niets over heeft.
+// add = true (knop Samenvoegen met…): staan beide op de lijst of beide in het mandje, dan
+// tellen de hoeveelheden op: 3 kg + 1 kg = 4 kg.
 // Geeft een record terug voor undoMerge (Terugzetten), of null.
-export function mergeProducts(state, keepId, dropId, t = Date.now()) {
+export function mergeProducts(state, keepId, dropId, t = Date.now(), { add = false } = {}) {
   const keep = state.products[keepId];
   const drop = state.products[dropId];
   if (!keep || !drop || keepId === dropId) return null;
-  const rec = { keepId, dropId, keepBefore: { useCount: keep.useCount || 0, imageId: keep.imageId ?? null }, list: [], placements: [], recipes: [] };
+  const rec = { keepId, dropId, keepBefore: { useCount: keep.useCount || 0, imageId: keep.imageId ?? null }, keepItems: [], list: [], placements: [], recipes: [] };
   // Alleen als er dagen zijn: zo krijgt een product zonder logboek geen leeg veld.
   const days = joinDays(keep.bought, drop.bought);
   if (days.length) rec.keepBefore.bought = keep.bought || [];
   const keepOpen = live(state.list).find((i) => i.productId === keepId && !i.checked);
+  const keepDone = add ? live(state.list).find((i) => i.productId === keepId && i.checked) : null;
   for (const i of live(state.list)) {
     if (i.productId !== dropId) continue;
-    if (keepOpen && !i.checked) {
+    const mine = i.checked ? keepDone : keepOpen;
+    if (add && mine) {
+      rec.keepItems.push({ ...mine });
+      updateItem(state, mine.id, { ...sumParts(mine, i), qty: sumQty([mine.qty, i.qty]) }, t);
+      rec.list.push({ id: i.id, how: 'deleted' });
+      Object.assign(i, { deleted: true, updatedAt: t });
+    } else if (keepOpen && !i.checked) {
       // Hoort een van beide bij een recept, dan tellen ze op; anders vervalt deze regel.
       const parts = joinParts([keepOpen, i]);
       if (parts) {
-        if (!rec.keepItem) rec.keepItem = { ...keepOpen };
+        rec.keepItems.push({ ...keepOpen });
         updateItem(state, keepOpen.id, { parts, qty: sumQty(parts.map((p) => p.qty)) }, t);
       }
       rec.list.push({ id: i.id, how: 'deleted' });
@@ -372,7 +381,7 @@ export function mergeProducts(state, keepId, dropId, t = Date.now()) {
 export function undoMerge(state, rec, t = Date.now()) {
   if (!rec) return;
   updateProduct(state, rec.keepId, rec.keepBefore, t);
-  if (rec.keepItem) restoreItems(state, [rec.keepItem], t);
+  restoreItems(state, [...rec.keepItems].reverse(), t); // het oudste als laatste: zo was het
   for (const { id, how } of rec.list) {
     const i = state.list[id];
     if (!i) continue;
@@ -603,6 +612,33 @@ export function stem(w) {
   else if (w.length > 3 && w.endsWith('s')) w = w.slice(0, -1);
   return w.replace(/([aeou])\1/g, '$1').replace(/([^aeiou])\1$/, '$1');
 }
+// Dezelfde woorden in een andere volgorde of vorm? "Kruimige aardappelen" en "Aardappels
+// kruimig" geven dezelfde sleutel: stam per woord, zonder buigings-e, op alfabet.
+export function wordKey(name) {
+  return fold(name).split(/[^\p{L}\d]+/u).filter(Boolean)
+    .map((w) => { const s = stem(w); return s.length > 3 && s.endsWith('e') ? stem(s.slice(0, -1)) : s; })
+    .sort().join(' ');
+}
+// Eigen product met precies dezelfde woorden (wordKey), of null. Staat het er dubbel in, dan het
+// vaakst gekochte: liever een van de twee dan er nog een derde bij maken.
+export function findProductByWords(state, name) {
+  const key = wordKey(name);
+  const same = key ? shown(state).filter((p) => wordKey(p.name) === key) : [];
+  return same.sort((a, b) => (b.useCount || 0) - (a.useCount || 0) || (a.id < b.id ? -1 : 1))[0] || null;
+}
+// Voorstellen voor "Samenvoegen met…": eerst producten met dezelfde woorden, dan producten
+// met minstens één woord gemeen (meeste woorden eerst, dan vaakst gekocht).
+export function similarProducts(state, id, max = 8) {
+  const words = new Set(wordKey(state.products[id]?.name).split(' ').filter((w) => w.length > 1));
+  const score = (p) => {
+    const ws = wordKey(p.name).split(' ');
+    const n = ws.filter((w) => words.has(w)).length;
+    return n ? n * 2 - ws.length / 100 + (n === words.size && ws.length === n ? 100 : 0) : 0;
+  };
+  return shown(state).filter((p) => p.id !== id).map((p) => ({ p, n: score(p) })).filter((x) => x.n)
+    .sort((a, b) => b.n - a.n || (b.p.useCount || 0) - (a.p.useCount || 0) || a.p.name.localeCompare(b.p.name, 'nl'))
+    .slice(0, max).map((x) => x.p);
+}
 // Komen de stammen van de zoekwoorden (qs) achter elkaar voor in de naam (ns)?
 // Gelijk, geen begin: een korte stam ("kaas" → "ka") zou anders "Karnemelk" vinden.
 function sameStems(ns, qs) {
@@ -766,6 +802,15 @@ function joinParts(newest) {
     for (const id of ids) seen.add(id);
   }
   return out;
+}
+
+// Twee regels die samen één product worden: wat je zelf opschreef wordt één deel, de delen uit
+// recepten blijven allemaal. Doet er geen recept mee, dan zijn er geen delen nodig.
+function sumParts(a, b) {
+  if (!a.parts && !b.parts) return {};
+  const all = [a, b].flatMap((i) => i.parts || [ownPart(i.qty)]);
+  const own = all.filter((p) => !p.recipeId);
+  return { parts: [...(own.length ? [ownPart(sumQty(own.map((p) => p.qty)))] : []), ...all.filter((p) => p.recipeId)] };
 }
 
 // Hoeveelheid onthouden voor de suggesties bij "Hoeveel", zonder lijst-item.

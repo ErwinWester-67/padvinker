@@ -19,6 +19,8 @@ import { initStores } from './ui-stores.js';
 import { initSettings } from './ui-settings.js';
 import { initAdmin } from './ui-admin.js';
 import { initRecipes } from './ui-recipes.js';
+import { pickProduct } from './ui-merge.js';
+import { sumQty } from './qty.js';
 import { isHome, looksLikeRecipe } from './recipe.js';
 import { createSync, supabaseAdapter } from './sync.js';
 import { getBackend } from './settings.js';
@@ -1275,7 +1277,41 @@ function openQtyDialog(item) {
     h('button', { type: 'button', class: v === item.qty ? 'chip on' : 'chip', onclick: () => save(v) }, v)));
   $('#qty-form').onsubmit = (e) => { e.preventDefault(); save(input.value); };
   renderQtyParts(item);
+  $('#qty-parts').scrollTop = 0;
+  placeBar(); // staat het zichtbare deel al verschoven (toetsenbord open), dan meteen goed
   if (!qtyDlg.open) qtyDlg.showModal();
+  holdPage();
+}
+// Vegen terwijl Hoeveel open is: de pagina erachter blijft staan, zodat de kaart op een iPhone
+// niet uit beeld schuift. Wel vegen: opzij door de voorstellen (en in het invoerveld), en op en
+// neer door de receptregels zolang die nog kunnen scrollen. Niet passief, anders mag
+// preventDefault niet (net als bij het lijstje, #mini-list). Op de hele pagina, want het donkere
+// deel naast de kaart telt voor de browser niet bij de kaart; en alleen zolang die open is,
+// zodat gewoon scrollen nooit op deze functie hoeft te wachten.
+let holdPage = () => {};
+{
+  let x0 = 0, y0 = 0;
+  const start = (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; };
+  const stop = () => { document.removeEventListener('touchstart', start); document.removeEventListener('touchmove', move); };
+  function move(e) {
+    if (!qtyDlg.open) { stop(); return; }
+    const { clientX: x, clientY: y } = e.touches[0];
+    const dx = x - x0, dy = y - y0; // dy > 0: vinger omlaag = naar boven scrollen
+    x0 = x; y0 = y;
+    const sideways = Math.abs(dx) > Math.abs(dy);
+    if (sideways && e.target.closest('#qty-chips, #qty-input')) return;
+    const box = e.target.closest('#qty-parts');
+    if (box && !sideways) {
+      const atTop = box.scrollTop <= 0, atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
+      if (!(dy > 0 && atTop) && !(dy < 0 && atBottom)) return;
+    }
+    if (e.cancelable) e.preventDefault();
+  }
+  holdPage = () => {
+    document.addEventListener('touchstart', start, { passive: false });
+    document.addEventListener('touchmove', move, { passive: false });
+  };
+  qtyDlg.addEventListener('close', stop);
 }
 // Onder de suggesties: waar de hoeveelheid vandaan komt (item.parts), alleen als er een recept
 // meedoet. "2 · zelf" en "3 · Kipcurry ✕" met de receptregel eronder. Met ✕ gaat dat deel
@@ -1691,11 +1727,14 @@ for (const sel of ['#search-hits', '#search-home']) {
 // hoeveel het toetsenbord onderaan bedekt (iOS schuift de pagina niet zelf; Android
 // wel, door interactive-widget=resizes-content in de viewport-meta). Onderaan de
 // pagina komt zoveel extra ruimte, zodat ook de laatste treffer erboven past.
+// --vvh = hoogte van het zichtbare deel, --vvt = hoe ver dat deel over de pagina is geschoven
+// (iPhone met toetsenbord); daarmee blijft Hoeveel bovenaan in beeld (styles.css, #qty-dialog).
 function placeBar() {
   const vv = window.visualViewport;
   const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
   document.documentElement.style.setProperty('--kb', `${Math.round(kb)}px`);
   document.documentElement.style.setProperty('--vvh', `${Math.round(vv ? vv.height : window.innerHeight)}px`);
+  document.documentElement.style.setProperty('--vvt', `${Math.max(0, Math.round(vv ? vv.offsetTop : 0))}px`);
 }
 window.visualViewport?.addEventListener('resize', placeBar);
 window.visualViewport?.addEventListener('scroll', placeBar);
@@ -2672,6 +2711,11 @@ form.addEventListener('submit', async (e) => {
     return;
   }
   editing = null;
+  saveDone = saveEdit(ed, name);
+});
+// Het bewaren zelf (met foto duurt het even). saveDone: Samenvoegen wacht tot dit klaar is.
+let saveDone = Promise.resolve();
+async function saveEdit(ed, name) {
   let imageId = ed.imageId;
   if (ed.newBlob || ed.removed) {
     if (imageId) { await photos.remove(imageId); urlCache.delete(imageId); }
@@ -2694,6 +2738,50 @@ form.addEventListener('submit', async (e) => {
   applySpotChoices(state, ed.id, choices);
   for (const storeId of ed.clearOrder) m.clearLearnedOne(state, storeId, ed.id); // ▸ Meer → Volgorde Wissen
   changed();
+}
+
+// ---------- Samenvoegen met… (Wijzigen → Meer, v1.21.1) ----------
+// Twee producten die eigenlijk hetzelfde zijn worden er één. Eerst het andere product kiezen
+// (ui-merge.js), dan welke naam blijft. Hoeveelheden op de lijst tellen op, recepten wijzen
+// daarna naar het product dat blijft, en met Terugzetten is alles weer zoals het was.
+$('#merge-open').addEventListener('click', async () => {
+  const id = editing?.id;
+  if (!id) return;
+  const save = dialogChanged() ? await askSave() : false;
+  if (save === null) return; // verder bewerken
+  if (save) {
+    form.requestSubmit(form.querySelector('button[value="save"]'));
+    if (editing) return; // naam klopt niet: Wijzigen blijft open met de melding erbij
+    await saveDone;
+  } else {
+    editing = null;
+    dlg.close();
+  }
+  const a = state.products[id];
+  const b = await pickProduct({
+    product: a, ideas: m.similarProducts(state, id),
+    search: (text) => m.searchProducts(state, text).filter((p) => p.id !== id && !p.loose).slice(0, 20),
+  });
+  if (!b) return;
+  // De naam die je het vaakst kocht staat bovenaan. Een losse receptregel blijft nooit over.
+  const [first, second] = (a.useCount || 0) >= (b.useCount || 0) ? [a, b] : [b, a];
+  let keep = b;
+  if (!a.loose) {
+    const open = m.listItems(state).filter((i) => !i.checked && (i.productId === a.id || i.productId === b.id));
+    const qty = open.length > 1 ? sumQty(open.map((i) => i.qty)) : '';
+    const yes = await ask({
+      title: 'Welke naam blijft?', yes: first.name, no: second.name, back: 'Annuleren',
+      text: `Aankopen, plekken en recepten van beide gaan mee.${qty ? ` Op je lijst staat daarna samen ${qty}.` : ''}`,
+    });
+    if (yes === null) return;
+    keep = yes ? first : second;
+  }
+  const drop = keep === a ? b : a;
+  // state kan intussen vernieuwd zijn door een sync: alleen de id's gebruiken.
+  const rec = m.mergeProducts(state, keep.id, drop.id, Date.now(), { add: true });
+  if (!rec) return;
+  changed();
+  showToast(`${drop.name} hoort nu bij ${keep.name}.`, 'Terugzetten', () => { m.undoMerge(state, rec); changed(); });
 });
 
 // ---------- Product verwijderen (Wijzigen) en de melding met Terugzetten ----------

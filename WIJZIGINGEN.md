@@ -7,6 +7,14 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.21.1 (1 januari 2027)
+
+- Dubbele producten: bij Wijzigen → Meer kun je twee producten samenvoegen. Hoeveelheden op de lijst tellen op, recepten gaan mee, en Terugzetten kan.
+- Recepten herkennen je eigen product ook bij een andere volgorde of vorm: "kruimige aardappelen" is je "Aardappels kruimig".
+- Recepten: regels van hetzelfde product staan op één regel, met de hoeveelheden opgeteld (3 rijpe bananen + 1 extra banaan = 4). Los maken kan met ⋯.
+- Het venster Hoeveel blijft altijd bovenaan in beeld, ook met het toetsenbord open.
+- Opgelost: uit Paprika kwamen regels uit het deel Description, zoals "kcal" en "porties", bij de ingrediënten.
+
 ## 1.21.0 (1 januari 2027)
 
 **Alle gezinsleden moeten updaten.** Een oudere versie werkt de gedeelde lijst niet meer bij en zegt "Werk eerst de app bij". De lijst op dat toestel blijft staan.

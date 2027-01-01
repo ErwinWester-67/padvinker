@@ -20,9 +20,9 @@
 // Waarom niet gewoon parseLine uit import.js? Een boodschappenlijst en een recept
 // zien er anders uit: breuken, keukenmaten en bijzinnen ("geschild en in blokjes").
 // parseLine blijft zoals hij is, zodat Lijst plakken niet verandert.
-import { capFirst, norm, findProductByName, findGidsProduct, addGidsProduct, addProduct, addLoose, findLoose, updateRecipeItem } from './model.js';
+import { capFirst, norm, compact, findProductByName, findProductByWords, findGidsProduct, addGidsProduct, addProduct, addLoose, findLoose, updateRecipeItem } from './model.js';
 import { cleanLine } from './import.js';
-import { GLYPHS, toNumber, showNumber } from './qty.js';
+import { GLYPHS, toNumber, showNumber, sumQty } from './qty.js';
 import { catalogMatch, autoCat } from './catalog.js';
 import { candidates, doubtOf, matchRow } from './match.js';
 
@@ -37,7 +37,8 @@ const WORDS = {
   // Koppen waar iets anders begint.
   end: ['bereiding', 'bereidingswijze', 'instructies', 'werkwijze', 'zo maak je het', 'aan de slag', 'stappen',
     'keukenspullen', 'keukengerei', 'materialen', 'voedingswaarde', 'voedingswaarden', 'tip', 'tips', 'notities',
-    'variatietip', 'combinatietip', 'serveertip', 'bewaartip', 'directions', 'instructions', 'method', 'notes', 'nutrition'],
+    'variatietip', 'combinatietip', 'serveertip', 'bewaartip', 'directions', 'instructions', 'method', 'notes', 'nutrition',
+    'description', 'beschrijving', 'omschrijving'],
   // Winkelmaten: schrijfwijze in het recept -> zo komt hij op de lijst.
   shop: {
     gram: 'gram', gr: 'gram', g: 'gram', kilogram: 'kg', kilo: 'kg', kg: 'kg',
@@ -67,7 +68,7 @@ const WORDS = {
   vague: ['paar', 'enkele', 'beetje', 'wat'],
   // Alleen weg direct na het getal: "1 grote ui" -> Ui.
   size: ['grote', 'groot', 'kleine', 'klein', 'middelgrote', 'middelgroot', 'flinke', 'flink', 'dikke', 'dunne', 'volle',
-    'afgestreken', 'royale', 'forse', 'mooie', 'stevige'],
+    'afgestreken', 'royale', 'forse', 'mooie', 'stevige', 'rijpe', 'overrijpe'],
   // Voorbewerking vóór de naam: "gesnipperde ui". Niet: geraspte, gesneden en gepelde
   // ("geraspte kaas", "gesneden boerenkool" en "gepelde tomaten" zijn zo te koop).
   prepFront: ['gesnipperde', 'fijngesneden', 'fijngehakte', 'grofgehakte', 'gehakte', 'geschilde', 'gewassen', 'uitgelekte',
@@ -126,7 +127,8 @@ const LEAD_NUM = rx(String.raw`^${RANGE}\s*(?:[x×]\s+)?`);
 const LEAD_WORD = rx(String.raw`^(${alt(Object.keys(WORDS.numbers))})\s+(?!om half)`);
 const LEAD_APPROX = rx(String.raw`^(?:(?:${alt(WORDS.approx)})${END}\.?\s*|[±~]\s*)+`);
 const LEAD_VAGUE = rx(String.raw`^(?:een )?(?:${alt(WORDS.vague)})\s+(?:(?:${SHOP}|${KITCHEN})${END}\.?\s*)?`);
-const LEAD_SIZE = rx(String.raw`^(?:(?:${alt(WORDS.size)})\s+)+`);
+// "1 extra banaan" is een banaan; "extra vierge olijfolie" blijft heel.
+const LEAD_SIZE = rx(String.raw`^(?:(?:${alt(WORDS.size)}|extra(?!\s+(?:vierge|virgin)))\s+)+`);
 const LEAD_UNIT = rx(String.raw`^(?:(${SHOP})|(${KITCHEN}))${END}\.?\s*`);
 // Inhoud van een verpakking: "2 blikken à 400 g tomaten"
 const LEAD_CONTENT = rx(String.raw`^(?:(?:à|a|van)\s+)?(?:ca\.?\s*)?${RANGE}\s*(?:${alt(['gram', 'gr', 'g', 'kg', 'ml', 'cl', 'dl', 'liter', 'l', 'cm'])})${END}\.?\s*`);
@@ -230,7 +232,7 @@ const asDoubt = (i) => ({ ...i, name: capFirst(i.text), qty: '', doubt: true });
 // producten in state) ook als twijfelgeval. Apart van parseRecipe, want alleen de
 // app kent de eigen producten. Keukenspullen blijven zoals ze zijn: die staan toch uit.
 export function markUnknown(items, state) {
-  return items.map((i) => (!i.doubt && !isTool(i.name) && matchRow(state, i.name).kind === 'none' ? asDoubt(i) : i));
+  return items.map((i) => (!i.doubt && !isTool(i.name) && matchRow(state, i.name).kind === 'none' && !findProductByWords(state, i.name) ? asDoubt(i) : i));
 }
 
 // Eén regel (zonder opsommingsteken) -> [{ text, name, qty, on }], [] als er geen
@@ -448,9 +450,12 @@ function lookup(state, i) {
   const m = matchRow(state, i.name);
   if (m.product) return { product: m.product };
   const item = m.item || (m.strong && m.full ? m.options[0] : null); // "Ui" is Uien
-  if (!item) return { like };
-  const product = findGidsProduct(state, item.name) || findProductByName(state, item.name);
-  return product ? { product } : { item };
+  const product = item && (findGidsProduct(state, item.name) || findProductByName(state, item.name));
+  if (product) return { product };
+  // Dezelfde woorden als een eigen product: "kruimige aardappelen" is je "Aardappels kruimig".
+  const own = findProductByWords(state, i.name);
+  if (own) return { product: own };
+  return item ? { item } : { like };
 }
 
 // Altijd in huis? De keuze van de gebruiker (product.home) gaat voor; anders de standaard.
@@ -458,14 +463,31 @@ export function isHome(product, name) {
   return product?.home ?? PANTRY.has(norm(product?.name || name));
 }
 
-// De ingrediënten van een recept met hun vinkje van nu: [{ item, index, product, home, on }].
+// De ingrediënten van een recept met hun vinkje van nu: [{ item, index, product, home, on, key }].
+// key is gelijk voor regels van hetzelfde product (voor groupRows), null bij een twijfelgeval.
 // product is null als je het nog niet hebt; er wordt niets aangemaakt.
 export function recipeRows(state, recipe) {
   return recipe.items.map((item, index) => {
-    const product = lookup(state, item).product || null;
+    const found = lookup(state, item), product = found.product || null;
+    const key = item.doubt ? null : product ? `p:${product.id}` : found.item ? `g:${found.item.name}` : `n:${compact(item.name)}`;
     const home = !item.doubt && isHome(product, item.name);
-    return { item, index, product, home, on: !home && item.on };
+    return { item, index, product, home, on: !home && item.on, key };
   });
+}
+
+// Regels van hetzelfde product bij elkaar: "3 rijpe bananen" en "1 extra banaan" worden op het
+// scherm één regel Bananen 4. Geeft een lijst van groepen (meestal één regel per groep):
+//   { rows, qty }   rows = de regels (volgorde van het recept), qty = samen
+// Los blijven: twijfelgevallen, regels die de gebruiker los maakte (item.apart), en regels
+// met een ander vinkje (ticked geeft per regel aan of hij aan staat).
+export function groupRows(rows, ticked = (r) => r.on) {
+  const groups = new Map();
+  for (const r of rows) {
+    const k = r.key && !r.item.apart ? `${r.key}|${!!ticked(r)}` : `${r.index}|los`;
+    if (groups.has(k)) groups.get(k).rows.push(r);
+    else groups.set(k, { rows: [r] });
+  }
+  return [...groups.values()].map((g) => ({ ...g, qty: sumQty(g.rows.map((r) => r.item.qty)) }));
 }
 
 // Vinkje onthouden voor de volgende keer. Bij "in huis" niet: aantikken betekent daar
