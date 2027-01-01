@@ -7,6 +7,10 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.21.6 (2 januari 2027)
+
+- Opgelost: in het venster Hoeveel stond op de pc een schuifbalk onder de regels uit recepten.
+
 ## 1.21.5 (1 januari 2027)
 
 - Zoeken: in plaats van de balk "Treffers in:" staat er nu hoeveel treffers er zijn. Links kies je een groep.

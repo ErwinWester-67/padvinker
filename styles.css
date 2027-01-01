@@ -1726,7 +1726,9 @@ ol.fp-list { color: var(--text); }
 .part-text { flex: 1; min-width: 0; padding: 4px 0; }
 .part-name, .part-line { display: block; overflow-wrap: anywhere; }
 .part-line { font-size: var(--fs-small); color: var(--muted); }
-.part-x { flex: none; width: 44px; height: 44px; margin-right: -8px; padding: 0; border: 0; background: none; color: var(--muted); font-size: var(--fs-body); }
+/* Tikvlak van 44px dat binnen het vak blijft (anders komt er op de pc een schuifbalk opzij);
+   de ruimte links zet het ✕ 14px van de rand, recht onder elkaar (v1.21.6). */
+.part-x { flex: none; width: 44px; height: 44px; padding: 0 0 0 16px; border: 0; background: none; color: var(--muted); font-size: var(--fs-body); }
 .part-back { padding: 6px 0; font-size: var(--fs-small); font-weight: 600; }
 button.part-name { padding: 0; text-align: left; font-size: inherit; }
 
