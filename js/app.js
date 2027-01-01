@@ -1,6 +1,6 @@
 // Padvinker - schermen. Stap 2: Samenstellen (lokaal opgeslagen).
 import { KEY, IS_TEST } from './env.js';
-import { VERSION, UI_CHANGE } from './version.js';
+import { VERSION, newsSince } from './version.js';
 import { showFullPage } from './fullpage.js';
 import { maybeShowReward } from './reward.js';
 import { ask, askSave, tell } from './ask.js';
@@ -328,8 +328,22 @@ function shopStoreId() {
 // (invulveld bij de plekken: null, 'new' of 'rename'), moving (geselecteerde items bij
 // Verplaatsen, anders null) en asked (bij verlaten al gevraagd of je klaar bent).
 const basketItems = () => m.listItems(state).filter((i) => i.checked);
+
+// Wat er op dit toestel is afgevinkt (id's van lijstregels, laatste achteraan), voor de
+// huidige plek in Winkelen. Alleen dit toestel: een gezinslid dat meewinkelt, verschuift
+// jouw plek dus niet. Na het opnieuw openen van de app beginnen we met het nieuwste in het
+// mandje (startShopVisit). Uitgevinkt = telt niet meer, dan geldt het product daarvóór.
+let myPicks = [];
+function lastPicked() {
+  const inBasketNow = new Map(basketItems().map((i) => [i.id, i]));
+  return inBasketNow.get(myPicks.findLast((id) => inBasketNow.has(id))) || null;
+}
 function startShopVisit() {
   const id = shopStoreId();
+  if (!lastPicked()) {
+    const newest = basketItems().sort((a, b) => (b.checkedAt || 0) - (a.checkedAt || 0))[0];
+    myPicks = newest ? [newest.id] : [];
+  }
   const open = m.listItems(state).filter((i) => !i.checked).length;
   visit = id ? { storeId: id, spotIndex: 0, routeForm: null, moving: null, asked: false } : null;
   // Eerste bezoek aan een winkel zonder plekken: vragen of je de route wilt vastleggen.
@@ -716,6 +730,7 @@ function toggleInShop(item) {
   const nowChecked = !item.checked;
   if (nowChecked && visit && visit.storeId !== shopStoreId()) startShopVisit();
   m.setChecked(state, item.id, nowChecked, Date.now(), { storeId: visit?.storeId || shopStoreId(), spotId: curSpot()?.id || null });
+  if (nowChecked) myPicks = [...myPicks.filter((id) => id !== item.id), item.id];
   changed();
 }
 
@@ -735,12 +750,26 @@ function gidsFoto(p, img, photo, tile, check) {
   img.src = src;
 }
 
-// Sterren op een tegel, alleen op Lijst maken (v1.8.0: niet meer in Winkelen): hoe vaak gekocht
-// rond het gemiddelde (m.buyStars). Alleen de verdiende (★ tot ★★★), geen lege; nooit
-// gekocht = null. avg = m.boughtAverage(state); meegeven als je veel tegels tekent.
-function starsEl(p, avg = m.boughtAverage(state)) {
-  const n = m.buyStars(p.useCount, avg);
-  return n ? h('span', { class: 'tile-stars', 'aria-hidden': 'true', title: `${p.useCount}× gekocht` }, '★'.repeat(n)) : null;
+// Eén karretje (1.20.0): handvat, gevulde mand en twee losse wielen, zelf getekend zodat het op
+// elk toestel gelijk is en een kleur kan krijgen (--cart en --cart-line, styles.css).
+// shine = lichtstreep op de mand (brons, zilver, goud), star = sterretje op de hoek (goud).
+const cartSvg = (shine, star) => '<svg viewBox="0 0 16 14"><path class="cart-body" d="M4 3.4h11.1l-1.5 5.1H5.3z"/><path class="cart-bar" d="M.9 1h2.2l2.2 7.5"/>'
+  + (shine ? '<path class="cart-shine" d="M8 4.1h2.3L9 7.8H6.9z"/>' : '')
+  + '<circle cx="6.6" cy="12" r="1.35"/><circle cx="12.3" cy="12" r="1.35"/>'
+  + (star ? '<path class="cart-star" d="M15-2.6q.5 3.5 4 4-3.5.5-4 4-.5-3.5-4-4 3.5-.5 4-4z"/>' : '') + '</svg>';
+// Tekening per aantal karretjes: CARTS[1] t/m CARTS[4]. Het sterretje staat op het laatste.
+const CARTS = [0, 1, 2, 3, 4].map((n) => Array.from({ length: n }, (_, i) => cartSvg(n > 1, n === 4 && i === 3)).join(''));
+
+// Karretjes op een tegel, alleen op Lijst maken (niet in Winkelen): hoe vaak je dit koopt,
+// vergeleken met de rest (m.buyCarts). 1 zonder kleur, 2 brons, 3 zilver, 4 goud; nooit
+// gekocht = null. Geen sterren meer: die lezen als "een beter product" (Erwin).
+// ranks = m.buyRanks(state), één keer berekend voor alle tegels.
+function cartsEl(p, ranks) {
+  const n = m.buyCarts(p.useCount, ranks);
+  if (!n) return null;
+  const el = h('span', { class: `tile-carts carts-${n}`, 'aria-hidden': 'true', title: `${p.useCount}× gekocht` });
+  el.innerHTML = CARTS[n];
+  return el;
 }
 
 // Weergave van Winkelen: 'list' (klassiek lijstje, standaard sinds 1.10.0) of 'tiles'
@@ -809,8 +838,8 @@ function shopLine(item) {
 // Eén tegel in Winkelen, even groot als de tegels op Zoeken (raster .tiles):
 // kleurband van de categorie, naam, foto (als die er is) en de hoeveelheid als pil.
 // In het mandje: lichter, naam doorgestreept, ✓ in limoen en eventueel "net vastgelegd".
-// De plek staat in het kopje van het blok (shopBlocksEl), niet op de tegel zelf.
-// Geen sterren (Erwin, v1.8.0): die helpen bij het kiezen op Lijst maken, niet in de winkel.
+// De plek staat in het strookje boven de tegel (shopFlowEl), niet op de tegel zelf.
+// Geen karretjes (Erwin, v1.8.0): die helpen bij het kiezen op Lijst maken, niet in de winkel.
 function shopRow(item) {
   const { showCheck, attrs } = shopItemAttrs(item, 'tile shop-tile');
   const img = h('img', { class: 'tile-photo', alt: '' });
@@ -846,18 +875,43 @@ function shopRow(item) {
 // Of iets een gok is, zie je alleen nog in Wijzigen ("Ligt volgens mij bij").
 // Opeenvolgend gegroepeerd: de geleerde volgorde kan plekken mengen, dan komt een
 // plek nog eens terug.
-// Tegels of lijstje (shopView): zelfde blokken, alleen de producten eronder zien er
-// anders uit (shopRow of shopLine).
+// Lijstje (shopView 'list'): per blok een kopje met de regels eronder (shopLine).
+// Tegels: geen blokken onder elkaar, maar één doorlopend raster (shopFlowEl).
 function shopBlocksEl(items, storeId) {
   const mode = listSort();
-  const asList = shopView() === 'list';
-  return m.listBlocks(state, storeId, items, mode).map(({ label, kind, items: its }) =>
+  // now: de plek waar je nu bent (alleen op Route), zie m.currentBlocks.
+  const now = mode === 'route' ? m.currentBlocks(state, storeId, items, { routeSpotId: curSpot()?.id, last: lastPicked() }) : [];
+  const blocks = m.listBlocks(state, storeId, items, mode).map((b, i) => ({
+    ...b, label: b.label === 'Zonder plek' ? 'Overig' : b.label, pin: mode !== 'soort' && b.kind !== 'none', now: now.includes(i) }));
+  if (shopView() !== 'list') return blocks.length ? [shopFlowEl(blocks)] : [];
+  return blocks.map(({ label, pin, now: here, items: its }) =>
     h('section', { class: 'shop-block' },
-      label ? h('h3', { class: 'shop-place' },
-        mode === 'soort' || kind === 'none' ? null : h('span', { class: 'place-pin', 'aria-hidden': 'true' }, '📍'),
-        h('span', {}, label === 'Zonder plek' ? 'Overig' : label)) : null,
-      h('ul', { class: asList ? 'list shop-lines' : 'list tiles shop-tiles' },
-        its.map(({ item }) => (asList ? shopLine(item) : shopRow(item))))));
+      label ? h('h3', { class: here ? 'shop-place now' : 'shop-place', 'aria-current': here ? 'location' : null },
+        pin ? placePin() : null, h('span', { class: 'place-name' }, label)) : null,
+      h('ul', { class: 'list shop-lines' }, its.map(({ item }) => shopLine(item)))));
+}
+const placePin = () => h('span', { class: 'place-pin', 'aria-hidden': 'true' }, '📍');
+
+// Winkelen als tegels (v1.20.0, Erwin): alle tegels lopen door van links naar rechts, een
+// nieuwe plek begint dus niet op een nieuwe rij. Boven elke tegel ligt een strookje
+// (.flow-head): bij de eerste tegel van een plek de naam, daarna een lijn die doorloopt tot
+// en met de laatste tegel van die plek (.last). Geen naam (A–Z) = geen strookjes.
+// De huidige plek (.now) valt op: naam wit op groen en een dikke lijn.
+// blocks: [{ label, pin, now, items }] uit shopBlocksEl. Het strookje is er alleen voor het oog;
+// een schermlezer hoort de plek bij de eerste tegel (aria-label).
+function shopFlowEl(blocks) {
+  const named = blocks.some((b) => b.label);
+  return h('ul', { class: `list tiles shop-tiles${named ? ' shop-flow' : ''}` },
+    blocks.flatMap(({ label, pin, now, items: its }) => its.map(({ item }, i) => {
+      const tile = shopRow(item);
+      if (!label) return tile;
+      tile.prepend(h('span', { class: `flow-head${i === its.length - 1 ? ' last' : ''}${now ? ' now' : ''}`, 'aria-hidden': 'true' },
+        i === 0 && pin ? placePin() : null,
+        i === 0 ? h('span', { class: 'flow-name place-name' }, label) : null));
+      if (i === 0) tile.setAttribute('aria-label', `${label}: ${tile.getAttribute('aria-label')}`);
+      if (i === 0 && now) tile.setAttribute('aria-current', 'location');
+      return tile;
+    })));
 }
 
 // Winkelen: "Klopt de volgorde niet?" onder de lijst → handleiding bij dat stuk.
@@ -1116,8 +1170,8 @@ function longPress(el, onLong) {
 // Producttegel. x = eigen product ({ id, name, cat, imageId }) of artikel uit de
 // Productgids ({ name, cat }). Geen plek of aantallen: alleen kleurband, foto
 // en naam. Op de lijst: ✓ en een pil met de hoeveelheid ("hoeveel?" zolang leeg).
-// avg: gemiddeld aantal keer gekocht, voor de sterren (starsEl).
-function productTile(x, on, avg) {
+// ranks: de drempels voor de karretjes (m.buyRanks, cartsEl).
+function productTile(x, on, ranks) {
   const item = x.id ? on.get(x.id) : null;
   const basket = !item && x.id && inBasket.has(x.id); // ligt nog in je mandje
   const toggle = () => (item ? removeFromList(item) : addPicked(x));
@@ -1145,7 +1199,7 @@ function productTile(x, on, avg) {
   }, h('span', { class: 'tile-text' }, x.name),
   photo,
   check,
-  starsEl(x, avg),
+  cartsEl(x, ranks),
   item ? h('button', {
     type: 'button', class: item.qty ? 'pill-sm qty-pill set' : 'pill-sm qty-pill',
     'aria-label': `Hoeveel ${x.name}`,
@@ -1190,12 +1244,12 @@ closeOnBackdrop(qtyDlg);
 
 // Tussenkop tussen tegels ("nog niet gekocht").
 const tilesSep = (text) => h('p', { class: 'tiles-sep' }, h('span', {}, text));
-// Tegels voor Vaak gekocht, zoeken en bladeren; het gemiddelde voor de sterren één keer berekend.
-const starTiles = (list, on) => {
-  const avg = m.boughtAverage(state);
-  return list.map((x) => productTile(x, on, avg));
+// Tegels voor Vaak gekocht, zoeken en bladeren; de drempels voor de karretjes één keer berekend.
+const rankedTiles = (list, on) => {
+  const ranks = m.buyRanks(state);
+  return list.map((x) => productTile(x, on, ranks));
 };
-const tiles = (list, on) => h('div', { class: 'tiles' }, ...starTiles(list, on));
+const tiles = (list, on) => h('div', { class: 'tiles' }, ...rankedTiles(list, on));
 
 
 
@@ -1306,7 +1360,7 @@ function renderHome(on) {
   $('#often-title').textContent = bought.length ? 'Vaak gekocht' : 'Veel gekocht';
   const all = [...bought, ...extra];
   const shown = showAllFor === HOME_KEY ? all : all.slice(0, MAX_HITS);
-  $('#often').replaceChildren(...starTiles(shown, on));
+  $('#often').replaceChildren(...rankedTiles(shown, on));
   setMore(all.length - shown.length, HOME_KEY);
 }
 
@@ -2541,7 +2595,7 @@ form.addEventListener('submit', async (e) => {
   const cat = form.elements.cat.value;
   const like = m.compact(form.elements.like.value) === m.compact(name) ? '' : form.elements.like.value;
   const choices = spotChoices();
-  m.updateProduct(state, ed.id, { name, ...(isGids ? {} : { cat, like }), imageId, ...(ed.resetCount ? { useCount: 0 } : {}) });
+  m.updateProduct(state, ed.id, { name, ...(isGids ? {} : { cat, like }), imageId, ...(ed.resetCount ? { useCount: 0, bought: [] } : {}) }); // Op 0 zetten: ook de aankoopdagen
   applySpotChoices(state, ed.id, choices);
   for (const storeId of ed.clearOrder) m.clearLearnedOne(state, storeId, ed.id); // ▸ Meer → Volgorde Wissen
   changed();
@@ -2671,34 +2725,36 @@ settings.onPasteInvite(() => onboarding.pasteInvite());
 // ⚙ → "Uitleg opnieuw bekijken": de introductie nog eens (intro.js).
 $('#intro-again').addEventListener('click', () => onboarding.introAgain());
 
-// ---------- "Padvinker ziet er wat anders uit" (1.11.0) ----------
-// Eén keer na een grote UI-wijziging (UI_CHANGE in version.js), alleen voor wie al
-// producten had: een terugkerende gebruiker die anders schrikt van de nieuwe knoppen.
-// Een nieuwe gebruiker krijgt hem nooit (hij kent de oude UI niet): die wordt meteen
-// als "gezien" gemarkeerd. Staat er al een venster of de welkomstpagina open, dan
-// wachten we tot de volgende keer openen (niet markeren).
+// ---------- "Nieuw in Padvinker" (1.20.0; vroeger "ziet er wat anders uit", 1.11.0) ----------
+// Eén keer per toestel na een update met nieuws (NEWS in version.js). uiSeen = de versie
+// waarvan dit toestel het nieuws al zag. Een nieuwe gebruiker krijgt de pagina niet (hij
+// kent het oude niet) en wordt meteen als "gezien" gemarkeerd. Staat er al een venster of
+// de welkomstpagina open, dan wachten we tot de volgende keer openen (niet markeren).
 const UI_SEEN_KEY = `${KEY}uiSeen`;
-async function maybeShowUiChange() {
-  if (localStorage.getItem(UI_SEEN_KEY) === UI_CHANGE.id) return;
+async function maybeShowNews() {
+  const news = newsSince(localStorage.getItem(UI_SEEN_KEY));
+  if (!news) return;
   const returning = Object.values(state.products).some((p) => !p.deleted);
-  if (!returning) { localStorage.setItem(UI_SEEN_KEY, UI_CHANGE.id); return; }
-  if (document.querySelector('dialog[open]') || !$('#welcome').hidden) return;
-  localStorage.setItem(UI_SEEN_KEY, UI_CHANGE.id);
-  const logo = h('img', { src: 'icons/icon.svg', alt: '', class: 'fp-logo' });
+  if (returning && (document.querySelector('dialog[open]') || !$('#welcome').hidden)) return;
+  localStorage.setItem(UI_SEEN_KEY, news.version);
+  if (returning) await showNews(news);
+}
+
+// De pagina zelf: na een update, en bij ⚙ → "Wat is er nieuw?" (dan het laatste nieuws).
+async function showNews(news) {
   const choice = await showFullPage({
-    art: logo,
-    title: 'Padvinker ziet er wat anders uit',
-    lines: [
-      'Je lijst, je producten, je winkels en alles wat Padvinker over je route heeft geleerd, zijn er nog. Alleen het uiterlijk is veranderd.',
-    ],
-    list: UI_CHANGE.where,
+    art: h('img', { src: 'icons/icon.svg', alt: '', class: 'fp-logo' }),
+    title: 'Nieuw in Padvinker',
+    lines: [`Dit is er veranderd in versie ${news.version}. Je lijst, producten en winkels zijn gewoon gebleven.`],
+    list: news.points,
     primary: 'Verder',
-    secondary: 'Meer in de handleiding',
+    secondary: 'Meer over deze versie',
     skipLabel: 'Sluiten',
   });
-  if (choice === 'secondary') openGuide(UI_CHANGE.guide);
+  if (choice === 'secondary') openGuide(news.guide);
 }
-maybeShowUiChange();
+maybeShowNews();
+$('#news-again').addEventListener('click', () => showNews(newsSince(null)));
 
 // ---------- Opnieuw beginnen (Instellingen, onderaan) ----------
 // Wist alles: producten, lijst, winkels, plekken, geleerde volgorde en foto's.

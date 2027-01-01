@@ -21,6 +21,10 @@
 //            gids; wat de gebruiker aanpast (andere omschrijving = name, foto) is de
 //            laag erover. Per gidsartikel is er hooguit één product (findGidsProduct).
 //            Zonder gid is het een eigen product; dat heeft meestal een like.
+// bought     (optioneel, v1.20.0) aankooplogboek: de laatste 20 dagen waarop het product
+//            gekocht is, als 'JJJJ-MM-DD', oudste eerst, elke dag één keer. Producten met
+//            dezelfde dag zijn samen gekocht. Nog nergens te zien; bedoeld voor "vaak samen
+//            gekocht" en "nog in huis?". Oude versies laten het veld gewoon staan.
 // todo, notDup (oud: Nakijken en Dubbele producten bestaan niet meer; migrateGids
 //            haalt ze weg)
 // store      Een winkel: { name, spots }. (catSpot: alleen nog in oude data, zie schema 3.)
@@ -186,6 +190,7 @@ export function restoreProduct(state, id, itemIds = [], t = Date.now()) {
 // Samenvoegen: keepId blijft (met zijn naam, categorie en lijkt op), dropId
 // verdwijnt. Wat dropId had, gaat over naar keepId:
 // - useCount ("× gekocht") wordt opgeteld;
+// - bought (aankoopdagen) wordt samengevoegd;
 // - foto: alleen als keepId er nog geen heeft;
 // - lijstregels: verhuizen naar keepId; staat keepId al open op de lijst, dan
 //   vervalt de open regel van dropId (anders twee keer hetzelfde op de lijst);
@@ -196,6 +201,9 @@ export function mergeProducts(state, keepId, dropId, t = Date.now()) {
   const drop = state.products[dropId];
   if (!keep || !drop || keepId === dropId) return null;
   const rec = { keepId, dropId, keepBefore: { useCount: keep.useCount || 0, imageId: keep.imageId ?? null }, list: [], placements: [] };
+  // Alleen als er dagen zijn: zo krijgt een product zonder logboek geen leeg veld.
+  const days = joinDays(keep.bought, drop.bought);
+  if (days.length) rec.keepBefore.bought = keep.bought || [];
   const keepOpen = live(state.list).some((i) => i.productId === keepId && !i.checked);
   for (const i of live(state.list)) {
     if (i.productId !== dropId) continue;
@@ -218,6 +226,7 @@ export function mergeProducts(state, keepId, dropId, t = Date.now()) {
   updateProduct(state, keepId, {
     useCount: (keep.useCount || 0) + (drop.useCount || 0),
     imageId: keep.imageId || drop.imageId || null,
+    ...(days.length ? { bought: days } : {}),
   }, t);
   deleteProduct(state, dropId, t);
   return rec;
@@ -598,6 +607,33 @@ function addCount(state, productId, n, t) {
   if (p) updateProduct(state, productId, { useCount: Math.max(0, (p.useCount || 0) + n) }, t);
 }
 
+// ---------- Aankooplogboek (product.bought) ----------
+export const BOUGHT_MAX = 20; // zoveel dagen per product bewaren
+
+// Dag van een tijdstip als 'JJJJ-MM-DD', in de tijd van het toestel. Niet toISOString():
+// dat is UTC, en dan valt iets van net na middernacht op de dag ervoor.
+export function dayOf(t) {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Twee rijen dagen samen: geen dubbele, oudste eerst, hooguit de laatste 20.
+function joinDays(a, b) {
+  return [...new Set([...(a || []), ...(b || [])])].sort().slice(-BOUGHT_MAX);
+}
+
+// Aankoopdag bijschrijven. Geeft terug wat undoFinish nodig heeft: { id, day, dropped }
+// (dropped = oudste dag die moest wijken), of null als er niets veranderde.
+function logBought(state, productId, day, t) {
+  const p = state.products[productId];
+  const was = p?.bought || [];
+  if (!p || was.includes(day)) return null;
+  const bought = joinDays(was, [day]);
+  if (!bought.includes(day)) return null; // ouder dan alle 20 bewaarde dagen
+  updateProduct(state, productId, { bought }, t);
+  return { id: productId, day, dropped: was.find((d) => !bought.includes(d)) || null };
+}
+
 // Verplaatsen in het mandje: andere plek voor deze regels; telt bij Klaar.
 export function movePicked(state, ids, storeId, spotId, t = Date.now()) {
   for (const id of ids) if (state.list[id]?.checked) updateItem(state, id, { storeId, spotId }, t);
@@ -640,7 +676,7 @@ export const TRIP_GAP = 4 * 60 * 60 * 1000;
 export function finishShopping(state, { learn = true, skipSpots = new Set() } = {}, t = Date.now()) {
   const picked = live(state.list).filter((i) => i.checked).sort((a, b) => (a.checkedAt || 0) - (b.checkedAt || 0) || (a.id < b.id ? -1 : 1));
   const open = live(state.list).length - picked.length;
-  const rec = { items: picked.map((i) => ({ ...i })), counted: [], places: new Map() };
+  const rec = { items: picked.map((i) => ({ ...i })), counted: [], days: [], places: new Map() };
   const trips = [];
   for (const i of picked) {
     if (!state.stores[i.storeId] || state.stores[i.storeId].deleted) continue;
@@ -664,16 +700,26 @@ export function finishShopping(state, { learn = true, skipSpots = new Set() } = 
     }
   }
   for (const i of picked) {
-    if (i.learn) { addCount(state, i.productId, 1, t); rec.counted.push(i.productId); }
+    if (i.learn) {
+      addCount(state, i.productId, 1, t);
+      rec.counted.push(i.productId);
+      // De dag van afvinken, niet van Klaar: dat tik je soms pas een dag later aan.
+      const log = logBought(state, i.productId, dayOf(i.checkedAt || t), t);
+      if (log) rec.days.push(log);
+    }
     removeItem(state, i.id, t);
   }
   return rec;
 }
 
-// Terugzetten na finishShopping: mandje, tellers, plekken en volgorde weer zoals ze waren.
+// Terugzetten na finishShopping: mandje, tellers, aankoopdagen, plekken en volgorde weer zoals ze waren.
 export function undoFinish(state, rec, t = Date.now()) {
   restoreItems(state, rec.items, t);
   for (const id of rec.counted) addCount(state, id, -1, t);
+  for (const { id, day, dropped } of rec.days) {
+    const p = state.products[id];
+    if (p) updateProduct(state, id, { bought: joinDays((p.bought || []).filter((d) => d !== day), dropped ? [dropped] : []) }, t);
+  }
   for (const [k, was] of rec.places) {
     const cur = state.placement[k];
     if (cur) state.placement[k] = { ...cur, spotId: was?.spotId ?? null, pos: was?.pos ?? null, updatedAt: t };
@@ -882,18 +928,33 @@ function inSpot(store, spotId, pos) {
   return Math.min(Math.max(pos, i / n + e), (i + 1) / n - e);
 }
 
-// Sterren op de tegels van Vaak gekocht (0–3), rond het gemiddelde (avg = gemiddeld aantal
-// keer gekocht over alles wat minstens één keer gekocht is, zie boughtAverage):
-//   0 nooit gekocht · 1 minder dan ¾ van het gemiddelde · 2 ¾ tot en met 1½ keer ·
-//   3 meer dan 1½ keer het gemiddelde. Bij gemiddeld 6×: 1–4× ★, 5–9× ★★, 10×+ ★★★.
-export function buyStars(count, avg) {
-  if (!count || !avg) return 0;
-  const r = count / avg;
-  return r < 0.75 ? 1 : r <= 1.5 ? 2 : 3;
+// Karretjes op de tegels van Lijst maken (1.20.0, in plaats van sterren): een rangschikking
+// van wat je koopt, geen vast aantal keer. Zo heeft na een jaar boodschappen niet alles vier
+// karretjes (Erwin). Gerekend over alles wat minstens één keer gekocht is:
+//   4 (goud) de top 10% · 3 (zilver) tot en met 30% · 2 (brons) tot en met 60% ·
+//   1 de rest, en altijd als je iets pas één keer kocht · 0 nooit gekocht.
+// CART_SHARES: [aantal karretjes, welk deel van de gekochte producten er hooguit in of boven valt].
+export const CART_SHARES = [[4, 0.1], [3, 0.3], [2, 0.6]];
+
+// Vanaf hoeveel keer gekocht krijg je 2, 3 of 4 karretjes? Geeft bijv. { 4: 30, 3: 12, 2: 5 }.
+// Even vaak gekocht = evenveel karretjes: past een groep gelijke aantallen niet helemaal in
+// het deel, dan valt de hele groep een stap lager. Infinity = niemand haalt deze stap (goud
+// kan dus pas vanaf 10 gekochte producten). Eén keer berekenen per keer tekenen.
+export function buyRanks(state) {
+  const counts = live(state.products).map((p) => p.useCount || 0).filter((n) => n > 0).sort((a, b) => b - a);
+  const ranks = {};
+  for (const [carts, share] of CART_SHARES) {
+    const room = Math.floor(counts.length * share + 1e-9); // zoveel producten passen erin
+    // Het laagste aantal dat nog past: net boven het eerste product dat buiten het deel valt.
+    const min = Math.max(2, (counts[room] ?? 0) + 1);
+    ranks[carts] = room && counts[0] >= min ? min : Infinity;
+  }
+  return ranks;
 }
-export function boughtAverage(state) {
-  const xs = live(state.products).map((p) => p.useCount || 0).filter((n) => n > 0);
-  return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+// Aantal karretjes (0–4) voor een product dat count keer gekocht is; ranks uit buyRanks.
+export function buyCarts(count, ranks) {
+  if (!count) return 0;
+  return CART_SHARES.find(([carts]) => count >= ranks[carts])?.[0] || 1;
 }
 
 // Geleerde volgorde als procent van de route (Wijzigen → Meer): 0 = ingang, 100 = kassa,
@@ -1227,6 +1288,30 @@ export function shopBlocks(groups) {
     cur.items.push({ item, guess: !!guess && label !== 'Zonder plek' });
   }
   return blocks;
+}
+
+// Huidige plek in Winkelen (v1.20.0, Erwin): bij welke blokken van de route sta je nu?
+// open        items die je nog moet halen (listItems, niet afgevinkt)
+// routeSpotId plek die je bij Route vastleggen hebt gekozen; die gaat altijd voor
+// last        het laatst afgevinkte item op dit toestel (uit listItems), of null
+// Geeft de nummers van de blokken in listBlocks(state, storeId, open, 'route'):
+// - Route vastleggen: elk blok van die plek; ligt daar niets meer, dan geen;
+// - anders het blok waar last in hoort. Is daar niets meer te halen, dan het volgende blok;
+// - niets afgevinkt, een andere winkel, of langer dan TRIP_GAP geleden: geen ([]).
+// Om het blok van last te vinden doen we alsof het nog gehaald moet worden. Het eerste
+// open product in dat blok (of daarna) wijst dan het blok in de echte lijst aan.
+export function currentBlocks(state, storeId, open, { routeSpotId = null, last = null } = {}, t = Date.now()) {
+  const blocks = listBlocks(state, storeId, open, 'route');
+  const ofSpot = (id) => blocks.flatMap((b, i) => (b.spotId === id ? [i] : []));
+  if (routeSpotId) return ofSpot(routeSpotId);
+  if (!last || last.storeId !== storeId || t - (last.checkedAt || 0) > TRIP_GAP) return [];
+  // Net vastgelegde plek: telt pas bij Klaar mee in de route, maar je stond er wel.
+  if (last.spotId && ofSpot(last.spotId).length) return ofSpot(last.spotId);
+  const all = listBlocks(state, storeId, [...open, last], 'route');
+  const at = all.findIndex((b) => b.items.some((x) => x.item.id === last.id));
+  const next = all.slice(at).flatMap((b) => b.items).find((x) => x.item.id !== last.id);
+  const i = next ? blocks.findIndex((b) => b.items.some((x) => x.item.id === next.item.id)) : -1;
+  return i < 0 ? [] : [i];
 }
 
 // ---------- Sorteren van de lijst (Winkelen en minilijst op Zoeken) ----------

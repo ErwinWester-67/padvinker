@@ -1,19 +1,41 @@
 // Versie van de app. Bij elke release samen met CACHE in sw.js ophogen.
-export const VERSION = '1.19.2';
+export const VERSION = '1.20.0';
 
-// Grote UI-wijziging (Erwins keuze: alleen dan, niet bij kleine fixes).
-// Terugkerende gebruikers zien één keer de pagina "Padvinker ziet er wat anders uit"
-// (app.js, maybeShowUiChange) zolang localStorage padvinker.uiSeen niet gelijk is aan id.
-// Bij een volgende grote wijziging: nieuw id + nieuwe regels; anders laten staan.
-//   id:    versie waarin de UI veranderde
-//   where: korte regels "wat is waar nu"
-//   guide: hoofdstuk in handleiding.html voor "Wat is er veranderd?"
-export const UI_CHANGE = {
-  id: '1.11.0',
-  where: [
-    'De tegels hebben geen kleur per categorie meer, maar de kleur van het scherm.',
-    'De categorieën onder het zoekveld verschijnen pas als je iets typt of een groep kiest.',
-    'De plaatjes links zijn grijs; de groep die je kiest krijgt kleur.',
-  ],
-  guide: '#zo-werkt',
-};
+// "Nieuw in Padvinker": wat een gebruiker na een update één keer te zien krijgt
+// (app.js, maybeShowNews), en later bij ⚙ → "Wat is er nieuw?". Nieuwste versie bovenaan.
+// Alleen kleine reparaties in een versie? Dan geen regels hier, en dus ook geen pagina.
+//   version: versie waarin het nieuw was
+//   points:  korte regels in gewone taal, belangrijkste eerst (hooguit 5)
+//   guide:   plek in handleiding.html met de uitleg per versie ("Meer over deze versie")
+// De tekst komt uit WIJZIGINGEN.md; die is uitgebreider.
+export const NEWS = [
+  {
+    version: '1.20.0',
+    points: [
+      'Wat op je lijst staat, valt beter op. De hoeveelheid staat rechtsonder.',
+      'Karretjes laten zien wat je vaak koopt. Goud koop je het vaakst.',
+      'Winkelen: de tegels lopen door, met de plek erboven.',
+      'Winkelen: de plek waar je nu bent, is groen.',
+      'Padvinker onthoudt op welke dagen je iets kocht, voor latere suggesties.',
+    ],
+    guide: '#nieuw',
+  },
+];
+export const NEWS_MAX = 5; // zoveel punten passen rustig op één scherm
+
+// Versies vergelijken als getallen: 1.9.0 is ouder dan 1.20.0 (als tekst zou dat andersom zijn).
+// Geeft < 0 (a ouder), 0 (gelijk) of > 0 (a nieuwer). Leeg telt als de oudste versie.
+export function compareVersions(a, b) {
+  const A = String(a || '0').split('.').map(Number), B = String(b || '0').split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((A[i] || 0) !== (B[i] || 0)) return (A[i] || 0) - (B[i] || 0);
+  return 0;
+}
+
+// Het nieuws van na versie `seen` (leeg = alles): de punten van alle gemiste versies
+// samen, nieuwste eerst, hooguit NEWS_MAX. Geeft { version, points, guide } van de
+// nieuwste versie met nieuws, of null als er niets nieuws is.
+export function newsSince(seen, news = NEWS) {
+  const missed = news.filter((n) => n.points.length && compareVersions(n.version, seen) > 0);
+  if (!missed.length) return null;
+  return { version: missed[0].version, points: missed.flatMap((n) => n.points).slice(0, NEWS_MAX), guide: missed[0].guide };
+}

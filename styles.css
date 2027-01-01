@@ -1301,7 +1301,7 @@ dialog.edit-card {
 
 /* ---------- Winkelen als tegels (1.6.5.2) ----------
    Zelfde raster en tegels als op Zoeken (.tiles/.tile): van links naar rechts, op
-   routevolgorde, per plek een blok (.shop-block). Geen wit paneel om de lijst. In het mandje:
+   routevolgorde, doorlopend over de plekken heen (.shop-flow). Geen wit paneel om de lijst. In het mandje:
    lichter, naam doorgestreept, ✓ in limoen. Lang indrukken = Wijzigen (shopRow). */
 #view-shop .panel { background: none; border: 0; box-shadow: none; padding: 0; gap: 8px; }
 #view-shop .panel-title { border: 0; padding: 0 2px; align-items: center; }
@@ -1311,8 +1311,7 @@ dialog.edit-card {
 /* "net vastgelegd": op een tegel rechtsonder naast het plaatje, zodat de tegel even hoog blijft */
 .tile .tile-note { position: absolute; right: 10px; bottom: 10px; max-width: 45%; text-align: right; line-height: 1.2; }
 .tile-note { font-size: var(--fs-small); color: var(--shop-text, var(--shop)); font-weight: 700; }
-/* Blok per plek (1.6.5.3): rustig kopje (geen tegel) met stippellijn, daaronder de
-   tegels van die plek. Een gok ziet er hetzelfde uit (1.12.0, Erwin). */
+/* Lijstje: blok per plek (1.6.5.3) met een rustig kopje, daaronder de regels van die plek. Een gok ziet er hetzelfde uit (1.12.0, Erwin). */
 .shop-blocks { display: flex; flex-direction: column; gap: 12px; }
 .shop-place {
   display: flex; align-items: center; gap: 6px; margin: 0 2px 6px;
@@ -1320,6 +1319,23 @@ dialog.edit-card {
 }
 .shop-place::after { content: ""; flex: 1; border-top: 1px dotted currentColor; opacity: .45; }
 .place-pin { font-size: 13px; line-height: 1; }
+/* Tegels lopen door over de plekken heen (v1.20.0, shopFlowEl in app.js). Boven elke tegel
+   een strookje van 20px in de extra ruimte tussen de rijen: de naam bij de eerste tegel van
+   een plek, en een lijn die over de tussenruimte doorloopt tot de laatste tegel (.last).
+   Het strookje vangt geen tikken, zodat je niet per ongeluk een product afvinkt. */
+.shop-flow { row-gap: 30px; padding-top: 22px; }
+.flow-head {
+  position: absolute; left: -3px; right: calc(-1px - var(--gap)); bottom: calc(100% + 3px); height: 20px;
+  display: flex; align-items: center; gap: 4px; pointer-events: none;
+  font-size: var(--fs-small); font-weight: 600; line-height: 20px; color: var(--shop-text, var(--shop));
+}
+.flow-head.last { right: -1px; }
+.flow-head::after { content: ""; flex: 1 1 10px; min-width: 10px; border-top: 2px solid currentColor; opacity: .4; }
+.flow-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Huidige plek (v1.20.0, Erwin; m.currentBlocks): naam wit en vet op groen, en bij tegels een
+   dikke lijn over de hele plek. Even hoog als de andere namen, dus er verspringt niets. */
+.now > .place-name { padding: 0 8px; border-radius: 10px; background: var(--shop); color: #fff; font-weight: 700; }
+.flow-head.now::after { border-top-width: 4px; opacity: 1; }
 /* Mandje: lichter, doorgestreept, ✓ in limoen met groene haak */
 #basket .shop-tile.checked:not(.selecting) { background: color-mix(in srgb, var(--card) 60%, transparent); border-color: var(--line); border-left-color: var(--cat); }
 #basket .shop-tile.checked:not(.selecting) .tile-text { text-decoration: line-through; color: var(--muted); }
@@ -1518,7 +1534,7 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
 .order-val.muted { color: var(--muted); font-style: italic; }
 .order-row .link-btn { margin-left: auto; font-size: var(--fs-small); padding: 4px 0; }
 
-/* ---------- Tegels: ✓ en sterren (v1.7.9) ---------- */
+/* ---------- Tegels: ✓ (v1.7.9) en karretjes (v1.20.0) ---------- */
 /* ✓ (staat op je lijst): altijd rechtsboven binnen de tegel, met of zonder foto, in één
    vaste kleur: het groen van Winkelen (--shop), wit vinkje en witte rand. */
 /* Alleen Lijst maken (niet de tegels in Winkelen: daar betekent ✓ afgevinkt of gekozen). */
@@ -1527,14 +1543,55 @@ body.has-bottom-bar main { padding-bottom: calc(96px + env(safe-area-inset-botto
   background: var(--shop); color: #fff; box-shadow: 0 0 0 2px var(--card);
 }
 .tile.on:not(.shop-tile) .tile-text { padding-right: 24px; }
-/* Sterren (alleen tegels op Lijst maken; starsEl in app.js): links op de bovenrand, half erboven (mag de tegel erboven een
-   beetje overlappen), zonder pilletje, met een kleine slagschaduw. Alleen verdiende sterren, geen lege.
-   left: 12px = gelijk met het begin van de naam (Erwin, v1.7.11), los van het ✓ rechts. */
-.tile-stars {
-  position: absolute; top: -9px; left: 12px; z-index: 2; pointer-events: none;
-  font-size: 14px; line-height: 16px; letter-spacing: 1px; white-space: nowrap; color: #f5b301;
-  filter: drop-shadow(0 1px 1px rgb(0 0 0 / .45));
+/* Hoeveel-pil (en "in je mandje") op Lijst maken rechtsonder (v1.20.0, Erwin): zo kun je
+   beter op de foto tikken. Strak in de hoek (4px). Links blijft een flink stuk foto vrij; langere tekst krijgt "…".
+   Iets smaller van binnen, zodat "500 gram" ook op een telefoon van 360px past.
+   In Winkelen blijft de pil links, want daar staat rechts "net vastgelegd". */
+.tile:not(.shop-tile) .qty-pill { left: auto; right: 4px; bottom: 4px; max-width: calc(100% - 38px); padding-left: 8px; padding-right: 8px; }
+/* "in je mandje" moet altijd helemaal leesbaar zijn en mag dus verder over de foto. */
+.tile:not(.shop-tile) .basket-pill { max-width: calc(100% - 14px); }
+/* Gekozen tegel op Lijst maken (v1.20.0, Erwin: duidelijker zien wat op je lijst staat):
+   sterkere tint in de schermkleur en een dikke rand. De rand is een schaduw naar binnen,
+   geen border: zo verspringt er niets als je de tegel aantikt.
+   Niet in Winkelen (.shop-tile): daar betekent .on afgevinkt of gekozen. */
+.tile.on:not(.shop-tile) {
+  --tile-bg: color-mix(in srgb, var(--cat) 35%, var(--card));
+  box-shadow: inset 0 0 0 2px var(--cat);
 }
+/* Met de muis erop: rand houden, met dezelfde schaduw als de andere tegels. */
+@media (hover: hover) {
+  .tile.on:not(.shop-tile):hover { box-shadow: inset 0 0 0 2px var(--cat), 0 6px 14px rgb(0 0 0 / .16); }
+}
+/* Karretjes (alleen tegels op Lijst maken; cartsEl in app.js): hoe vaak je iets koopt. Ze
+   liggen over de bovenrand van de tegel (Erwin), met een kleine slagschaduw: wit, en zwart in de donkere weergave (wit maakt ze daar wazig). De hoogte
+   (-7px) is zo gekozen dat de wielen net onder de dikke rand van een gekozen tegel uitkomen;
+   hoger vallen ze daarin weg. 15px breed: de kleinste maat die herkenbaar blijft.
+   Begint bij het begin van de naam, los van het ✓ rechts.
+   --cart = kleur van de mand, --cart-line = lijnen en wielen. */
+.tile-carts {
+  position: absolute; top: -7px; left: 10px; z-index: 2; display: flex; gap: 1px; pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(255 255 255 / .95)) drop-shadow(0 2px 2px rgb(255 255 255 / .7));
+  --cart: var(--card); --cart-line: #7d7d85; /* 1: zonder kleur */
+}
+/* Ruimte voor de karretjes: 12px tussen de rijen (was 8px) en iets boven de eerste rij, zodat ze
+   niet over de tegel erboven, de titel of de zoekbalk vallen. */
+.search-main .tiles { row-gap: 12px; padding-top: 4px; }
+.carts-2 { --cart: #d98a4b; --cart-line: #7a4016; } /* brons */
+.carts-3 { --cart: #c9d0d8; --cart-line: #4f5a66; } /* zilver */
+.carts-4 { --cart: #ffc928; --cart-line: #855600; } /* goud */
+/* Donkere weergave: lichte lijnen, anders valt het karretje weg tegen de achtergrond */
+@media (prefers-color-scheme: dark) {
+  .tile-carts { --cart-line: #b9b9c2; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .65)) drop-shadow(0 2px 2px rgb(0 0 0 / .3)); }
+  .carts-2 { --cart-line: #f0b184; }
+  .carts-3 { --cart: #aeb8c3; --cart-line: #eef2f6; }
+  .carts-4 { --cart-line: #ffe9a6; }
+}
+.tile-carts svg { display: block; width: 15px; height: 13px; overflow: visible; fill: var(--cart-line); }
+.cart-body, .cart-bar { stroke: var(--cart-line); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.cart-body { fill: var(--cart); }
+.cart-bar { fill: none; }
+.cart-shine { fill: #fff; opacity: .85; }
+.cart-star { fill: #fff; stroke: var(--cart-line); stroke-width: .7; }
 /* Foto of gidsplaatje in een tegel: tik = groot (openTilePhoto in app.js) */
 .tile-photo { cursor: zoom-in; }
 /* Wit in een eigen foto neemt de kleur van de tegel of regel aan (ook als die getint is).
@@ -1577,7 +1634,11 @@ dialog.fullpage > * { width: 100%; max-width: 480px; }
 .fp-dots span.done { background: color-mix(in srgb, var(--brand-text) 45%, var(--card)); }
 .fp-dots span.on { width: 22px; border-radius: 4px; background: var(--brand-text); }
 .fp-skip { border: 0; background: none; padding: 8px 4px; color: var(--muted); font-size: var(--fs-small); font-weight: 600; }
-.fp-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 16px 4px; overflow-y: auto; }
+.fp-body { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 16px 4px; overflow-y: auto; }
+/* In het midden via margin, niet via justify-content: center. Dat laatste snijdt op een klein
+   scherm de bovenkant af, en daar kun je dan niet naartoe scrollen. */
+.fp-body > :first-child { margin-top: auto; }
+.fp-body > :last-child { margin-bottom: auto; }
 .fp-art { display: flex; justify-content: center; margin-bottom: 8px; }
 .fp-art svg, .fp-art img { width: min(60vw, 220px); height: auto; max-height: 30dvh; }
 .fp-title { margin: 0; font-size: 26px; line-height: 1.2; color: var(--text); }
@@ -1588,6 +1649,7 @@ dialog.fullpage > * { width: 100%; max-width: 480px; }
 .fp-secondary { padding: 10px; }
 .fp-footer { padding: 6px; color: var(--muted); font-size: var(--fs-small); font-weight: 400; }
 .fp-art .fp-logo { width: 88px; height: 88px; border-radius: 20px; }
+@media (max-height: 700px) { .fp-art .fp-logo { width: 48px; height: 48px; border-radius: 11px; } } /* kleine telefoon: ruimte voor de tekst */
 .app-version .link-btn.guide-link { padding: 4px 2px; font-size: var(--fs-small); }
 
 /* ---------- Introductie (js/intro.js, 1.12.0) ---------- */

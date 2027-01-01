@@ -23,5 +23,5 @@ test('storageLabel: gezin nog onbekend', () => {
 test('privacyParagraphs: rol + naam, of alleen de rol', () => {
   assert.match(privacyParagraphs('Erwin Wester').join(' '), /De beheerder van Padvinker \(Erwin Wester\) kan technisch wel alles inzien/);
   assert.match(privacyParagraphs(null).join(' '), /De beheerder van Padvinker kan technisch/);
-  assert.equal(privacyParagraphs('X').length, 3);
+  assert.equal(privacyParagraphs('X').length, 4);
 });

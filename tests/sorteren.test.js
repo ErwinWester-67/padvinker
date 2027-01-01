@@ -94,15 +94,36 @@ test('routefix: plek gaat voor geleerde volgorde; gok volgt de plek; procent en 
   assert.equal(m.clearLearnedOne(s, st.id, crispy.id, 4), false);
 });
 
-test('buyStars: rond het gemiddelde (gemiddeld 6×: 1–4 ★, 5–9 ★★, 10+ ★★★)', () => {
-  const stars = [0, 1, 4, 5, 9, 10, 30].map((n) => m.buyStars(n, 6));
-  assert.deepEqual(stars, [0, 1, 1, 2, 2, 3, 3]);
-  assert.equal(m.buyStars(3, 0), 0);
+// Karretjes: state met één product per aantal keer gekocht; geeft het aantal karretjes per product.
+function carts(counts) {
   const s = m.newState();
-  const a = m.addProduct(s, { name: 'A', cat: 'anders' });
-  const b = m.addProduct(s, { name: 'B', cat: 'anders' });
-  m.addProduct(s, { name: 'C', cat: 'anders' }); // nooit gekocht: telt niet mee
-  m.updateProduct(s, a.id, { useCount: 2 });
-  m.updateProduct(s, b.id, { useCount: 10 });
-  assert.equal(m.boughtAverage(s), 6);
+  counts.forEach((useCount, i) => { s.products[i] = { id: String(i), name: `P${i}`, useCount, updatedAt: 1 }; });
+  const ranks = m.buyRanks(s);
+  return counts.map((n) => m.buyCarts(n, ranks));
+}
+test('karretjes: rangschikking 10% goud, 30% zilver, 60% brons', () => {
+  assert.deepEqual(carts([100, 90, 80, 70, 60, 50, 40, 30, 20, 10]), [4, 3, 3, 2, 2, 2, 1, 1, 1, 1]);
+  assert.deepEqual(carts([0, 5]), [0, 1]); // nooit gekocht telt niet mee
+  assert.deepEqual(carts([]), []);
+});
+test('karretjes: één keer gekocht is altijd één karretje', () => {
+  assert.deepEqual(carts(Array(20).fill(1)), Array(20).fill(1));
+  assert.deepEqual(carts([9, ...Array(19).fill(1)]), [4, ...Array(19).fill(1)]);
+});
+test('karretjes: even vaak gekocht is evenveel karretjes', () => {
+  assert.deepEqual(carts(Array(20).fill(7)), Array(20).fill(1)); // niemand springt eruit
+  // Drie keer 50 past niet in de top 10% (1 van 10), wel in de top 30%.
+  assert.deepEqual(carts([50, 50, 50, 9, 8, 7, 6, 5, 4, 3]), [3, 3, 3, 2, 2, 2, 1, 1, 1, 1]);
+});
+test('karretjes: goud pas vanaf 10 gekochte producten', () => {
+  assert.equal(carts([99, 8, 7, 6, 5, 4, 3, 2, 1])[0], 3);
+  assert.equal(carts([99])[0], 1);
+});
+test('karretjes: ook na een jaar boodschappen hooguit 10% goud en 30% zilver of goud', () => {
+  // 300 producten, van bijna elke week tot een paar keer per jaar.
+  const got = carts(Array.from({ length: 300 }, (_, i) => 1 + Math.floor(50 * (i / 300) ** 2)));
+  const share = (n) => got.filter((c) => c >= n).length / got.length;
+  assert.ok(share(4) > 0 && share(4) <= 0.1);
+  assert.ok(share(3) <= 0.3 && share(2) <= 0.6);
+  assert.equal(Math.min(...got), 1);
 });
