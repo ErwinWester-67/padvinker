@@ -20,7 +20,7 @@
 // Waarom niet gewoon parseLine uit import.js? Een boodschappenlijst en een recept
 // zien er anders uit: breuken, keukenmaten en bijzinnen ("geschild en in blokjes").
 // parseLine blijft zoals hij is, zodat Lijst plakken niet verandert.
-import { capFirst, norm, compact, findProductByName, findProductByWords, findGidsProduct, addGidsProduct, addProduct, addLoose, findLoose, updateRecipeItem } from './model.js';
+import { capFirst, norm, compact, findProductByName, findProductByWords, findGidsProduct, addGidsProduct, addProduct, addLoose, findLoose, updateRecipeItem, wordKey } from './model.js';
 import { cleanLine } from './import.js';
 import { GLYPHS, toNumber, showNumber, sumQty } from './qty.js';
 import { catalogMatch, autoCat } from './catalog.js';
@@ -488,6 +488,13 @@ export function groupRows(rows, ticked = (r) => r.on) {
     else groups.set(k, { rows: [r] });
   }
   return [...groups.values()].map((g) => ({ ...g, qty: sumQty(g.rows.map((r) => r.item.qty)) }));
+}
+
+// Aantal ingrediënten op een tegel: hetzelfde product telt één keer, ook bij enkelvoud en
+// meervoud (wordKey: banaan = bananen). Zonder opzoeken in de Productgids: dat duurt te lang om
+// voor elke tegel te doen. Het receptvenster telt de regels die het toch al heeft opgezocht.
+export function countIngredients(state, recipe) {
+  return new Set(recipe.items.map((i, k) => (i.doubt ? k : wordKey(state.products[i.productId]?.name || i.name)))).size;
 }
 
 // Vinkje onthouden voor de volgende keer. Bij "in huis" niet: aantikken betekent daar

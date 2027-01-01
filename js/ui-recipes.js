@@ -13,7 +13,7 @@
 //   recipes.hits(tekst)       recepten die bij de zoektekst passen ('' = alle)
 //   recipes.tiles(tekst)      de tegels voor Lijst maken
 import * as m from './model.js';
-import { parseRecipe, parseIngredient, toRecipe, recipeRows, groupRows, rememberTick, productFor } from './recipe.js';
+import { parseRecipe, parseIngredient, toRecipe, recipeRows, groupRows, countIngredients, rememberTick, productFor } from './recipe.js';
 import { searchKnown, candidates } from './match.js';
 import { ask, askSave, tell } from './ask.js';
 
@@ -330,7 +330,7 @@ export function initRecipes({ getState, changed, save, showToast }) {
     const groups = groupRows(rows, onList ? (x) => x.picked : (x) => x.on);
     const n = new Set(rows.filter((x) => x.on).map((x) => x.key || x.index)).size;
     show('recipe', r.name, [
-      el('p', { class: 'recipe-info' }, [r.persons ? `${r.persons} personen` : '', countItems(countOf(r))].filter(Boolean).join(' · '),
+      el('p', { class: 'recipe-info' }, [r.persons ? `${r.persons} personen` : '', countItems(new Set(rows.map((x) => x.key || x.index)).size)].filter(Boolean).join(' · '),
         r.url ? [' · ', el('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer' }, 'Naar het recept')] : null),
       el('p', { class: 'hint' }, onList ? 'Dit recept staat op je lijst. Met een vinkje zet je een ingrediënt erop of eraf.' : 'Wat aangevinkt is, komt op je lijst.'),
       el('ul', { class: 'recipe-rows' }, groups.map((g) => (onList
@@ -341,12 +341,14 @@ export function initRecipes({ getState, changed, save, showToast }) {
           draft = structuredClone(r); skipped = []; ticks = new Map(); panel = null;
           start = snapshot();
           showCheck();
-        }, 'link-btn'),
-        btn('Verwijderen', () => {
+        }),
+        btn('Verwijderen', async () => {
+          // Eerst vragen, zoals overal bij weghalen: rode knop, en de focus op Annuleren.
+          if (!(await ask({ title: `${r.name} verwijderen?`, text: 'Het recept gaat weg. Wat al op je lijst staat, blijft staan.', yes: 'Recept verwijderen', danger: true }))) return;
           m.deleteRecipe(getState(), id);
           close(); changed();
           showToast(`${r.name} verwijderd. Je lijst verandert niet.`, 'Terugzetten', () => { m.restoreRecipe(getState(), id); changed(); });
-        }, 'link-btn danger-link')),
+        }, 'danger-btn')),
     ], [onList ? btn('Van mijn lijst halen', () => {
       const undo = m.takeRecipeOff(getState(), id);
       close(); changed();
@@ -355,10 +357,6 @@ export function initRecipes({ getState, changed, save, showToast }) {
     }) : btn(`Op mijn lijst (${n})`, () => { close(); putOn(r, rows.filter((x) => x.on).map((x) => x.index)); }, 'primary')]);
   }
 
-  // Aantal ingrediënten: hetzelfde product telt één keer. Zonder opzoeken in de Productgids,
-  // want dit gebeurt bij elke tegel opnieuw.
-  const countOf = (r) => new Set(r.items.map((i, k) => (i.doubt ? k : i.productId || m.compact(i.name)))).size;
-
   // ---------- Tegels ----------
   const hits = (text = '') => {
     const all = m.allRecipes(getState());
@@ -366,10 +364,10 @@ export function initRecipes({ getState, changed, save, showToast }) {
   };
   function tile(r) {
     const on = m.recipeOnList(getState(), r.id);
-    return el('button', { type: 'button', class: on ? 'tile recipe-tile on' : 'tile recipe-tile', onclick: () => showRecipe(r.id), 'aria-label': `Recept ${r.name}, ${countItems(countOf(r))}${on ? ', staat op je lijst' : ''}` },
+    return el('button', { type: 'button', class: on ? 'tile recipe-tile on' : 'tile recipe-tile', onclick: () => showRecipe(r.id), 'aria-label': `Recept ${r.name}, ${countItems(countIngredients(getState(), r))}${on ? ', staat op je lijst' : ''}` },
       el('span', { class: 'tile-text' }, r.name),
       on ? el('span', { class: 'tile-check', 'aria-hidden': 'true' }, '✓') : null,
-      el('span', { class: 'recipe-count' }, countItems(countOf(r))));
+      el('span', { class: 'recipe-count' }, countItems(countIngredients(getState(), r))));
   }
   function tiles(text = '') {
     const found = hits(text);

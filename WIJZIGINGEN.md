@@ -7,6 +7,11 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.21.2 (1 januari 2027)
+
+- Recepten: Wijzigen en Verwijderen zijn nu duidelijke knoppen, en bij Verwijderen vraagt Padvinker het eerst.
+- Opgelost: het aantal ingrediënten telde hetzelfde product soms dubbel (bananen en banaan).
+
 ## 1.21.1 (1 januari 2027)
 
 - Dubbele producten: bij Wijzigen → Meer kun je twee producten samenvoegen. Hoeveelheden op de lijst tellen op, recepten gaan mee, en Terugzetten kan.

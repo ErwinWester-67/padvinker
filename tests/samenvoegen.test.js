@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as m from '../js/model.js';
-import { parseRecipe, parseIngredient, toRecipe, recipeRows, groupRows, productFor } from '../js/recipe.js';
+import { parseRecipe, parseIngredient, toRecipe, recipeRows, groupRows, countIngredients, productFor } from '../js/recipe.js';
 
 // Zelfgeschreven recept in de opbouw van een recept-app, met een deel "Description" erin.
 const TAART = `<html><body><h1>Fruittaart</h1><h3>Ingredients</h3>
@@ -132,4 +132,14 @@ test('voorstellen bij Samenvoegen: dezelfde woorden eerst, zonder het product ze
   const names = m.similarProducts(s, a.id).map((p) => p.name);
   assert.equal(names[0], 'Kruimige aardappelen');
   assert.ok(!names.includes('Melk') && !names.includes('Aardappels kruimig') && names.includes('Aardappelen'));
+});
+
+test('aantal ingrediënten: bananen en banaan zijn één, ook voor het op je lijst stond', () => {
+  const s = m.newState();
+  const r = m.saveRecipe(s, toRecipe(parseRecipe(TAART), s));
+  assert.equal(countIngredients(s, r), 2); // bananen, boter
+  productFor(s, r.id, 0); // alleen de eerste regel is al aan een eigen product gekoppeld
+  assert.equal(countIngredients(s, s.recipes[r.id]), 2);
+  // Twijfelgevallen tellen elk apart, ook met dezelfde naam.
+  assert.equal(countIngredients(s, { items: [{ name: 'Paprika', doubt: true }, { name: 'Paprika', doubt: true }] }), 2);
 });
