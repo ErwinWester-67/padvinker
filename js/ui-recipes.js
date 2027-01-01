@@ -32,6 +32,15 @@ function el(tag, attrs = {}, ...children) {
 const btn = (text, onclick, cls = '') => el('button', { type: 'button', class: cls, onclick }, text);
 const countItems = (n) => `${n} ${n === 1 ? 'ingrediënt' : 'ingrediënten'}`;
 const X = '✕\uFE0E';
+// Knop met een woord én een icoon: op een smal scherm zie je het icoon, anders het woord (styles.css).
+const iconBtn = (word, icon, onclick, cls = '') => el('button', { type: 'button', class: cls, title: word, 'aria-label': word, onclick },
+  el('span', { class: 'btn-word' }, word), el('span', { class: 'btn-icon', 'aria-hidden': 'true' }, icon));
+// Prullenbak, dezelfde als in het venster Wijzigen (#product-delete in index.html).
+function trashIcon() {
+  const t = document.createElement('template');
+  t.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+  return t.content.firstChild;
+}
 
 export function initRecipes({ getState, changed, save, showToast }) {
   // draft    het recept bij nakijken: { id (bij wijzigen), name, url, persons, items }
@@ -44,10 +53,11 @@ export function initRecipes({ getState, changed, save, showToast }) {
   const title = el('h2', { id: 'recipe-title' });
   const body = el('div', { class: 'dialog-form-body recipe-body' });
   const actions = el('div', { class: 'dialog-actions wrap recipe-actions' });
+  const tools = el('div', { class: 'recipe-tools' }); // knoppen onder de titel, alleen bij een bewaard recept
   const dlg = el('dialog', { id: 'recipe-dialog', 'aria-labelledby': 'recipe-title' },
     el('div', { class: 'dialog-form' },
       el('div', { class: 'qty-head' }, title, el('button', { type: 'button', class: 'qty-x close-x', 'aria-label': 'Sluiten', onclick: () => leave() }, X)),
-      body, actions));
+      tools, body, actions));
   document.body.append(dlg);
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); leave(); });
   // Ernaast tikken = sluiten; de tik moet er ook begonnen zijn (tekst selecteren telt niet).
@@ -66,12 +76,16 @@ export function initRecipes({ getState, changed, save, showToast }) {
     }
     close();
   }
-  function show(next, heading, parts, buttons) {
+  // buttons: onderaan (plakken, nakijken). toolBtns: onder de titel (bewaard recept); scrolt niet mee.
+  function show(next, heading, parts, buttons, toolBtns = []) {
     const same = view === next, top = dlg.scrollTop, bodyTop = body.scrollTop;
     view = next;
     title.textContent = heading;
     body.replaceChildren(...parts.flat().filter(Boolean));
     actions.replaceChildren(...buttons.filter(Boolean));
+    actions.hidden = !buttons.length;
+    tools.replaceChildren(...toolBtns);
+    tools.hidden = !toolBtns.length;
     if (!dlg.open) dlg.showModal();
     // Zelfde scherm opnieuw getekend (vinkje, keuze): blijf staan waar je was.
     dlg.scrollTop = same ? top : 0;
@@ -336,25 +350,25 @@ export function initRecipes({ getState, changed, save, showToast }) {
       el('ul', { class: 'recipe-rows' }, groups.map((g) => (onList
         ? rowEl(g, { checked: !!g.rows[0].picked, disabled: !!g.rows[0].picked?.checked, onTick: (on) => tickOnList(g.rows, on) })
         : rowEl(g, { checked: g.rows[0].on, onTick: (on) => tickLater(g.rows, on) })))),
+    ], [], [onList ? btn('Van mijn lijst halen', () => {
+      const undo = m.takeRecipeOff(getState(), id);
+      close(); changed();
+      if (!undo.before.length) { showToast('Alles van dit recept ligt al in je mandje.'); return; }
+      showToast(`${r.name} van je lijst gehaald.`, 'Terugzetten', () => { m.undoRecipeList(getState(), undo); changed(); });
+    }) : btn(`Op mijn lijst (${n})`, () => { close(); putOn(r, rows.filter((x) => x.on).map((x) => x.index)); }, 'primary'),
       el('div', { class: 'recipe-manage' },
-        btn('Wijzigen', () => {
+        iconBtn('Wijzigen', '✎\uFE0E', () => {
           draft = structuredClone(r); skipped = []; ticks = new Map(); panel = null;
           start = snapshot();
           showCheck();
         }),
-        btn('Verwijderen', async () => {
+        iconBtn('Verwijderen', trashIcon(), async () => {
           // Eerst vragen, zoals overal bij weghalen: rode knop, en de focus op Annuleren.
           if (!(await ask({ title: `${r.name} verwijderen?`, text: 'Het recept gaat weg. Wat al op je lijst staat, blijft staan.', yes: 'Recept verwijderen', danger: true }))) return;
           m.deleteRecipe(getState(), id);
           close(); changed();
           showToast(`${r.name} verwijderd. Je lijst verandert niet.`, 'Terugzetten', () => { m.restoreRecipe(getState(), id); changed(); });
-        }, 'danger-btn')),
-    ], [onList ? btn('Van mijn lijst halen', () => {
-      const undo = m.takeRecipeOff(getState(), id);
-      close(); changed();
-      if (!undo.before.length) { showToast('Alles van dit recept ligt al in je mandje.'); return; }
-      showToast(`${r.name} van je lijst gehaald.`, 'Terugzetten', () => { m.undoRecipeList(getState(), undo); changed(); });
-    }) : btn(`Op mijn lijst (${n})`, () => { close(); putOn(r, rows.filter((x) => x.on).map((x) => x.index)); }, 'primary')]);
+        }, 'danger-btn'))]);
   }
 
   // ---------- Tegels ----------

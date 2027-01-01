@@ -1771,11 +1771,20 @@ button.part-name { padding: 0; text-align: left; font-size: inherit; }
 .recipe-panel p { margin: 0 0 6px; }
 .recipe-panel input { width: 100%; box-sizing: border-box; }
 .recipe-panel .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.recipe-panel-more, .recipe-manage { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
-.recipe-manage button, .recipe-panel-more button { font-size: var(--fs-body); min-height: 44px; }
-/* Wijzigen en Verwijderen in het receptvenster: twee knoppen. Op een telefoon even breed. */
-.recipe-manage { justify-content: flex-start; gap: 8px; }
-@media (max-width: 480px) { .recipe-manage button { flex: 1 1 0; } }
+.recipe-panel-more { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.recipe-tools button, .recipe-panel-more button { font-size: var(--fs-body); min-height: 44px; }
+/* Bewaard recept: links op of van de lijst, rechts Wijzigen en Verwijderen (Erwin, v1.21.9).
+   Op een telefoon passen de woorden niet op één regel: daar zijn de twee rechts iconen. */
+.recipe-tools { flex: none; display: flex; justify-content: space-between; gap: 8px; }
+.recipe-tools[hidden], .recipe-actions[hidden] { display: none; }
+.recipe-manage { display: flex; gap: 8px; }
+.recipe-manage .danger-btn { align-self: auto; }
+.btn-icon { display: none; }
+@media (max-width: 480px) {
+  .recipe-manage .btn-word { display: none; }
+  .recipe-manage .btn-icon { display: grid; place-items: center; font-size: 20px; line-height: 1; }
+  .recipe-manage button { width: 46px; padding: 0; display: grid; place-items: center; }
+}
 @media (prefers-color-scheme: dark) { .recipe-manage .danger-btn { border-color: #8a3b36; color: #f2a19b; } }
 .recipe-add { display: flex; gap: 8px; }
 .recipe-add input { flex: 1; min-width: 0; }

@@ -7,6 +7,10 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.21.9 (2 januari 2027)
+
+- Recept: de knoppen staan nu bovenaan, onder de titel. Links Op mijn lijst of Van mijn lijst halen, rechts Wijzigen en Verwijderen (op een telefoon ✎ en een prullenbakje). Ze blijven staan als je scrolt.
+
 ## 1.21.8 (2 januari 2027)
 
 - Hoeveel gaat alleen nog over de hoeveelheid: de knoppen Wijzigen… en Van de lijst zijn weg. Van de lijst halen doe je met ✕ in het lijstje, of door nog eens op de tegel te tikken.
