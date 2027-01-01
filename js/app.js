@@ -1431,12 +1431,16 @@ function renderRail(counts) {
     h('span', { class: 'rail-label' }, label),
     k ? h('span', { class: 'rail-n' }, String(k)) : null);
   };
-  // Tijdens zoeken alleen groepen met treffers (lege groepen verwarren).
-  // Recepten: geen groep producten, dus een eigen knop met het aantal passende recepten.
+  // Recepten: geen groep producten, dus een eigen knop, los boven Alles (v1.21.3), met het aantal
+  // passende recepten. Past er geen, dan blijft hij staan zodat de strook niet verspringt tijdens
+  // het typen. aria-disabled en niet disabled: dan houdt onpointerdown het toetsenbord open.
   const found = n ? recipes.hits(query()).length : 0;
-  const rec = !n || found ? btn(RECIPES, 'Recepten', null) : null;
-  if (rec && found) rec.append(h('span', { class: 'rail-n' }, String(found)));
-  $('#group-rail').replaceChildren(btn(null, 'Alles', null), ...(rec ? [rec] : []),
+  const rec = btn(RECIPES, 'Recepten', null);
+  rec.classList.add('rail-recipes');
+  if (found) rec.append(h('span', { class: 'rail-n' }, String(found)));
+  if (n && !found) { rec.setAttribute('aria-disabled', 'true'); rec.addEventListener('click', (e) => e.stopImmediatePropagation(), true); }
+  // Tijdens zoeken alleen groepen met treffers (lege groepen verwarren).
+  $('#group-rail').replaceChildren(rec, btn(null, 'Alles', null),
     ...Object.entries(GROUPS).filter(([id]) => !n || n.get(id) > 0).map(([id, g]) => btn(id, g.short, g.color)));
 }
 

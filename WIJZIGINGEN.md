@@ -7,6 +7,13 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.21.3 (1 januari 2027)
+
+- Lijst maken: Recepten staat nu los bovenaan, boven Alles. De knop blijft ook tijdens het zoeken staan.
+- Lijstje: bij een lange naam staat het ✕ op de eerste regel, op de telefoon en op de pc.
+- Donkere modus: de lijntjes van het lijstje en van Winkelen als lijst zijn beter te zien.
+- Opgelost: de naam "Recepten" brak links af op de iPhone, en de tekst in het lijstje liep van de lijntjes af.
+
 ## 1.21.2 (1 januari 2027)
 
 - Recepten: Wijzigen en Verwijderen zijn nu duidelijke knoppen, en bij Verwijderen vraagt Padvinker het eerst.

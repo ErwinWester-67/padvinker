@@ -38,7 +38,7 @@ body[data-view="compose"] { --tint: var(--tint-compose); }
    Winkelen in groen. Het lijnpapier (--ruling, --margin-line) zit op de minilijst.
    Een vaste laag achter alles; panelen blijven er ondoorzichtig bovenop. */
 :root { --ruling: #e4d7e7; --margin-line: #f1b9c6; }
-@media (prefers-color-scheme: dark) { :root { --ruling: #2a2230; --margin-line: #4d2b35; } }
+@media (prefers-color-scheme: dark) { :root { --ruling: #4d4156; --margin-line: #7d4457; } }
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
 body[data-view="compose"]::before, body[data-view="shop"]::before {
   -webkit-mask: url("icons/bg-boodschappen.svg") 0 0 / 360px 360px repeat;
@@ -816,14 +816,23 @@ body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
 }
 .group-rail::-webkit-scrollbar { display: none; }
 .rail-btn {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px 4px;
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 0 4px;
   border: 1px solid transparent; border-left: 4px solid transparent; border-radius: 10px; background: none;
   color: var(--text); font: inherit; font-size: 11px; line-height: 1.15; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 .rail-btn.on { background: var(--card); border-color: var(--line); border-left-color: var(--cat, var(--brand)); font-weight: 700; box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
 .rail-icon { display: block; width: 38px; height: 38px; }
 .rail-icon svg { width: 100%; height: 100%; }
-.rail-label { max-width: 58px; overflow-wrap: anywhere; text-align: center; }
+.rail-label { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+/* Gekozen = vet, dus breder: op de iPhone brak "Recepten" af (v1.21.3). Daarom geen ruimte opzij
+   in .rail-btn, en staan vette letters iets dichter op elkaar. */
+.rail-btn.on .rail-label { letter-spacing: -.2px; }
+/* Recepten staat los boven de groepen: een recept is geen productgroep (v1.21.3, Erwin). */
+.rail-recipes { margin-bottom: 15px; }
+.rail-recipes::after { content: ""; position: absolute; left: 4px; right: 8px; bottom: -11px; border-top: 1px solid var(--muted); opacity: .45; }
+/* Geen recept bij de zoektekst: de knop blijft staan (anders verspringt de strook), maar lichter. */
+.rail-recipes[aria-disabled="true"] { cursor: default; }
+.rail-recipes[aria-disabled="true"] > span { opacity: .35; }
 .rail-n {
   position: absolute; top: 1px; right: 1px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
   background: var(--brand); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
@@ -932,11 +941,14 @@ body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
 .mini-name { flex: 1; min-width: 0; overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; }
 /* Hooguit 40% van de regel, daarna "…": anders drukt een lange hoeveelheid de naam weg.
    Een tik op de regel opent het venster met de volledige tekst. */
-.mini-qty { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-small); color: var(--muted); }
-/* Regel + ✕ naast elkaar; ✕ altijd zichtbaar, met een tikvlak van 36px breed. */
+.mini-qty { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-small); color: var(--muted);
+  line-height: 20px; } /* lager dan de regel van 28px: anders wordt de rij hoger en loopt de tekst van de lijntjes af */
+/* Regel + ✕ naast elkaar; ✕ altijd zichtbaar, met een tikvlak van 36px breed en zo hoog als de rij.
+   Bij een lange naam staat het ✕ op de eerste regel, naast de hoeveelheid (v1.21.3, Erwin). */
 .mini-li { display: flex; align-items: stretch; }
 .mini-li .mini-row { flex: 1; min-width: 0; padding-right: 2px; }
 .mini-x {
+  display: flex; align-items: flex-start; justify-content: center;
   flex: none; width: 36px; min-height: 28px; padding: 0; border: 0; background: none; cursor: pointer;
   font: inherit; font-size: 13px; line-height: 28px; color: var(--muted); opacity: .75;
 }
