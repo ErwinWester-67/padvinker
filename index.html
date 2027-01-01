@@ -68,12 +68,14 @@
           </div>
           <!-- Boven de tegels, in het tegelpaneel zelf (v1.21.4): verschijnt of verdwijnt hier iets,
                dan blijven de strook links en het lijstje staan. Plakt onder het zoekveld bij scrollen.
-               Leeg veld: "Vaak gekocht". Anders de categoriebalk: "Treffers in:" met de categorieën
-               van de gekozen groep of de treffers; past het niet, dan opzij vegen (renderFilterChips). -->
+               Leeg veld: "Vaak gekocht". Zoeken: "23 treffers". Een gekozen groep: zijn categorieën
+               (past het niet, dan opzij vegen; renderFilterChips), of de naam als er maar één is. -->
           <div class="panel-top">
           <div id="band-row" class="band-row">
             <h2 class="home-title" id="often-title">Vaak gekocht</h2>
             <div id="filter-chips" class="filter-chips" role="group" aria-label="Categorieën"></div>
+            <!-- "Toon alles": de gekozen groep verbergt treffers in andere groepen (renderSearch in app.js) -->
+            <button id="all-btn" type="button" class="pill-sm all-btn" hidden>Toon alles</button>
             <!-- "Meer tonen (n)", rechts naast de titel of de categorieën (setMore in app.js) -->
             <button id="more-btn" type="button" class="pill-sm more-btn" hidden></button>
           </div>

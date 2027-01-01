@@ -1363,9 +1363,9 @@ const tiles = (list, on) => h('div', { class: 'tiles' }, ...rankedTiles(list, on
 
 
 
-// Categoriebalk: altijd één regel, "Treffers in:" staat er altijd (ook zonder chips),
-// zodat de tegels eronder nooit verspringen. "Alles 9 | Groente en fruit 6 | …" alleen
-// bij 2+ categorieën. Past het niet, dan veeg je opzij; de rand vervaagt aan de kant
+// Categoriebalk: alleen bij een gekozen groep zonder zoektekst, met 2+ categorieën: "Alles 54 |
+// Brood en bakkerij 42 | …". Anders staat op dezelfde regel een titel (#often-title), zodat de
+// tegels eronder nooit verspringen. Tijdens zoeken filter je met de groepen links (v1.21.5). Past het niet, dan veeg je opzij; de rand vervaagt aan de kant
 // waar nog chips staan (updateBandFade). Een gekozen chip schuift in beeld.
 function renderFilterChips(cats, total) {
   const box = $('#filter-chips');
@@ -1376,8 +1376,7 @@ function renderFilterChips(cats, total) {
     onpointerdown: (e) => e.preventDefault(),
     onclick: () => { filterCat = id; renderSearch(); showBandChip(); },
   }, label, h('span', { class: 'chip-n' }, String(n)));
-  box.replaceChildren(h('span', { class: 'filter-label' }, 'Treffers in:'),
-    ...(cats.length < 2 ? [] : [chip(null, 'Alles', total), ...cats.map((c) => chip(c.id, category(c.id).name, c.n))]));
+  box.replaceChildren(...(cats.length < 2 ? [] : [chip(null, 'Alles', total), ...cats.map((c) => chip(c.id, category(c.id).name, c.n))]));
   updateBandFade();
 }
 // Gekozen chip helemaal in beeld schuiven (alleen opzij; de pagina scrolt niet mee).
@@ -1458,7 +1457,7 @@ const liveProductCount = () => Object.values(state.products).filter((p) => !p.de
 const HOME_KEY = '|home|';
 // Knop "Meer tonen (n)" (#more-btn, naast de categorieën). n = aantal dat nog verborgen is,
 // 0 = knop weg. key = wat showAllFor wordt na een tik (dan staat alles er).
-// Op een smal scherm verbergt styles.css het woord "tonen" (.more-long).
+// Op een smal scherm verbergt styles.css het woord "tonen" (.more-long); zo ook "treffers" in de titel.
 let moreKey = null;
 function setMore(n, key) {
   moreKey = key;
@@ -1470,6 +1469,8 @@ function setMore(n, key) {
 }
 $('#more-btn').addEventListener('pointerdown', (e) => e.preventDefault()); // toetsenbord blijft open
 $('#more-btn').addEventListener('click', () => { showAllFor = moreKey; renderSearch(); });
+$('#all-btn').addEventListener('pointerdown', (e) => e.preventDefault()); // toetsenbord blijft open
+$('#all-btn').addEventListener('click', () => { filterGroup = null; filterCat = null; renderSearch(); });
 function renderHome(on) {
   const bought = m.boughtProducts(state);
   const names = new Set(bought.map((p) => m.norm(p.name)));
@@ -1511,13 +1512,12 @@ function renderSearch() {
     // Rustigere UI (1.11.0, Erwins keuze): bij een leeg zoekveld geen categoriebalk.
     // Hij komt terug zodra je typt of een groep kiest (zie hieronder).
     $('#band-row').hidden = false; $('#often-title').hidden = false;
-    $('#filter-chips').hidden = true;
+    $('#filter-chips').hidden = true; $('#all-btn').hidden = true;
     renderHome(on);
     return;
   }
   $('#search-home').hidden = true; $('#search-hits').hidden = false;
-  $('#band-row').hidden = false; $('#often-title').hidden = true;
-  $('#filter-chips').hidden = false; // categoriebalk weer tonen (verborgen bij leeg veld)
+  $('#band-row').hidden = false;
   // Treffers: getypt (searchAll) of alles uit de gekozen groep (inGroup).
   const all = r || inGroup(state, filterGroup);
   const groupCounts = r ? countGroups([...r.own, ...r.catalog]) : null;
@@ -1526,7 +1526,18 @@ function renderSearch() {
   renderRail(groupCounts);
   const ownG = filterByGroup(all.own, filterGroup);
   const catG = filterByGroup(all.catalog, filterGroup);
-  renderFilterChips(countCats([...ownG, ...catG]), ownG.length + catG.length);
+  // Zoeken: "23 treffers" (met een groep: "13 treffers in Koeling"). Alleen een groep: de
+  // categorieën, of de naam van de groep als er maar één categorie is (Vers, Diepvries).
+  const total = ownG.length + catG.length;
+  const cats = r ? [] : countCats([...ownG, ...catG]);
+  renderFilterChips(cats, total);
+  const group = filterGroup ? GROUPS[filterGroup].short : '';
+  // Met een groep erbij valt het woord "treffers" weg op een smal scherm (.more-long): "13 in Koeling".
+  const word = total === 1 ? ' treffer' : ' treffers';
+  $('#often-title').replaceChildren(...(!r ? [group]
+    : [String(total || 'Geen'), group && total ? h('span', { class: 'more-long' }, word) : word, group ? ` in ${group}` : '']));
+  $('#often-title').hidden = cats.length > 1;
+  $('#filter-chips').hidden = cats.length < 2;
   const ownF = filterByCat(ownG, filterCat);
   let catF = filterByCat(catG, filterCat);
   const f = m.fold(text);
@@ -1557,19 +1568,12 @@ function renderSearch() {
   }
   const more = limited ? ownF.length - own.length + catF.length - cat.length : 0;
   const parts = [];
-  // Vangnet: verbergt de gekozen groep treffers, zeg dat dan boven de tegels, met
-  // "Toon alles" (Erwin vond Kwark niet: Houdbaar stond nog aan van een eerdere zoekopdracht).
+  // Vangnet: verbergt de gekozen groep treffers, dan staat "Toon alles" naast de titel
+  // (Erwin vond Kwark niet: Houdbaar stond nog aan van een eerdere zoekopdracht).
   const hidden = groupCounts && filterGroup
     ? groupCounts.reduce((a, c) => a + c.n, 0) - (groupCounts.find((c) => c.id === filterGroup)?.n || 0) : 0;
-  if (hidden > 0) {
-    parts.push(h('div', { class: 'group-note' },
-      h('span', {}, `Alleen ${GROUPS[filterGroup].short} · nog ${hidden} ${hidden === 1 ? 'treffer' : 'treffers'} in andere groepen`),
-      h('button', {
-        type: 'button', class: 'pill-sm group-note-all',
-        onpointerdown: (e) => e.preventDefault(), // toetsenbord blijft open
-        onclick: () => { filterGroup = null; filterCat = null; renderSearch(); },
-      }, 'Toon alles')));
-  }
+  $('#all-btn').hidden = !(hidden > 0);
+  $('#all-btn').setAttribute('aria-label', `Toon alles: nog ${hidden} ${hidden === 1 ? 'treffer' : 'treffers'} in andere groepen`);
   if (own.length) parts.push(tiles(own, on));
   if (cat.length) parts.push(tilesSep(own.length ? 'nog niet gekocht' : 'uit de Productgids'), tiles(cat, on));
   // Acties staan in de vaste regel boven de tegels (#search-actions), niet eronder.

@@ -781,9 +781,10 @@ body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
    tegels beginnen met titel en met categorieën even hoog. */
 .panel-top { position: sticky; top: calc(var(--tb-h, 64px) + var(--st-h, 72px)); z-index: 7; background: var(--tint); }
 .band-row { display: flex; align-items: center; gap: var(--gap); min-height: 40px; margin: 0 0 8px; }
-.band-row .more-btn { flex: none; margin-left: auto; white-space: nowrap; }
+.band-row .home-title:not([hidden]) { flex: 1 1 auto; } /* duwt de knoppen naar rechts */
+.band-row .more-btn, .band-row .all-btn { flex: none; white-space: nowrap; }
 @media (max-width: 699px) { .more-long { display: none; } }
-/* Categoriebalk: altijd één regel van vaste hoogte (ook met alleen "Treffers in:"),
+/* Categoriebalk (alleen bij een gekozen groep met 2+ categorieën): één regel van vaste hoogte,
    zodat de tegels nooit verspringen. Past het niet, dan opzij vegen (geen scrollbalk);
    de rand vervaagt aan de kant waar nog chips staan (fade-l/fade-r, updateBandFade). */
 .filter-chips {
@@ -799,10 +800,9 @@ body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
   mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
 }
 .filter-chips .chip { flex: none; padding: 4px 9px; font-size: var(--fs-small); white-space: nowrap; }
-.filter-label { flex: none; font-size: var(--fs-small); color: var(--muted); }
 .chip-n { margin-left: 6px; font-weight: 700; opacity: .75; }
 /* Begin: vaak gekocht */
-.home-title { font-size: var(--fs-head); margin: 0; color: var(--view-text); line-height: 1.4; }
+.home-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-head); margin: 0; color: var(--view-text); line-height: 1.4; }
 /* ▸-regels: de categorie of plek zelf */
 /* Producttegels: aantal per rij volgt de schermbreedte (min 150px: 2 op een telefoon).
    --cat = kleur van de kleurgroep (catColor in categories.js), gezet per tegel. */
@@ -883,12 +883,6 @@ body.typing main { padding-bottom: calc(var(--kb, 0px) + 24px); }
 }
 .tile:has(.tile-note) .qty-pill { max-width: 42%; } /* links staat "net vastgelegd" */
 .qty-pill.set { font-weight: 600; }
-/* Melding boven de tegels als de gekozen groep treffers verbergt ("Toon alles"). */
-.group-note {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 10px; padding: 8px 10px;
-  border-radius: 10px; background: color-mix(in srgb, var(--brand) 10%, var(--card)); font-size: var(--fs-small);
-}
-.group-note-all { font-weight: 700; }
 /* Onder 4 letters: "Niet gevonden? Typ verder om te verfijnen." + Meer tonen (n) onder de tegels. */
 .more-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 14px 0 0; }
 .more-hint { font-size: var(--fs-small); color: var(--muted); }

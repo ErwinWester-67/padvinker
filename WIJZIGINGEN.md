@@ -7,6 +7,12 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.21.5 (1 januari 2027)
+
+- Zoeken: in plaats van de balk "Treffers in:" staat er nu hoeveel treffers er zijn. Links kies je een groep.
+- Kies je een groep zonder te typen, dan blijven de categorieën boven de tegels staan, bijvoorbeeld Pasta en rijst bij Houdbaar.
+- "Toon alles" staat nu op dezelfde regel, zodat de tegels hoger beginnen.
+
 ## 1.21.4 (1 januari 2027)
 
 - Lijst maken: "Meer tonen", de categorieën en "+ als nieuw product" staan nu bij de tegels. De groepen links en het lijstje rechts verspringen niet meer als je een groep kiest, Recepten opent of zoekt.
