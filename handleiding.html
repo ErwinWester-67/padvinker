@@ -58,7 +58,7 @@
             <li>Tik op een tegel: het product staat op je lijst. De tegel krijgt een sterkere kleur, een dikke linkerrand en een groen ✓ rechtsboven. Onderin verschijnt even <i>✓ … op je lijst</i>, met een knop naar Winkelen. Je zoektekst is daarna geselecteerd: typ meteen het volgende product, dan vervang je de oude tekst. Na het kiezen van een hoeveelheid gebeurt hetzelfde.</li>
             <li>Tik op de <b>foto of het plaatje</b> in een tegel (hier en in Winkelen) om het groot te zien; tik nog eens om het te sluiten. Een product kiezen doe je door ernaast te tikken.</li>
             <li>Tik nog eens: het gaat van je lijst. Een vergissing? Tik op <i>Terugzetten</i>.</li>
-            <li>Op een tegel die op je lijst staat, zet je met het pilletje <i>hoeveel?</i> rechtsonder de hoeveelheid, bijvoorbeeld <i>2 stuks</i> of <i>500 gram</i>. Bovenaan verschijnt een kleine kaart: tik een voorstel aan, of typ zelf en tik op <i>Klaar</i>. <i>Leeg</i> wist de hoeveelheid; ✕ of ernaast tikken sluit de kaart zonder iets te veranderen.</li>
+            <li>Op een tegel die op je lijst staat, zet je met het pilletje <i>hoeveel?</i> rechtsonder de hoeveelheid, bijvoorbeeld <i>2 stuks</i> of <i>500 gram</i>. Bovenaan verschijnt een kleine kaart: tik een voorstel aan, of typ zelf en tik op <i>Klaar</i>. <i>Leeg</i> wist de hoeveelheid; ✕ of ernaast tikken sluit de kaart zonder iets te veranderen. Komt (een deel van) de hoeveelheid uit een <a href="#recepten">recept</a>, dan staat dat erbij.</li>
             <li>Houd een tegel even ingedrukt om het product te wijzigen (omschrijving, foto, plek; bij een eigen product ook lijkt op en categorie).</li>
           </ul>
         </li>
@@ -133,7 +133,7 @@
       <p><b>Jouw producten.</b> Ga naar ⚙ → Producten. Daar staat onder <i>Vaak gekocht</i> wat je kocht, vaakst eerst, met hoe vaak. Typ in het zoekveld om in al je producten te zoeken, net als bij Lijst maken (ook op gidsnaam en <i>lijkt op</i>); dan vind je ook wat je nog nooit kocht, en producten die je aanpaste (<i>aangepast</i>) of zelf maakte (<i>eigen</i>). ✕ maakt het veld weer leeg. Tik op ✎ om te wijzigen. Bij een aangepast product uit de gids zet <i>Terug naar gids</i> de naam en het plaatje terug (je eigen foto wordt dan verwijderd). Een eigen product verwijder je met <i>Verwijderen</i>; onderin staat dan even <i>Terugzetten</i>.</p>
       <ul>
         <li><b>Verwijderen</b> kan ook in Wijzigen, met het rode prullenbakje links onderin. Het product verdwijnt meteen, ook van je lijstje en bij je gezin; met <i>Terugzetten</i> in de melding komt het terug.</li>
-        <li>Wijzigen gaat het snelst direct: houd bij Zoeken een tegel ingedrukt, of in Winkelen een product. Tik op <b>📷 Foto toevoegen</b> om een foto te maken of te kiezen (tik op de foto of het plaatje zelf om het groot te zien), kies per winkel de plek, en tik op <b>Bewaren</b>. ✕ sluit zonder iets te bewaren. Onder <b>▸ Meer</b> staan uit welk product van de Productgids het komt (of waar het op lijkt en de categorie), hoe vaak je het kocht, en de geleerde volgorde per winkel.</li>
+        <li>Wijzigen gaat het snelst direct: houd bij Zoeken een tegel ingedrukt, of in Winkelen een product. Tik op <b>📷 Foto toevoegen</b> om een foto te maken of te kiezen (tik op de foto of het plaatje zelf om het groot te zien), kies per winkel de plek, en tik op <b>Bewaren</b>. ✕ sluit zonder iets te bewaren. Onder <b>▸ Meer</b> staan uit welk product van de Productgids het komt (of waar het op lijkt en de categorie), of je het <a href="#in-huis">altijd in huis</a> hebt, hoe vaak je het kocht, en de geleerde volgorde per winkel.</li>
       </ul>
 
       <h3 id="plakken">Je eigen lijst plakken</h3>
@@ -154,6 +154,28 @@
           Onderaan staat alleen <b>Later verder</b>: alles is al bewaard.</li>
         <li><b>Klaar.</b> Alles staat nu bij je producten, niet op je lijst. Zoek een product op bij Zoeken en tik de tegel aan om het op je lijst te zetten.</li>
       </ol>
+
+      <!-- Recepten (v1.21.0, js/ui-recipes.js). -->
+      <h3 id="recepten">Recepten</h3>
+      <p>Bewaar een recept één keer, en zet de ingrediënten daarna met één tik op je lijst. Ze staan dan meteen op de volgorde van je route. Je recepten staan op Lijst maken, links bij <b>Recepten</b>. De bereiding bewaart Padvinker niet, wel de link naar het recept.</p>
+      <ol>
+        <li><b>Plakken.</b> Kopieer het hele recept, tik op <b>+ Recept plakken</b> en plak het. Je hoeft niets weg te knippen. Heb je het recept als bestand (.html of .txt), tik dan op <b>Bestand kiezen…</b>. Tik op <b>Nakijken</b>.</li>
+        <li><b>Nakijken.</b> Wat aangevinkt is, komt op je lijst. Haal het vinkje weg bij wat je niet nodig hebt; Padvinker onthoudt dat voor de volgende keer. Mist er iets, kijk dan onderaan bij <i>Niet meegenomen</i> of typ het erbij.</li>
+        <li><b>Bewaren.</b> Tik op <b>Bewaren en op mijn lijst</b>, of alleen op <b>Bewaren</b>.</li>
+      </ol>
+      <ul>
+        <li><b>Zoals in het recept.</b> Weet Padvinker niet zeker welk product een regel bedoelt, zoals <i>1 rode, gele en groene paprika</i>, dan komt de regel letterlijk op je lijst. Liever een product? Tik op <b>⋯</b> en kies er een, of maak er een eigen product van.</li>
+        <li><b>Hoeveelheden.</b> Winkelmaten, zoals <i>500 gram</i>, komen op je lijst. Keukenmaten, zoals <i>2 el</i>, blijven in het recept. Padvinker rekent niet om naar een ander aantal personen.</li>
+        <li><b>Optellen.</b> Staat er al <i>200 gram</i> kaas op je lijst en vraagt het recept <i>300 gram</i>, dan wordt het <i>500 gram</i>. Tik op de hoeveelheid om te zien waar die vandaan komt; met ✕ haal je een recept er weer af.</li>
+        <li><b>Later weer.</b> Tik op het recept en dan op <b>Op mijn lijst</b>. Toch niet koken? Tik op het recept en dan op <b>Van mijn lijst halen</b>. Wat je zelf op je lijst had gezet, blijft staan.</li>
+        <li><b>Wijzigen of verwijderen</b> kan onderaan in het recept.</li>
+      </ul>
+      <p id="in-huis"><b>Altijd in huis.</b> Zout, peper, olie en water staan bij een recept uit, met het label <i>In huis</i>. Is het op, zet het vinkje dan aan: het komt deze keer op je lijst. Voor andere producten stel je dit zelf in: Wijzigen → <b>▸ Meer</b> → <b>Altijd in huis</b>.</p>
+      <p><b>Uit de app Paprika:</b></p>
+      <ul>
+        <li><b>iPhone of iPad:</b> open het recept, tik op de meest rechtse knop, dan op <i>Share</i> en <i>Recipe Text</i>, en kies <i>Kopieer</i>. Plak het daarna in Padvinker.</li>
+        <li><b>Windows:</b> klik met rechts op het recept, kies <i>Export…</i> en dan <i>HTML</i>. Kies dat bestand in Padvinker bij <b>Bestand kiezen…</b>, één recept per keer.</li>
+      </ul>
 
       <h3 id="plekken">Plekken: zelf aangeven of leren in de winkel</h3>
       <p>Plekken zijn niet nodig, maar maken de volgorde sneller goed. Je kunt twee manieren vrij combineren:</p>
@@ -306,7 +328,7 @@
 
       <h3 id="privacy">Wie kan jullie lijst zien?</h3>
       <p>Alleen jullie gezin ziet jullie lijst. Hij is niet openbaar: andere gezinnen en mensen zonder account kunnen er niet bij.</p>
-      <p>In de Padvinker-opslag, een beveiligde online database bij Supabase, staan jullie lijst, producten, winkels en foto's. Ook staat erin hoe vaak en op welke dagen jullie iets kochten (de laatste 20 dagen per product).</p>
+      <p>In de Padvinker-opslag, een beveiligde online database bij Supabase, staan jullie lijst, producten, recepten, winkels en foto's. Ook staat erin hoe vaak en op welke dagen jullie iets kochten (de laatste 20 dagen per product).</p>
       <p>De beheerder van Padvinker (Erwin Wester) kan technisch wel alles inzien, ook jullie e-mailadressen. In de app ziet de beheerder alleen jullie gezinsnaam, het gezinshoofd, het aantal leden en het aantal foto's. Supabase beheert de computers waar alles op staat en kan er technisch ook bij.</p>
       <p>Liever dat de beheerder niet kan meekijken? Kies dan voor eigen opslag: een eigen gratis Supabase-project (zie <a href="#eigenaar">hoofdstuk 5</a>). Overstappen kan later met een <a href="#kopie">kopie</a>.</p>
       <p><b>Hoeveel foto's?</b> Elk gezin kan in de Padvinker-opslag tot 300 eigen foto's bewaren (de beheerder kan dat aantal aanpassen). Bij ⚙ → Delen met je gezin → Gezin zie je hoeveel jullie er hebben, bijvoorbeeld <i>Foto's: 212 van 300</i>. Is de fotomap vol, dan kun je geen nieuwe foto toevoegen; een bestaande foto vervangen kan wel. Haal anders eerst een foto weg bij een product dat je niet meer nodig hebt. Bij eigen opslag geldt geen limiet.</p>
@@ -454,6 +476,24 @@
          js/version.js) heeft de korte punten en linkt hierheen. Alleen versies met nieuws. -->
     <section id="nieuw" class="panel">
       <h2>9. Wat is er nieuw?</h2>
+
+      <h3 id="v1-21-0">Versie 1.21.0</h3>
+      <p><b>Laat je hele gezin updaten.</b> Een oudere Padvinker kent nog geen recepten. Die werkt de gedeelde lijst niet meer bij tot hij is geüpdatet, en zegt dan <i>Werk eerst de app bij</i>. De lijst op dat toestel blijft gewoon staan.</p>
+      <p><b>Lijst maken</b></p>
+      <ul>
+        <li><b>Recepten.</b> Plak een recept en zet de ingrediënten op je lijst. Zo werkt het: <a href="#recepten">Recepten</a>.</li>
+        <li><b>Hoeveelheden tellen op.</b> Tik op de hoeveelheid om te zien welk deel van jezelf is en welk deel uit een recept komt.</li>
+        <li><b>Altijd in huis.</b> Wat je altijd hebt, komt bij een recept niet vanzelf op je lijst. Zie <a href="#in-huis">Altijd in huis</a>.</li>
+        <li><b>Productgids.</b> Spekreepjes, venkelknol, eidooiers, lente-uitjes en runderpoulet worden nu herkend.</li>
+      </ul>
+      <p><b>Winkelen</b></p>
+      <ul>
+        <li><b>Hoeveelheid rechtsonder.</b> Bij tegels staat de hoeveelheid nu op dezelfde plek als bij Lijst maken.</li>
+      </ul>
+      <p><b>Nieuws</b></p>
+      <ul>
+        <li><b>Vorige versies.</b> Bij ⚙ → <i>Wat is er nieuw?</i> kun je nu terugbladeren.</li>
+      </ul>
 
       <h3 id="v1-20-1">Versie 1.20.1</h3>
       <p><b>Winkelen</b></p>

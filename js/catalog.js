@@ -56,9 +56,9 @@ rode kool|1 stuk;halve
 witte kool|1 stuk;halve
 spitskool|1 stuk
 zuurkool|500 gram
-venkel|1 stuk
+venkel=venkelknol|1 stuk
 selderij|1 bos;stengels
-bosui=lente-ui|1 bos
+bosui=lente-ui,lente-uitje,lente-uitjes|1 bos
 gember|1 stuk
 peterselie|bosje
 basilicum|plantje;bosje
@@ -299,7 +299,7 @@ kipgehakt|500 gram
 shoarma|500 gram
 biefstuk=steak|2 stuks;4 stuks
 runderlappen|500 gram
-stoofvlees|500 gram;1 kilo
+stoofvlees=runderpoulet|500 gram;1 kilo
 varkenshaas|1 stuk
 karbonades=koteletten|2 stuks;4 stuks
 speklappen=buikspek|4 stuks;500 gram
@@ -310,7 +310,7 @@ gehaktballen|4 stuks;pak
 braadworst|4 stuks
 schnitzels|2 stuks;4 stuks
 spek|reepjes;blokjes;plakken
-spekjes=spekblokjes|bakje;150 gram
+spekjes=spekblokjes,spekreepjes|bakje;150 gram
 rookworst|1 stuk;2 stuks
 rundergehaktballen
 kippenvleugels
@@ -717,7 +717,7 @@ ayran
 lassi
 
 [eieren|doos]
-eieren=ei,eitjes|6 stuks;10 stuks;12 stuks;scharrel;vrije uitloop
+eieren=ei,eitjes,eidooier,eidooiers|6 stuks;10 stuks;12 stuks;scharrel;vrije uitloop
 scharreleieren
 vrije-uitloopeieren
 biologische eieren

@@ -502,6 +502,11 @@
       <p class="hint cat-why" id="cat-why" hidden></p>
       <p id="bought-row" class="bought-row" hidden><span id="bought-text"></span>
         <button type="button" id="bought-reset" class="link-btn">Op 0 zetten</button></p>
+      <!-- Altijd in huis (v1.21.0): bij een recept staat het vinkje van dit product dan uit. -->
+      <label class="switch-row home-row">
+        <span>Altijd in huis<small class="hint">Komt bij een recept niet vanzelf op je lijst.</small></span>
+        <input id="edit-home" type="checkbox" role="switch">
+      </label>
       <!-- Geleerde volgorde per winkel (renderOrderRows in app.js). -->
       <div id="order-rows" class="order-rows"></div>
       </details>
@@ -577,6 +582,9 @@
         <button class="primary qty-ok">Klaar</button>
       </div>
       <div id="qty-chips" class="qty-chips qty-card-chips"></div>
+      <!-- Waar de hoeveelheid vandaan komt, alleen als er een recept meedoet (renderQtyParts):
+           per deel de hoeveelheid, het recept met de receptregel, en ✕ om het eraf te halen. -->
+      <div id="qty-parts" class="qty-parts" hidden></div>
       <!-- Onderaan: Wijzigen… (naam, foto, plek) en Van de lijst (met Terugzetten). Zo kun je
            vanuit het lijstje rechts op Zoeken alles met een product op de lijst doen (1.7.2). -->
       <div class="qty-more">

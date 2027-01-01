@@ -10,7 +10,7 @@ export function privacyParagraphs(beheerder) {
   const wie = beheerder ? `De beheerder van Padvinker (${beheerder})` : 'De beheerder van Padvinker';
   return [
     'Alleen jullie gezin ziet jullie lijst. Hij is niet openbaar: andere gezinnen en mensen zonder account kunnen er niet bij.',
-    'In de Padvinker-opslag, een beveiligde online database bij Supabase, staan jullie lijst, producten, winkels en foto\'s. Ook staat erin hoe vaak en op welke dagen jullie iets kochten (de laatste 20 dagen per product).',
+    'In de Padvinker-opslag, een beveiligde online database bij Supabase, staan jullie lijst, producten, recepten, winkels en foto\'s. Ook staat erin hoe vaak en op welke dagen jullie iets kochten (de laatste 20 dagen per product).',
     `${wie} kan technisch wel alles inzien, ook jullie e-mailadressen. In de app ziet de beheerder alleen jullie gezinsnaam, het gezinshoofd, het aantal leden en het aantal foto's. Supabase beheert de computers waar alles op staat en kan er technisch ook bij.`,
     'Liever dat de beheerder niet kan meekijken? Kies dan voor eigen opslag: een eigen gratis Supabase-project (zie de handleiding). Overstappen kan later met een kopie.',
   ];

@@ -16,6 +16,15 @@ export const GROUP_ICONS = {
     <path d="M7 21 h34 l-4 19 c-.3 1.5-1.4 2-2.6 2 H13.6 c-1.2 0-2.3-.5-2.6-2 Z" fill="#f2c26b" ${O}/>
     <path d="M17 27 v10 M24 27 v10 M31 27 v10" fill="none" ${O} stroke="#b9823a"/>`),
 
+  // Recepten: opengeslagen kookboek (crème, rode kaft) met een lepel erop.
+  recepten: svg(`
+    <path d="M4 12 C11 8 19 9 24 13 C29 9 37 8 44 12 V39 C37 35.5 29 36 24 40 C19 36 11 35.5 4 39 Z" fill="#c9473d" ${O}/>
+    <path d="M7 11.5 C13 8.5 20 9.5 24 13 V37 C19 33.5 13 33 7 35 Z" fill="#fffaf0" ${O}/>
+    <path d="M41 11.5 C35 8.5 28 9.5 24 13 V37 C29 33.5 35 33 41 35 Z" fill="#fffaf0" ${O}/>
+    <path d="M11 17 h8 M11 22 h8 M11 27 h6" fill="none" stroke="#b9823a" stroke-width="2" stroke-linecap="round"/>
+    <path d="M33 22 V30" fill="none" stroke="#8a8f87" stroke-width="2.6" stroke-linecap="round"/>
+    <ellipse cx="33" cy="18.5" rx="3" ry="4" fill="#c6cbd2" ${O} stroke-width="1.6"/>`),
+
   // Vers: slablad (groen, nerf donkergroen) met een wortel (oranje, groen loof) ervoor.
   vers: svg(`
     <path d="M5 32 C3 19 11 7 23 6 C26 18 20 29 5 32 Z" fill="#8fd16a" ${O}/>

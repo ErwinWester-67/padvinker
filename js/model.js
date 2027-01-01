@@ -25,6 +25,26 @@
 //            gekocht is, als 'JJJJ-MM-DD', oudste eerst, elke dag één keer. Producten met
 //            dezelfde dag zijn samen gekocht. Nog nergens te zien; bedoeld voor "vaak samen
 //            gekocht" en "nog in huis?". Oude versies laten het veld gewoon staan.
+// home       (optioneel, v1.21.0) "Altijd in huis": true of false, gekozen door de gebruiker.
+//            Bij een recept staat het vinkje van zo'n product uit. Ontbreekt het veld, dan
+//            geldt de standaard: zout, peper, olie en water wel, de rest niet (recipe.js, isHome).
+// loose      (optioneel, v1.21.0) true = los item: een receptregel die letterlijk op de lijst
+//            staat ("1 rode, gele en groene paprika"). Doet gewoon mee met afvinken, route en
+//            sync, maar niet in zoeken, Vaak gekocht, ⚙ → Producten en de karretjes.
+// recipe     (v1.21.0) Een bewaard recept: { id, name, url, persons, items }. Zonder bereiding.
+//            items = [{ text, name, qty, productId, on, doubt }]:
+//              text       de regel zoals hij in het recept staat
+//              name, qty  productnaam en winkelhoeveelheid (zie recipe.js)
+//              productId  gekoppeld product, of null zolang het nog niet op de lijst stond
+//              on         vinkje bij dit recept, onthouden voor de volgende keer
+//              doubt      true = twijfelgeval, wordt een los item
+// parts      (optioneel, v1.21.0) op een lijstregel: waar de hoeveelheid vandaan komt, zodra er
+//            een recept meedoet. [{ recipeId, name, qty, text }]:
+//              recipeId  recept, of null = zelf toegevoegd (hooguit één, vooraan)
+//              name      naam van het recept op dat moment
+//              qty       hoeveelheid van dit deel ('' bij keukenmaten)
+//              text      de receptregel, zodat die zichtbaar blijft als het recept weg is
+//            item.qty is de som (sumQty), tenzij de gebruiker zelf iets anders typte.
 // todo, notDup (oud: Nakijken en Dubbele producten bestaan niet meer; migrateGids
 //            haalt ze weg)
 // store      Een winkel: { name, spots }. (catSpot: alleen nog in oude data, zie schema 3.)
@@ -44,13 +64,17 @@
 // 1: product.dept (vrije tekst), store.deptSpots { afdeling: [spotId, …] }.
 // 2: product.cat (vaste id), store.catSpot { cat: spotId }. Zie normalizeState().
 // 3: catSpot omgezet naar eigen plekken per product (placement.spotId); catSpot leeg.
+// 4: recepten (recipes). Oudere versies kennen die verzameling niet en zouden hem weggooien.
 // Verhoog SCHEMA_VERSION als oude versies nieuwe data verkeerd zouden lezen of
 // terugschrijven. Een app die in de gedeelde lijst een hoger schema ziet dan hij
 // kent, stuurt dan niets meer en vraagt om bij te werken (sync.js). Een extra
 // veld dat oude versies gewoon laten staan (zoals product.todo) hoeft dat niet.
 import { OTHER, CATEGORIES, category } from './categories.js';
+import { sumQty } from './qty.js';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
+// Alle verzamelingen in de state. Komt er een bij, verhoog dan SCHEMA_VERSION.
+export const COLLECTIONS = ['products', 'stores', 'list', 'placement', 'recipes'];
 export const UNKNOWN_POS = 2; // onbekende plek: onderaan (posities liggen in 0..1)
 const LEARN_WEIGHT = 0.3;     // nieuw = 0,7 * oud + 0,3 * rang
 
@@ -60,7 +84,7 @@ export function uid() {
 }
 
 export function newState() {
-  return { schema: SCHEMA_VERSION, resetAt: 0, products: {}, stores: {}, list: {}, placement: {} };
+  return { schema: SCHEMA_VERSION, resetAt: 0, products: {}, stores: {}, list: {}, placement: {}, recipes: {} };
 }
 
 // Opnieuw beginnen: lege state met een wismoment (resetAt, ms). Alles wat vóór
@@ -90,7 +114,7 @@ export function parseBackup(text) {
 export function restoreState(text, t = Date.now(), catOf = () => OTHER, gids = null) {
   const src = normalizeState(parseBackup(text), catOf, gids);
   const out = resetState(t);
-  for (const coll of ['products', 'stores', 'list', 'placement']) {
+  for (const coll of COLLECTIONS) {
     for (const [k, r] of Object.entries(src[coll] || {})) {
       if (!r || r.deleted) continue;
       out[coll][k] = { ...r, updatedAt: t + 1 };
@@ -100,6 +124,8 @@ export function restoreState(text, t = Date.now(), catOf = () => OTHER, gids = n
 }
 
 const live = (coll) => Object.values(coll).filter((r) => !r.deleted);
+// Producten die de gebruiker als product ziet: zonder losse items uit een recept.
+const shown = (state) => live(state.products).filter((p) => !p.loose);
 
 // ---------- Schrijfwijzes gelijktrekken ----------
 // fold(): tekst zo omzetten dat gangbare varianten gelijk worden:
@@ -143,10 +169,98 @@ export function capFirst(s) {
 export function addProduct(state, { name, cat = OTHER, imageId = null, like = '' }, t = Date.now()) {
   const existing = findProductByName(state, name);
   if (existing) return existing;
+  // Was het een los item uit een recept? Dan wordt dat nu een gewoon product.
+  const was = findLoose(state, name);
+  if (was) {
+    updateProduct(state, was.id, { cat, ...(like ? { like } : {}), ...(imageId ? { imageId } : {}) }, t);
+    return makeProduct(state, was.id, t);
+  }
   const p = { id: uid(), name: capFirst(name), cat: category(cat).id, imageId, updatedAt: t };
   if (like) p.like = like;
   state.products[p.id] = p;
   return p;
+}
+
+// ---------- Losse items uit een recept (product.loose) ----------
+// Los item met precies deze tekst, of null.
+export function findLoose(state, name) {
+  const n = compact(name);
+  return live(state.products).find((p) => p.loose && compact(p.name) === n) || null;
+}
+
+// Los item ophalen of maken. cat en like (optioneel) komen van een product waar de regel
+// op lijkt: zo staat "1 rode, gele en groene paprika" toch bij de paprika's in de winkel.
+export function addLoose(state, { name, cat = OTHER, like = '' }, t = Date.now()) {
+  const had = findLoose(state, name);
+  if (had) return had;
+  const p = { id: uid(), name: capFirst(name), cat: category(cat).id, imageId: null, loose: true, updatedAt: t };
+  if (like) p.like = like;
+  state.products[p.id] = p;
+  return p;
+}
+
+// "Maak er een eigen product van": het losse item doet voortaan overal mee.
+export function makeProduct(state, id, t = Date.now()) {
+  const p = state.products[id];
+  if (!p) return null;
+  delete p.loose;
+  p.updatedAt = t;
+  return p;
+}
+
+// Losse items opruimen die bij geen recept meer horen en niet op de lijst staan. Alleen
+// bij het starten van de app, want dan kan er geen Terugzetten meer open staan.
+// Geeft het aantal opgeruimde items.
+export function cleanLoose(state, t = Date.now()) {
+  const used = new Set(live(state.list).map((i) => i.productId));
+  for (const r of live(state.recipes)) for (const i of r.items) used.add(i.productId);
+  const old = live(state.products).filter((p) => p.loose && !used.has(p.id));
+  for (const p of old) deleteProduct(state, p.id, t);
+  return old.length;
+}
+
+// ---------- Recepten ----------
+// Alle bewaarde recepten op naam (A–Z).
+export function allRecipes(state) {
+  return live(state.recipes).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+}
+
+// Recept bewaren: nieuw (zonder id) of een bestaand recept wijzigen. Alleen bekende velden
+// gaan mee, en alleen een link met http(s). Een leeg naamveld wordt "Recept".
+export function saveRecipe(state, { id = null, name = '', url = '', persons = null, items = [] }, t = Date.now()) {
+  const r = {
+    id: id || uid(),
+    name: capFirst(name) || 'Recept',
+    url: /^https?:\/\//i.test(url || '') ? url : '',
+    persons: persons > 0 ? Number(persons) : null,
+    items: items.map((i) => ({ text: i.text || i.name, name: i.name, qty: i.qty || '', productId: i.productId || null, on: i.on !== false, ...(i.doubt ? { doubt: true } : {}) })),
+    updatedAt: t,
+  };
+  state.recipes[r.id] = r;
+  return r;
+}
+
+// Eén ingrediënt wijzigen (vinkje, gekozen product): index in recipe.items.
+export function updateRecipeItem(state, id, index, changes, t = Date.now()) {
+  const r = state.recipes[id];
+  if (!r?.items[index]) return null;
+  Object.assign(r.items[index], changes);
+  r.updatedAt = t;
+  return r.items[index];
+}
+
+export function deleteRecipe(state, id, t = Date.now()) {
+  const r = state.recipes[id];
+  if (r) Object.assign(r, { deleted: true, updatedAt: t });
+}
+
+// Terugzetten na deleteRecipe.
+export function restoreRecipe(state, id, t = Date.now()) {
+  const r = state.recipes[id];
+  if (!r) return null;
+  delete r.deleted;
+  r.updatedAt = t;
+  return r;
 }
 
 // Product wijzigen. name krijgt een hoofdletter; cat wordt gecontroleerd
@@ -195,19 +309,27 @@ export function restoreProduct(state, id, itemIds = [], t = Date.now()) {
 // - lijstregels: verhuizen naar keepId; staat keepId al open op de lijst, dan
 //   vervalt de open regel van dropId (anders twee keer hetzelfde op de lijst);
 // - plekken per winkel: alleen voor winkels waar keepId nog geen plek heeft.
+// - recepten: ingrediënten van dropId wijzen voortaan naar keepId;
+// - home (altijd in huis): alleen als keepId daar zelf niets over heeft.
 // Geeft een record terug voor undoMerge (Terugzetten), of null.
 export function mergeProducts(state, keepId, dropId, t = Date.now()) {
   const keep = state.products[keepId];
   const drop = state.products[dropId];
   if (!keep || !drop || keepId === dropId) return null;
-  const rec = { keepId, dropId, keepBefore: { useCount: keep.useCount || 0, imageId: keep.imageId ?? null }, list: [], placements: [] };
+  const rec = { keepId, dropId, keepBefore: { useCount: keep.useCount || 0, imageId: keep.imageId ?? null }, list: [], placements: [], recipes: [] };
   // Alleen als er dagen zijn: zo krijgt een product zonder logboek geen leeg veld.
   const days = joinDays(keep.bought, drop.bought);
   if (days.length) rec.keepBefore.bought = keep.bought || [];
-  const keepOpen = live(state.list).some((i) => i.productId === keepId && !i.checked);
+  const keepOpen = live(state.list).find((i) => i.productId === keepId && !i.checked);
   for (const i of live(state.list)) {
     if (i.productId !== dropId) continue;
     if (keepOpen && !i.checked) {
+      // Hoort een van beide bij een recept, dan tellen ze op; anders vervalt deze regel.
+      const parts = joinParts([keepOpen, i]);
+      if (parts) {
+        if (!rec.keepItem) rec.keepItem = { ...keepOpen };
+        updateItem(state, keepOpen.id, { parts, qty: sumQty(parts.map((p) => p.qty)) }, t);
+      }
       rec.list.push({ id: i.id, how: 'deleted' });
       Object.assign(i, { deleted: true, updatedAt: t });
     } else {
@@ -223,7 +345,19 @@ export function mergeProducts(state, keepId, dropId, t = Date.now()) {
     rec.placements.push({ k, before: cur ? { ...cur } : null });
     state.placement[k] = { storeId: pl.storeId, productId: keepId, spotId: pl.spotId ?? null, pos: pl.pos ?? null, updatedAt: t };
   }
+  for (const r of live(state.recipes || {})) {
+    r.items.forEach((item, index) => {
+      if (item.productId !== dropId) return;
+      rec.recipes.push({ id: r.id, index });
+      item.productId = keepId;
+    });
+    // Nooit ouder maken dan het was: bij het omzetten (migrateGids) kan t in het verleden liggen.
+    if (rec.recipes.some((x) => x.id === r.id)) r.updatedAt = Math.max((r.updatedAt || 0) + 1, t);
+  }
+  const home = keep.home === undefined && drop.home !== undefined;
+  if (home) rec.keepBefore.home = undefined;
   updateProduct(state, keepId, {
+    ...(home ? { home: drop.home } : {}),
     useCount: (keep.useCount || 0) + (drop.useCount || 0),
     imageId: keep.imageId || drop.imageId || null,
     ...(days.length ? { bought: days } : {}),
@@ -238,6 +372,7 @@ export function mergeProducts(state, keepId, dropId, t = Date.now()) {
 export function undoMerge(state, rec, t = Date.now()) {
   if (!rec) return;
   updateProduct(state, rec.keepId, rec.keepBefore, t);
+  if (rec.keepItem) restoreItems(state, [rec.keepItem], t);
   for (const { id, how } of rec.list) {
     const i = state.list[id];
     if (!i) continue;
@@ -248,12 +383,16 @@ export function undoMerge(state, rec, t = Date.now()) {
   for (const { k, before } of rec.placements) {
     state.placement[k] = before ? { ...before, updatedAt: t } : { ...state.placement[k], spotId: null, pos: null, updatedAt: t };
   }
+  for (const { id, index } of rec.recipes || []) {
+    const item = state.recipes[id]?.items[index];
+    if (item?.productId === rec.keepId) updateRecipeItem(state, id, index, { productId: rec.dropId }, t);
+  }
   restoreProduct(state, rec.dropId, [], t);
 }
 
 // Alle levende producten op naam (A–Z).
 export function allProducts(state) {
-  return live(state.products).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+  return shown(state).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
 }
 
 // ---------- Productgids: koppeling met de gids (gid) ----------
@@ -293,7 +432,7 @@ export const isAdjusted = (p) => !!p.gid && (compact(p.name) !== compact(p.gid) 
 // Voor ⚙ → Producten, "Aangepast en eigen": aangepaste gidsproducten en eigen
 // producten, op naam (A–Z).
 export function adjustedAndOwn(state) {
-  return live(state.products).filter((p) => !p.gid || isAdjusted(p))
+  return shown(state).filter((p) => !p.gid || isAdjusted(p))
     .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
 }
 
@@ -301,7 +440,7 @@ export function adjustedAndOwn(state) {
 // (useCount ≥ 1), vaakst eerst (byUseCount). Typ je iets, dan zoekt de app in al je
 // producten (filterOwn in search.js over live producten).
 export function boughtProducts(state) {
-  return byUseCount(live(state.products).filter((p) => (p.useCount || 0) > 0));
+  return byUseCount(shown(state).filter((p) => (p.useCount || 0) > 0));
 }
 
 // Gidsproduct terug naar de gids: naam weer de gidsnaam en geen eigen foto.
@@ -346,6 +485,7 @@ export function migrateGids(s, gids) {
     if (item) {
       Object.assign(ch, { gid: item.name, cat: category(item.cat).id });
       if ('like' in p) ch.like = undefined;
+      if (p.loose) ch.loose = undefined; // de gids kent het nu: gewoon product
     } else if (p.gid) {
       ch.gid = undefined; // gidsartikel bestaat niet meer: eigen product
     } else if (!p.like) {
@@ -375,10 +515,10 @@ export function migrateGids(s, gids) {
 // Product met dezelfde naam. "Dezelfde naam" = gelijk na compact(): hoofdletters,
 // accenten, apostrofs, streepjes en spaties maken niet uit ("Crème fraîche" =
 // "creme fraiche", "WC-papier" = "wcpapier"). Meervoud telt hier NIET:
-// "Ui" en "Uien" blijven twee producten.
+// "Ui" en "Uien" blijven twee producten. Een los item uit een recept telt niet mee.
 export function findProductByName(state, name) {
   const n = compact(name);
-  return live(state.products).find((p) => compact(p.name) === n) || null;
+  return shown(state).find((p) => compact(p.name) === n) || null;
 }
 
 // ---------- Zoeken ----------
@@ -506,7 +646,7 @@ export function splitNames(text) {
 }
 
 export function searchProducts(state, query) {
-  return rankMatches(live(state.products), query);
+  return rankMatches(shown(state), query);
 }
 
 // ---------- Lijst ----------
@@ -530,8 +670,102 @@ export function addToList(state, productId, { qty = '', note = '' } = {}, t = Da
 export function setQty(state, itemId, qty, t = Date.now()) {
   qty = (qty || '').trim();
   const item = updateItem(state, itemId, { qty }, t);
-  if (item) recordQty(state, item.productId, qty, {}, t);
+  // De som met een recept is geen hoeveelheid die je vaker wilt: niet als voorstel onthouden.
+  if (item && !(item.parts && qty === partsQty(item))) recordQty(state, item.productId, qty, {}, t);
   return item;
+}
+
+// ---------- Recept op de lijst (item.parts) ----------
+// Som van alle delen van een lijstregel.
+export const partsQty = (item) => sumQty((item.parts || []).map((p) => p.qty));
+// Typte de gebruiker zelf iets anders dan de som? Dan hoort daar "Terug naar 5" bij.
+export const isTyped = (item) => !!item.parts && item.qty !== partsQty(item);
+const ownPart = (qty) => ({ recipeId: null, name: '', qty: qty || '', text: '' });
+
+// Lijstregel zonder de delen waarvoor drop(deel, index) true geeft. Blijft er niets over, dan
+// gaat de regel van de lijst; blijft alleen "zelf" over, dan is het weer een gewone regel.
+function dropParts(state, item, drop, t) {
+  const left = item.parts.filter((p, i) => !drop(p, i));
+  if (!left.length) return removeItem(state, item.id, t);
+  const qty = sumQty(left.map((p) => p.qty));
+  if (left.some((p) => p.recipeId)) return updateItem(state, item.id, { parts: left, qty }, t);
+  delete item.parts;
+  return updateItem(state, item.id, { qty }, t);
+}
+
+// Staat (iets van) dit recept op de lijst? Ook wat al in je mandje ligt, telt.
+export function recipeOnList(state, recipeId) {
+  return live(state.list).some((i) => i.parts?.some((p) => p.recipeId === recipeId));
+}
+
+// Ingrediënten van een recept op de lijst zetten. entries = [{ productId, qty, text }].
+// Staat een product er al, dan telt de hoeveelheid erbij op. Een product dat al van dit
+// recept op de lijst staat (zelfde receptregel), wordt overgeslagen: het telt nooit dubbel.
+// Geeft { added, undo }: het aantal producten, en undo voor undoRecipeList.
+export function putRecipeOnList(state, recipe, entries, t = Date.now()) {
+  const byProduct = new Map();
+  for (const e of entries) byProduct.set(e.productId, [...(byProduct.get(e.productId) || []), e]);
+  const undo = { before: [], made: [] };
+  for (const [productId, all] of byProduct) {
+    const mine = live(state.list).filter((i) => i.productId === productId);
+    const has = (e) => mine.some((i) => i.parts?.some((p) => p.recipeId === recipe.id && p.text === (e.text || '')));
+    const es = all.filter((e) => !has(e));
+    if (!es.length) continue;
+    const more = es.map((e) => ({ recipeId: recipe.id, name: recipe.name, qty: e.qty || '', text: e.text || '' }));
+    // Ligt het in je mandje, dan komt die regel terug bij Nog te halen (zie addToList).
+    if (mine.length) undo.before.push(...mine.map((i) => ({ ...i })));
+    const item = addToList(state, productId, {}, t);
+    if (!mine.length) undo.made.push(item.id);
+    const old = mine.length ? item.parts || [ownPart(item.qty)] : [];
+    // Typte je zelf iets anders, dan telt het recept daarbij op.
+    const qty = mine.length ? sumQty([item.qty, ...more.map((p) => p.qty)]) : sumQty(more.map((p) => p.qty));
+    updateItem(state, item.id, { parts: [...old, ...more], qty }, t);
+  }
+  return { added: byProduct.size && undo.before.length + undo.made.length, undo };
+}
+
+// Het hele recept van de lijst. Wat je zelf had toegevoegd, of wat ook bij een ander recept
+// hoort, blijft staan. Wat al in je mandje ligt, blijft daar. Geeft undo voor undoRecipeList.
+export function takeRecipeOff(state, recipeId, t = Date.now()) {
+  const undo = { before: [], made: [] };
+  for (const i of live(state.list)) {
+    if (i.checked || !i.parts?.some((p) => p.recipeId === recipeId)) continue;
+    undo.before.push({ ...i });
+    dropParts(state, i, (p) => p.recipeId === recipeId, t);
+  }
+  return undo;
+}
+
+// Eén deel eraf (✕ in het venster Hoeveel); index in item.parts.
+export function removePart(state, itemId, index, t = Date.now()) {
+  const item = state.list[itemId];
+  if (!item?.parts?.[index]) return null;
+  const undo = { before: [{ ...item }], made: [] };
+  dropParts(state, item, (p, i) => i === index, t);
+  return undo;
+}
+
+// Terugzetten na putRecipeOnList, takeRecipeOff of removePart.
+export function undoRecipeList(state, undo, t = Date.now()) {
+  for (const id of undo.made) removeItem(state, id, t);
+  restoreItems(state, undo.before, t);
+  mergeDoubles(state); // stond het product er intussen weer op? Dan één regel
+}
+
+// Meerdere regels van hetzelfde product: de delen bij elkaar, elk recept één keer.
+// newest = regels, nieuwste eerst. Geeft null als er geen recept meedoet.
+function joinParts(newest) {
+  if (!newest.some((i) => i.parts)) return null;
+  const all = newest.map((i) => i.parts || [ownPart(i.qty)]);
+  const own = all.flatMap((ps) => ps.filter((p) => !p.recipeId));
+  const out = own.length ? [own.find((p) => p.qty) || own[0]] : [];
+  const seen = new Set();
+  for (const ps of all) {
+    const ids = new Set(ps.map((p) => p.recipeId).filter((id) => id && !seen.has(id)));
+    out.push(...ps.filter((p) => ids.has(p.recipeId)));
+    for (const id of ids) seen.add(id);
+  }
+  return out;
 }
 
 // Hoeveelheid onthouden voor de suggesties bij "Hoeveel", zonder lijst-item.
@@ -571,7 +805,7 @@ export function byUseCount(products) {
 // op "Vaak" (byUseCount); ook geïmporteerde artikelen die nog nooit op de lijst stonden.
 export function previouslyUsed(state) {
   const onList = new Set(live(state.list).map((i) => i.productId));
-  return byUseCount(live(state.products).filter((p) => !onList.has(p.id)));
+  return byUseCount(shown(state).filter((p) => !onList.has(p.id)));
 }
 
 export function updateItem(state, id, changes, t = Date.now()) {
@@ -646,7 +880,8 @@ export function removeItem(state, id, t = Date.now()) {
 // Dubbele regels samenvoegen: hetzelfde product twee keer bij Nog te halen, of twee keer in
 // het mandje (bijv. twee gezinsleden die tegelijk hetzelfde toevoegen). De regel met de
 // kleinste id blijft, zodat elk toestel dezelfde kiest en er nooit twee verschillende
-// verdwijnen. De laatst ingevulde hoeveelheid blijft. updatedAt = nieuwste + 1: overal gelijk.
+// verdwijnen. De laatst ingevulde hoeveelheid blijft; doet er een
+// recept mee, dan telt het op (joinParts). updatedAt = nieuwste + 1: overal gelijk.
 export function mergeDoubles(state) {
   const groups = new Map();
   for (const i of live(state.list)) {
@@ -658,7 +893,8 @@ export function mergeDoubles(state) {
     const t = Math.max(...same.map((i) => i.updatedAt || 0)) + 1;
     const newest = [...same].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0) || (a.id < b.id ? -1 : 1));
     const keep = same.reduce((a, b) => (a.id < b.id ? a : b));
-    updateItem(state, keep.id, { qty: newest.find((i) => i.qty)?.qty || '' }, t);
+    const parts = joinParts(newest);
+    updateItem(state, keep.id, parts ? { parts, qty: sumQty(parts.map((p) => p.qty)) } : { qty: newest.find((i) => i.qty)?.qty || '' }, t);
     for (const i of same) if (i !== keep) removeItem(state, i.id, t);
   }
 }
@@ -941,7 +1177,7 @@ export const CART_SHARES = [[4, 0.1], [3, 0.3], [2, 0.6]];
 // het deel, dan valt de hele groep een stap lager. Infinity = niemand haalt deze stap (goud
 // kan dus pas vanaf 10 gekochte producten). Eén keer berekenen per keer tekenen.
 export function buyRanks(state) {
-  const counts = live(state.products).map((p) => p.useCount || 0).filter((n) => n > 0).sort((a, b) => b - a);
+  const counts = shown(state).map((p) => p.useCount || 0).filter((n) => n > 0).sort((a, b) => b - a);
   const ranks = {};
   for (const [carts, share] of CART_SHARES) {
     const room = Math.floor(counts.length * share + 1e-9); // zoveel producten passen erin
@@ -1437,6 +1673,7 @@ export function alignNames(local, remote, t = Date.now()) {
   for (const p of live(s.products)) {
     const rid = rProducts.get(norm(p.name));
     if (!rid || rid === p.id || remoteHas('products', p.id)) continue;
+    if (!!p.loose !== !!remote.products[rid].loose) continue; // los item en gewoon product zijn niet hetzelfde
     const openRemote = live(remote.list || {}).some((i) => i.productId === rid && !i.checked);
     for (const [id, i] of Object.entries(s.list)) {
       if (i.productId !== p.id || remoteHas('list', id)) continue;
@@ -1449,11 +1686,27 @@ export function alignNames(local, remote, t = Date.now()) {
       const nk = pkey(pl.storeId, rid);
       if (!(remote.placement || {})[nk] && !s.placement[nk]) s.placement[nk] = { ...pl, productId: rid, updatedAt: t };
     }
+    for (const r of live(s.recipes || {})) {
+      for (const i of r.items) if (i.productId === p.id) { i.productId = rid; r.updatedAt = t; }
+    }
     delete s.products[p.id];
   }
+  // Recepten: alleen hetzelfde als naam én ingrediënten gelijk zijn. Twee verschillende
+  // recepten "Pannenkoeken" blijven allebei.
+  const recipeKey = (r) => [r.name, ...r.items.map((i) => i.text)].map(norm).join('|');
+  const rRecipes = new Map(live(remote.recipes || {}).map((r) => [recipeKey(r), r.id]));
+  for (const r of live(s.recipes || {})) {
+    const rid = rRecipes.get(recipeKey(r));
+    if (!rid || rid === r.id || remoteHas('recipes', r.id)) continue;
+    delete s.recipes[r.id];
+    for (const i of live(s.list)) {
+      if (i.parts?.some((p) => p.recipeId === r.id)) Object.assign(i, { parts: i.parts.map((p) => (p.recipeId === r.id ? { ...p, recipeId: rid } : p)), updatedAt: t });
+    }
+  }
   const only = {
-    products: live(s.products).filter((p) => !remoteHas('products', p.id)).map((p) => p.name),
+    products: shown(s).filter((p) => !remoteHas('products', p.id)).map((p) => p.name),
     stores: live(s.stores).filter((x) => !remoteHas('stores', x.id)).map((x) => x.name),
+    recipes: live(s.recipes || {}).filter((r) => !remoteHas('recipes', r.id)).map((r) => r.name),
   };
   return { state: s, only };
 }
@@ -1474,7 +1727,8 @@ export function alignNames(local, remote, t = Date.now()) {
 export function normalizeState(s, catOf = () => OTHER, gids = null) {
   if (!s || typeof s !== 'object' || !s.products) return newState();
   const out = structuredClone(s);
-  for (const coll of ['products', 'stores', 'list', 'placement']) out[coll] = out[coll] || {};
+  for (const coll of COLLECTIONS) out[coll] = out[coll] || {};
+  for (const r of Object.values(out.recipes)) if (!Array.isArray(r.items)) r.items = [];
   for (const p of Object.values(out.products)) {
     const known = p.cat && category(p.cat).id === p.cat;
     if (!known) p.cat = category(catOf(p.name)).id;
@@ -1484,6 +1738,12 @@ export function normalizeState(s, catOf = () => OTHER, gids = null) {
     st.catSpot = st.catSpot || {};
     delete st.deptSpots;
     catSpotToOwn(out, st);
+  }
+  // Los item opgeruimd op het ene toestel, terwijl het op het andere net op de lijst kwam?
+  // Dan hoort het er weer te zijn. Elk toestel rekent hetzelfde uit (updatedAt + 1).
+  for (const i of live(out.list)) {
+    const p = out.products[i.productId];
+    if (p?.loose && p.deleted) { delete p.deleted; p.updatedAt = (p.updatedAt || 0) + 1; }
   }
   if (gids) migrateGids(out, gids); // koppeling met de Productgids (zie migrateGids)
   mergeDoubles(out); // hetzelfde product twee keer op de lijst → één regel
@@ -1523,7 +1783,7 @@ function catSpotToOwn(s, st) {
 export function merge(a, b) {
   const out = newState();
   out.resetAt = Math.max(a.resetAt || 0, b.resetAt || 0);
-  for (const coll of ['products', 'stores', 'list', 'placement']) {
+  for (const coll of COLLECTIONS) {
     const keys = new Set([...Object.keys(a[coll] || {}), ...Object.keys(b[coll] || {})]);
     for (const k of keys) {
       const r = pick(a[coll]?.[k], b[coll]?.[k]);

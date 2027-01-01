@@ -75,10 +75,10 @@ const oldState = () => ({
   placement: { 's1|a': { spotId: 'g1', pos: 0.3, updatedAt: 2 } },
 });
 
-test('normalizeState: schema 1 → 3 zonder dataverlies', () => {
+test('normalizeState: schema 1 → 4 zonder dataverlies', () => {
   const old = oldState();
   const s = m.normalizeState(old, catOf);
-  assert.equal(s.schema, 3);
+  assert.equal(s.schema, 4);
   assert.equal(s.products.a.cat, 'kaas');
   assert.equal(s.products.b.cat, OTHER);
   assert.equal(s.products.c.cat, 'alcohol');
@@ -566,7 +566,7 @@ test('normalizeState schema 3: catSpot wordt eigen plekken', () => {
   s.stores[st.id].catSpot = { zuivel: g1.id, kaas: 'weg' }; // zoals v0.24 het schreef
   s.schema = 2;
   const n = m.normalizeState(s);
-  assert.equal(n.schema, 3);
+  assert.equal(n.schema, 4);
   assert.deepEqual(n.stores[st.id].catSpot, {});
   assert.equal(n.placement[`${st.id}|${melk.id}`].spotId, g1.id);
   assert.equal(n.placement[`${st.id}|${yog.id}`].spotId, g2.id);

@@ -1,5 +1,5 @@
 // Versie van de app. Bij elke release samen met CACHE in sw.js ophogen.
-export const VERSION = '1.20.1';
+export const VERSION = '1.21.0';
 
 // "Nieuw in Padvinker": wat een gebruiker na een update één keer te zien krijgt
 // (app.js, maybeShowNews), en later bij ⚙ → "Wat is er nieuw?". Nieuwste versie bovenaan.
@@ -7,8 +7,20 @@ export const VERSION = '1.20.1';
 //   version: versie waarin het nieuw was
 //   points:  korte regels in gewone taal, belangrijkste eerst (hooguit 5)
 //   guide:   plek in handleiding.html met de uitleg per versie ("Meer over wat er nieuw is")
+// Oudere versies blijven te lezen via "Vorige versie" onderaan de pagina (olderNews).
 // De tekst komt uit WIJZIGINGEN.md; die is uitgebreider.
 export const NEWS = [
+  {
+    version: '1.21.0',
+    points: [
+      'Recepten: plak een recept en zet de ingrediënten op je lijst.',
+      'Belangrijk: laat je hele gezin updaten. Anders loopt hun lijst niet meer mee.',
+      'Hoeveelheden uit recepten tellen op bij je lijst.',
+      'Altijd in huis, zoals zout? Dat komt niet vanzelf op je lijst.',
+      'Hieronder kun je nu terugbladeren naar vorige versies.',
+    ],
+    guide: '#v1-21-0',
+  },
   {
     version: '1.20.1',
     points: [
@@ -16,7 +28,7 @@ export const NEWS = [
       'Lijst maken is rustiger: nog één karretje per tegel. Goud koop je het vaakst.',
       'Namen van plekken zijn beter te lezen.',
     ],
-    guide: '#nieuw',
+    guide: '#v1-20-1',
   },
   {
     version: '1.20.0',
@@ -27,7 +39,7 @@ export const NEWS = [
       'Winkelen: de plek waar je nu bent, is groen.',
       'Padvinker onthoudt op welke dagen je iets kocht, voor latere suggesties.',
     ],
-    guide: '#nieuw',
+    guide: '#v1-20-0',
   },
 ];
 export const NEWS_MAX = 5; // zoveel punten passen rustig op één scherm
@@ -47,4 +59,9 @@ export function newsSince(seen, news = NEWS) {
   const missed = news.filter((n) => n.points.length && compareVersions(n.version, seen) > 0);
   if (!missed.length) return null;
   return { version: missed[0].version, points: missed.flatMap((n) => n.points).slice(0, NEWS_MAX), guide: missed[0].guide };
+}
+
+// Het nieuws van de versie vóór `version`, of null bij de oudste. Voor "Vorige versie".
+export function olderNews(version, news = NEWS) {
+  return news.find((n) => n.points.length && compareVersions(n.version, version) < 0) || null;
 }

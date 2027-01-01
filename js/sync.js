@@ -52,7 +52,7 @@ const mergeAll = (a, b) => {
   return sortKeys(s);
 };
 
-const isEmpty = (s) => ['products', 'stores', 'list'].every((c) => !Object.values(s[c] || {}).some((r) => !r.deleted));
+const isEmpty = (s) => ['products', 'stores', 'list', 'recipes'].every((c) => !Object.values(s[c] || {}).some((r) => !r.deleted));
 
 function isNetworkError(err) {
   return (typeof navigator !== 'undefined' && navigator.onLine === false)

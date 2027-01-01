@@ -1,6 +1,6 @@
 // Padvinker - schermen. Stap 2: Samenstellen (lokaal opgeslagen).
 import { KEY, IS_TEST } from './env.js';
-import { VERSION, newsSince } from './version.js';
+import { VERSION, NEWS, newsSince, olderNews } from './version.js';
 import { showFullPage } from './fullpage.js';
 import { createWakeLock } from './wakelock.js';
 import { maybeShowReward } from './reward.js';
@@ -18,6 +18,8 @@ import { catChip, spotText, labelLine } from './ui-labels.js';
 import { initStores } from './ui-stores.js';
 import { initSettings } from './ui-settings.js';
 import { initAdmin } from './ui-admin.js';
+import { initRecipes } from './ui-recipes.js';
+import { isHome, looksLikeRecipe } from './recipe.js';
 import { createSync, supabaseAdapter } from './sync.js';
 import { getBackend } from './settings.js';
 import { initOnboarding, onInstallAvailable, promptInstall } from './onboarding.js';
@@ -62,6 +64,7 @@ try {
   throw err;
 }
 let state = m.normalizeState(loaded, catalogCat, GIDS);
+m.cleanLoose(state); // losse items uit een recept die nergens meer bij horen
 
 // ---------- Opslaan (kort vertraagd) ----------
 // scheduleSave: alleen bewaren (de focus blijft waar hij is);
@@ -80,6 +83,8 @@ function changed() {
   scheduleSave();
   render();
 }
+// Recepten: tegels en venster (ui-recipes.js). getState, want state wordt bij sync vervangen.
+const recipes = initRecipes({ getState: () => state, changed, save: scheduleSave, showToast: (...args) => showToast(...args) });
 window.addEventListener('pagehide', () => { clearTimeout(saveTimer); saveState(state); });
 
 // ---------- DOM-hulpje (tekst altijd via textContent) ----------
@@ -258,10 +263,11 @@ document.addEventListener('focusout', () => setTimeout(() => {
 }, 0));
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const few = (names) => names.slice(0, 4).join(', ') + (names.length > 4 ? ', …' : '');
-function askChoice(only = { products: [], stores: [] }) {
+function askChoice(only = { products: [], stores: [], recipes: [] }) {
   const parts = [];
   if (only.products.length) parts.push(`${count(only.products.length, 'artikel', 'artikelen')} (${few(only.products)})`);
   if (only.stores.length) parts.push(`${count(only.stores.length, 'winkel', 'winkels')} (${few(only.stores)})`);
+  if (only.recipes?.length) parts.push(`${count(only.recipes.length, 'recept', 'recepten')} (${few(only.recipes)})`);
   $('#sync-only').textContent = parts.length
     ? `Alleen op dit apparaat: ${parts.join(' en ')}.`
     : 'Alles op dit apparaat staat ook al in de gedeelde lijst.';
@@ -1180,10 +1186,11 @@ function addPicked(x) {
 
 // Van de lijst halen, met Terugzetten (zelfde hoeveelheid).
 function removeFromList(item) {
+  const was = { ...state.list[item.id] }; // met de delen uit een recept
   m.removeItem(state, item.id);
   changed();
   showToast(`${item.product.name} van de lijst gehaald.`, 'Terugzetten', () => {
-    m.addToList(state, item.productId, { qty: item.qty || '' });
+    m.undoRecipeList(state, { before: [was], made: [] });
     changed();
   });
 }
@@ -1267,7 +1274,37 @@ function openQtyDialog(item) {
   $('#qty-chips').replaceChildren(...m.qtySuggestions(item.product, defaultQty(item.product)).map((v) =>
     h('button', { type: 'button', class: v === item.qty ? 'chip on' : 'chip', onclick: () => save(v) }, v)));
   $('#qty-form').onsubmit = (e) => { e.preventDefault(); save(input.value); };
-  qtyDlg.showModal();
+  renderQtyParts(item);
+  if (!qtyDlg.open) qtyDlg.showModal();
+}
+// Onder de suggesties: waar de hoeveelheid vandaan komt (item.parts), alleen als er een recept
+// meedoet. "2 · zelf" en "3 · Kipcurry ✕" met de receptregel eronder. Met ✕ gaat dat deel
+// eraf; was het het laatste, dan gaat het product van de lijst. Typte je zelf iets anders dan
+// de som, dan zet "Terug naar 5" de som terug.
+function renderQtyParts(item) {
+  const box = $('#qty-parts');
+  box.hidden = !item.parts;
+  if (!item.parts) { box.replaceChildren(); return; }
+  const sum = m.partsQty(item);
+  const drop = (index) => {
+    const part = item.parts[index];
+    const undo = m.removePart(state, item.id, index);
+    qtyDlg.close();
+    changed();
+    const left = m.listItems(state).find((i) => i.id === item.id);
+    showToast(left ? `${item.product.name}: zonder ${part.name}${left.qty ? `, nu ${left.qty}` : ''}.` : `${item.product.name} van de lijst gehaald.`,
+      'Terugzetten', () => { m.undoRecipeList(state, undo); changed(); });
+  };
+  box.replaceChildren(
+    h('ul', { class: 'part-list' }, item.parts.map((p, i) => h('li', { class: 'part' },
+      p.qty ? h('span', { class: 'part-qty' }, p.qty) : null,
+      h('span', { class: 'part-text' },
+        p.recipeId && state.recipes[p.recipeId] && !state.recipes[p.recipeId].deleted
+          ? h('button', { type: 'button', class: 'link-btn part-name', onclick: () => { qtyDlg.close(); recipes.open(p.recipeId); } }, p.name)
+          : h('span', { class: 'part-name' }, p.recipeId ? p.name : 'zelf'),
+        p.text ? h('span', { class: 'part-line' }, p.text) : null),
+      p.recipeId ? h('button', { type: 'button', class: 'part-x', 'aria-label': `${p.name} eraf halen`, onclick: () => drop(i) }, '✕\uFE0E') : null))),
+    m.isTyped(item) && sum ? h('button', { type: 'button', class: 'link-btn part-back', onclick: () => qtyDone(item.id, sum) }, `Terug naar ${sum}`) : '');
 }
 $('#qty-clear').addEventListener('click', () => { if (qtyItem) qtyDone(qtyItem.id, ''); });
 // Wijzigen…: kaart dicht, Wijzigen-venster van dit product open (naam, foto, plek).
@@ -1338,6 +1375,7 @@ $('#filter-chips').addEventListener('wheel', (e) => {
 // Strook links: "Alles" + de groepen. counts = [{ id, n }] tijdens zoeken (dan een
 // badge; groepen zonder treffers staan er dan niet), anders null. Tik = filteren op die groep; nog eens = alles.
 // Plaatje van een groep (eigen vaste SVG uit group-icons.js, geen invoer van buiten).
+const RECIPES = 'recepten'; // filterGroup als de groep Recepten gekozen is
 function railIcon(id) {
   const span = h('span', { class: 'rail-icon' });
   span.innerHTML = GROUP_ICONS[id] || '';
@@ -1358,7 +1396,11 @@ function renderRail(counts) {
     k ? h('span', { class: 'rail-n' }, String(k)) : null);
   };
   // Tijdens zoeken alleen groepen met treffers (lege groepen verwarren).
-  $('#group-rail').replaceChildren(btn(null, 'Alles', null),
+  // Recepten: geen groep producten, dus een eigen knop met het aantal passende recepten.
+  const found = n ? recipes.hits(query()).length : 0;
+  const rec = !n || found ? btn(RECIPES, 'Recepten', null) : null;
+  if (rec && found) rec.append(h('span', { class: 'rail-n' }, String(found)));
+  $('#group-rail').replaceChildren(btn(null, 'Alles', null), ...(rec ? [rec] : []),
     ...Object.entries(GROUPS).filter(([id]) => !n || n.get(id) > 0).map(([id, g]) => btn(id, g.short, g.color)));
 }
 
@@ -1367,7 +1409,7 @@ function renderRail(counts) {
 const START_PRODUCTS = ['Melk', 'Brood', 'Eieren', 'Kaas', 'Boter', 'Bananen', 'Appels', 'Tomaten',
   'Komkommer', 'Uien', 'Aardappelen', 'Pasta', 'Rijst', 'Koffie', 'Thee', 'Yoghurt', 'Pindakaas',
   'Wc-papier', 'Afwasmiddel', 'Water'];
-const liveProductCount = () => Object.values(state.products).filter((p) => !p.deleted).length;
+const liveProductCount = () => Object.values(state.products).filter((p) => !p.deleted && !p.loose).length;
 // Alle gekochte producten (m.boughtProducts, vaakst eerst). Eerst de eerste MAX_HITS (80;
 // Erwin: op de telefoon mag het veel meer zijn dan één scherm), scrollen voor de rest
 // daarvan; wat erna komt achter "Meer tonen (n)" onder het zoekveld (setMore). Na een tik daarop (showAllFor = HOME_KEY) staan ze er
@@ -1410,6 +1452,17 @@ function renderSearch() {
   renderBasketNote();
   $('#q-clear').hidden = !q.value;
   const r = searchAll(state, text, shopStoreId());
+  // Groep Recepten (ui-recipes.js). Past er bij deze tekst geen recept, dan terug naar Alles.
+  if (filterGroup === RECIPES && r && !recipes.hits(text).length) filterGroup = null;
+  if (filterGroup === RECIPES) {
+    renderRail(r ? countGroups([...r.own, ...r.catalog]) : null);
+    $('#search-home').hidden = true; $('#search-hits').hidden = false;
+    renderFilterChips([], 0);
+    $('#filter-chips').hidden = true;
+    setMore(0, '');
+    $('#hits').replaceChildren(...recipes.tiles(text));
+    return;
+  }
   // Leeg veld zonder groep: het begin (vaak gekocht).
   if (!r && !filterGroup) {
     renderRail(null);
@@ -1618,6 +1671,7 @@ q.addEventListener('paste', (e) => {
   const text = e.clipboardData?.getData('text') || '';
   if (text.split(/\r?\n/).map(parseLine).filter(Boolean).length < 2) return;
   e.preventDefault();
+  if (looksLikeRecipe(text)) { recipes.openPaste(text); return; } // met een kop "Ingrediënten"
   openImport(text);
 });
 // Hoogte van het vaste bovenstuk (veld + balk) → --st-h: daar plakt de strook links onder.
@@ -2490,9 +2544,10 @@ async function editProduct(id) {
   // ▸ Meer: dicht, behalve bij een eigen product zonder "lijkt op" (daar moet je iets kiezen).
   // De korte uitleg achter "Meer" zegt wat erin staat.
   $('#edit-more').open = !p.gid && !p.like;
-  $('#edit-more-hint').textContent = p.gid ? 'gids, gekocht, volgorde' : 'lijkt op, categorie, gekocht, volgorde';
+  $('#edit-more-hint').textContent = p.gid ? 'gids, in huis, gekocht, volgorde' : 'lijkt op, categorie, in huis, gekocht, volgorde';
   $('#photo-input').value = '';
   showDialogPhoto(await imageUrl(p.imageId), dialogGidsPlaatje());
+  $('#edit-home').checked = isHome(state.products[editing.id]);
   editing.snapshot = dialogValues();
   dlg.returnValue = '';
   dlg.showModal();
@@ -2514,7 +2569,7 @@ $('#bought-reset').addEventListener('click', () => {
 
 // Wat er in het venster staat, om wijzigingen te herkennen.
 function dialogValues() {
-  return JSON.stringify([form.elements.name.value, form.elements.cat.value, form.elements.like.value, spotChoices()]);
+  return JSON.stringify([form.elements.name.value, form.elements.cat.value, form.elements.like.value, $('#edit-home').checked, spotChoices()]);
 }
 function dialogChanged() {
   return !!editing && (editing.newBlob || editing.removed || editing.resetCount || editing.clearOrder.size > 0 || dialogValues() !== editing.snapshot);
@@ -2632,7 +2687,10 @@ form.addEventListener('submit', async (e) => {
   const cat = form.elements.cat.value;
   const like = m.compact(form.elements.like.value) === m.compact(name) ? '' : form.elements.like.value;
   const choices = spotChoices();
-  m.updateProduct(state, ed.id, { name, ...(isGids ? {} : { cat, like }), imageId, ...(ed.resetCount ? { useCount: 0, bought: [] } : {}) }); // Op 0 zetten: ook de aankoopdagen
+  // Altijd in huis: alleen vastleggen als het anders is dan nu (de standaard blijft leeg).
+  const home = $('#edit-home').checked;
+  const homeChange = home !== isHome(state.products[ed.id]) ? { home } : {};
+  m.updateProduct(state, ed.id, { ...homeChange, name, ...(isGids ? {} : { cat, like }), imageId, ...(ed.resetCount ? { useCount: 0, bought: [] } : {}) }); // Op 0 zetten: ook de aankoopdagen
   applySpotChoices(state, ed.id, choices);
   for (const storeId of ed.clearOrder) m.clearLearnedOne(state, storeId, ed.id); // ▸ Meer → Volgorde Wissen
   changed();
@@ -2777,21 +2835,38 @@ async function maybeShowNews() {
   if (returning) await showNews(news);
 }
 
-// De pagina zelf: na een update, en bij ⚙ → "Wat is er nieuw?" (dan het laatste nieuws).
-async function showNews(news) {
-  const choice = await showFullPage({
+// De pagina zelf: na een update, en bij ⚙ → "Wat is er nieuw?" (dan de nieuwste versie).
+// Onderaan "Vorige versie (1.20.1)", en met ‹ weer terug naar de nieuwere. single = de punten
+// zijn van precies één versie; na een update kunnen ze van meer gemiste versies zijn.
+async function showNews(news, single = false) {
+  const pages = [{ ...news, single }];
+  for (;;) {
+    const page = pages.at(-1);
+    const older = olderNews(page.version);
+    const choice = await showNewsPage(page, older, pages.length > 1);
+    if (choice === 'footer') pages.push({ ...older, single: true });
+    else if (choice === 'back') pages.pop();
+    else {
+      if (choice === 'secondary') openGuide(page.guide);
+      return;
+    }
+  }
+}
+function showNewsPage(news, older, back) {
+  return showFullPage({
+    back,
+    footer: older ? `Vorige versie (${older.version})` : null,
     art: h('img', { src: 'icons/icon.svg', alt: '', class: 'fp-logo' }),
-    title: 'Nieuw in Padvinker',
-    lines: [`Je hebt nu versie ${VERSION}. Je lijst, producten en winkels zijn gewoon gebleven.`],
+    title: news.single ? `Nieuw in versie ${news.version}` : 'Nieuw in Padvinker',
+    lines: news.single ? [] : [`Je hebt nu versie ${VERSION}. Je lijst, producten en winkels zijn gewoon gebleven.`],
     list: news.points,
     primary: 'Verder',
     secondary: 'Meer over wat er nieuw is', // de punten kunnen van meer versies zijn
     skipLabel: 'Sluiten',
   });
-  if (choice === 'secondary') openGuide(news.guide);
 }
 maybeShowNews();
-$('#news-again').addEventListener('click', () => showNews(newsSince(null)));
+$('#news-again').addEventListener('click', () => showNews(NEWS[0], true));
 
 // ---------- Opnieuw beginnen (Instellingen, onderaan) ----------
 // Wist alles: producten, lijst, winkels, plekken, geleerde volgorde en foto's.
@@ -2808,6 +2883,7 @@ settings.onReset(() => {
   const items = [
     n('products') || n('list') ? `je ${count(n('products'), 'product', 'producten')} en je boodschappenlijst` : null,
     n('stores') ? `je ${count(n('stores'), 'winkel', 'winkels')}, met hun plekken en de geleerde volgorde` : null,
+    n('recipes') ? `je ${count(n('recipes'), 'recept', 'recepten')}` : null,
     pics ? count(pics, 'foto', "foto's") : null,
   ].filter(Boolean);
   $('#reset-what').replaceChildren(

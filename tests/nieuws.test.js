@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { VERSION, NEWS, NEWS_MAX, compareVersions, newsSince } from '../js/version.js';
+import { VERSION, NEWS, NEWS_MAX, compareVersions, newsSince, olderNews } from '../js/version.js';
 
 const N = [
   { version: '1.22.0', points: ['a', 'b', 'c'], guide: '#nieuw' },
@@ -33,6 +33,14 @@ test('Al gezien, of alleen reparaties sindsdien: niets', () => {
   assert.equal(newsSince('1.22.0', N), null);
   assert.equal(newsSince('1.22.3', N), null);
   assert.equal(newsSince('1.20.0', [{ version: '1.20.1', points: [], guide: '' }, N[1]]), null);
+});
+
+test('Vorige versie: één stap terug, bij de oudste niets', () => {
+  assert.equal(olderNews('1.22.0', N).version, '1.20.0');
+  assert.equal(olderNews('1.20.0', N).version, '1.9.0');
+  assert.equal(olderNews('1.9.0', N), null);
+  // Een versie met alleen reparaties wordt overgeslagen.
+  assert.equal(olderNews('1.22.0', [N[0], { version: '1.21.0', points: [], guide: '' }, N[1]]).version, '1.20.0');
 });
 
 test('De echte NEWS: nieuwste eerst, hooguit 5 punten, hoofdstuk bestaat', () => {

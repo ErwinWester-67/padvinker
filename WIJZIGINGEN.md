@@ -7,6 +7,18 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.21.0 (1 januari 2027)
+
+**Alle gezinsleden moeten updaten.** Een oudere versie werkt de gedeelde lijst niet meer bij en zegt "Werk eerst de app bij". De lijst op dat toestel blijft staan.
+
+- Recepten: plak een recept (of kies een HTML- of tekstbestand, bijvoorbeeld uit Paprika), kijk het na en zet de ingrediënten met één tik op je lijst. Je vindt ze op Lijst maken, links bij Recepten.
+- Een receptregel die Padvinker niet zeker herkent, komt letterlijk op je lijst. Je kunt er ook een product bij kiezen.
+- Hoeveelheden tellen op bij wat al op je lijst staat. Het venster Hoeveel laat zien welk deel uit welk recept komt en haalt het er weer af.
+- Altijd in huis: zout, peper, olie en water komen bij een recept niet vanzelf op je lijst. Voor andere producten stel je het in bij Wijzigen → Meer.
+- Winkelen met tegels: de hoeveelheid staat rechtsonder, net als bij Lijst maken.
+- "Wat is er nieuw?": je kunt terugbladeren naar vorige versies.
+- Productgids: spekreepjes, venkelknol, eidooiers, lente-uitjes en runderpoulet worden herkend.
+
 ## 1.20.1 (1 januari 2027)
 
 - Lijst maken: een gekozen tegel is rustiger: alleen de linkerrand is dik, met een groen vinkje zonder rondje.
