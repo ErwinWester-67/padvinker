@@ -1208,6 +1208,13 @@ function longPress(el, onLong) {
   });
   el.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) stop(); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, stop);
+  // Na lang indrukken staat er al een venster onder je vinger. Zonder dit telt het loslaten
+  // als een tik op wat daar toevallig staat (bijv. een link of ✕), en gaat het venster weer dicht.
+  el.addEventListener('touchend', (e) => {
+    if (el.dataset.long !== '1') return;
+    el.dataset.long = '';
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
   el.addEventListener('contextmenu', (e) => e.preventDefault()); // geen menu bij lang indrukken
 }
 
@@ -1257,7 +1264,6 @@ function productTile(x, on, ranks) {
 // Venster "Hoeveel Rucola?": vrije tekst en suggesties (eigen geschiedenis, dan
 // standaardwaarden). Een suggestie of Klaar/Enter bewaart en sluit.
 const qtyDlg = $('#qty-dialog');
-let qtyItem = null;
 let qtyRefocus = false; // stond het toetsenbord open vóór het venster? Dan na afloop terug in het zoekveld.
 // Hoeveelheid bewaren, venster dicht, zoektekst geselecteerd (selectQuery).
 function qtyDone(id, v) {
@@ -1267,7 +1273,6 @@ function qtyDone(id, v) {
   selectQuery(qtyRefocus);
 }
 function openQtyDialog(item) {
-  qtyItem = item;
   qtyRefocus = document.activeElement === q;
   $('#qty-title').textContent = `Hoeveel ${item.product.name}?`;
   const input = $('#qty-input');
@@ -1347,10 +1352,6 @@ function renderQtyParts(item) {
 $('#qty-input').addEventListener('input', () => { $('#qty-clear').hidden = !$('#qty-input').value; });
 $('#qty-clear').addEventListener('pointerdown', (e) => e.preventDefault());
 $('#qty-clear').addEventListener('click', () => { $('#qty-input').value = ''; $('#qty-clear').hidden = true; $('#qty-input').focus(); });
-// Wijzigen…: kaart dicht, Wijzigen-venster van dit product open (naam, foto, plek).
-$('#qty-edit').addEventListener('click', () => { if (!qtyItem) return; const id = qtyItem.productId; qtyDlg.close(); editProduct(id); });
-// Van de lijst: kaart dicht, product van de lijst (melding met Terugzetten).
-$('#qty-remove').addEventListener('click', () => { if (!qtyItem) return; const it = qtyItem; qtyDlg.close(); removeFromList(it); });
 // Ernaast tikken of Escape: sluiten zonder iets te veranderen.
 closeOnBackdrop(qtyDlg);
 
@@ -1607,8 +1608,7 @@ function renderSearch() {
 
 // Minilijst rechts: wat nog op de lijst staat (niet afgevinkt), op routevolgorde
 // van de gekozen winkel (m.sortForStore, zoals Winkelen), zonder tussenregels
-// (Erwin: rustiger); zonder winkel op naam. Tik op een regel = van de lijst (met
-// Terugzetten). Teller in de kop en op het lipje (telefoon).
+// (Erwin: rustiger); zonder winkel op naam. Teller in de kop en op het lipje (telefoon).
 function renderMiniList() {
   const storeId = shopStoreId();
   const open = m.listItems(state).filter((i) => !i.checked);
@@ -1616,18 +1616,25 @@ function renderMiniList() {
   // kan iOS het lijstje niet scrollen als je op een regel begint te vegen (1.7.2).
   // Op de telefoon staat het lijstje over de pagina heen, het toetsenbord is dan toch dicht.
   const keepFocus = (e) => { if (e.pointerType !== 'touch') e.preventDefault(); };
-  // Regel: tik = Hoeveel-kaart (met Wijzigen… en Van de lijst); ✕ rechts = van de lijst.
-  const row = (i) => h('li', { class: 'mini-li' }, h('button', {
-    type: 'button', class: 'mini-row', title: 'Tik: hoeveelheid of wijzigen',
-    onpointerdown: keepFocus,
-    onclick: () => openQtyDialog(i),
-  }, h('span', { class: 'mini-name' }, i.product.name),
-  i.qty ? h('span', { class: 'mini-qty' }, i.qty) : null),
-  h('button', {
-    type: 'button', class: 'mini-x', title: 'Van de lijst', 'aria-label': `${i.product.name} van de lijst halen`,
-    onpointerdown: keepFocus,
-    onclick: () => removeFromList(i),
-  }, '✕\uFE0E'));
+  // Regel: tik = Hoeveel-kaart; ingedrukt houden = Wijzigen (zoals bij de tegels en in
+  // Winkelen); ✕ rechts = van de lijst.
+  const row = (i) => {
+    const line = h('button', {
+      type: 'button', class: 'mini-row', title: 'Tik: hoeveelheid. Ingedrukt houden: wijzigen',
+      onpointerdown: keepFocus,
+      onclick: () => {
+        if (line.dataset.long === '1') { line.dataset.long = ''; return; } // was lang indrukken
+        openQtyDialog(i);
+      },
+    }, h('span', { class: 'mini-name' }, i.product.name),
+    i.qty ? h('span', { class: 'mini-qty' }, i.qty) : null);
+    longPress(line, () => editProduct(i.productId));
+    return h('li', { class: 'mini-li' }, line, h('button', {
+      type: 'button', class: 'mini-x', title: 'Van de lijst', 'aria-label': `${i.product.name} van de lijst halen`,
+      onpointerdown: keepFocus,
+      onclick: () => removeFromList(i),
+    }, '✕\uFE0E'));
+  };
   const rows = m.sortList(state, storeId, open, listSort()).map(row);
   $('#mini-items').replaceChildren(...rows);
   $('#mini-empty').hidden = open.length > 0;
@@ -2818,7 +2825,9 @@ function deleteWithUndo(id) {
   showToast(`${p.name} verwijderd`, 'Terugzetten', () => { m.restoreProduct(state, id, items); changed(); });
 }
 
-// Korte melding onderin (6 seconden), met eventueel één knop (bijv. Terugzetten).
+// Korte melding onderin, met eventueel één knop (bijv. Terugzetten). Blijft 6 seconden staan;
+// kun je er iets mee terugdraaien, dan 12: je moet eerst lezen en begrijpen wat er gebeurde.
+const UNDO_LABELS = ['Terugzetten', 'Ongedaan maken'];
 // #toast is een popover: zo staat hij ook boven een open venster.
 let toastTimer = null;
 function showToast(text, action, onAction) {
@@ -2829,7 +2838,7 @@ function showToast(text, action, onAction) {
     onclick: () => { hideToast(); onAction(); },
   }, action) : null].filter(Boolean));
   try { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } catch { t.hidden = false; }
-  toastTimer = setTimeout(hideToast, 6000);
+  toastTimer = setTimeout(hideToast, UNDO_LABELS.includes(action) ? 12000 : 6000);
 }
 function hideToast() {
   const t = $('#toast');

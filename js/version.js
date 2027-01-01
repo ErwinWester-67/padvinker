@@ -1,5 +1,5 @@
 // Versie van de app. Bij elke release samen met CACHE in sw.js ophogen.
-export const VERSION = '1.21.7';
+export const VERSION = '1.21.8';
 
 // "Nieuw in Padvinker": wat een gebruiker na een update één keer te zien krijgt
 // (app.js, maybeShowNews), en later bij ⚙ → "Wat is er nieuw?". Nieuwste versie bovenaan.

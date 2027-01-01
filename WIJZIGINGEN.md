@@ -7,6 +7,13 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.21.8 (2 januari 2027)
+
+- Hoeveel gaat alleen nog over de hoeveelheid: de knoppen Wijzigen… en Van de lijst zijn weg. Van de lijst halen doe je met ✕ in het lijstje, of door nog eens op de tegel te tikken.
+- Lijstje rechts: houd een regel ingedrukt om het product te wijzigen, net als bij de tegels en in Winkelen.
+- Ingedrukt houden op de telefoon: het loslaten telt niet meer als een tik in het venster dat net opengaat.
+- Meldingen met Terugzetten of Ongedaan maken blijven twee keer zo lang staan: 12 seconden.
+
 ## 1.21.7 (2 januari 2027)
 
 - Hoeveel: Wijzigen… en Van de lijst zijn nu knoppen, bovenaan onder de titel.
