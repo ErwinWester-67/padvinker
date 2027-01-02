@@ -54,7 +54,18 @@ function buildIndex() {
 // dezelfde woorden): "Tomaat" → Tomaten wel, "Kipfilet blokjes" → Kipfilet niet.
 // Een samenstelling ("Smeerboter" → Boter) is nooit full.
 // Geeft [{ item, score, full }], hooguit max.
+// De uitkomst hangt alleen af van de naam en de Productgids, dus we onthouden hem: bij recepten
+// komen dezelfde namen bij elke keer tekenen terug. Hooguit 2000 namen, daarna opnieuw beginnen.
+const known = new Map();
 export function candidates(name, max = 3) {
+  const k = `${max}|${name}`;
+  if (!known.has(k)) {
+    if (known.size >= 2000) known.clear();
+    known.set(k, findCandidates(name, max));
+  }
+  return [...known.get(k)];
+}
+function findCandidates(name, max) {
   // Tekst tussen haakjes telt hier mee ("Uien (rode)" → Rode uien). nameWords
   // laat die normaal weg (opmerkingen), maar bij het opzoeken is het vaak de soort.
   const words = nameWords(name.replace(/[()]/g, ' '));

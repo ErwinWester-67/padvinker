@@ -9,13 +9,14 @@
 //
 // Gebruik: const recipes = initRecipes({ getState, changed, save, showToast });
 //   recipes.openPaste(tekst)  venster openen; met tekst meteen naar nakijken
-//   recipes.open(id)          een bewaard recept openen
+//   recipes.open(id, { have }) een bewaard recept openen; have = producten (ids) die al op "Nog in huis" staan
 //   recipes.hits(tekst)       recepten die bij de zoektekst passen ('' = alle)
 //   recipes.tiles(tekst)      de tegels voor Lijst maken
 import * as m from './model.js';
 import { parseRecipe, parseIngredient, toRecipe, recipeRows, groupRows, countIngredients, rememberTick, productFor } from './recipe.js';
 import { searchKnown, candidates } from './match.js';
 import { ask, askSave, tell } from './ask.js';
+import { stockInfo, suggestions } from './stock.js';
 
 const MAX_FILE = 5e6; // bytes; een export van één recept is ongeveer 15 kB
 
@@ -32,6 +33,8 @@ function el(tag, attrs = {}, ...children) {
 const btn = (text, onclick, cls = '') => el('button', { type: 'button', class: cls, onclick }, text);
 const countItems = (n) => `${n} ${n === 1 ? 'ingrediënt' : 'ingrediënten'}`;
 const X = '✕\uFE0E';
+// "2 dagen geleden gekocht, nog in huis?" (days uit stockInfo)
+const stockText = (days) => `${days === 0 ? 'Vandaag' : days === 1 ? 'Gisteren' : `${days} dagen geleden`} gekocht, nog in huis?`;
 // Knop met een woord én een icoon: op een smal scherm zie je het icoon, anders het woord (styles.css).
 const iconBtn = (word, icon, onclick, cls = '') => el('button', { type: 'button', class: cls, title: word, 'aria-label': word, onclick },
   el('span', { class: 'btn-word' }, word), el('span', { class: 'btn-icon', 'aria-hidden': 'true' }, icon));
@@ -47,8 +50,10 @@ export function initRecipes({ getState, changed, save, showToast }) {
   // skipped  regels die geen ingrediënt leken
   // ticks    vinkjes van nu, alleen afwijkingen. Sleutel: bij nakijken het ingrediënt zelf, bij
   //          een bewaard recept het rijnummer (na een sync zijn de objecten andere)
+  // have     producten (id) waarbij "Nog in huis" gekozen is; alleen voor deze keer
+  // gone     producten waarbij net "Op" gekozen is (id -> stockInfo), zodat je het nog kunt terugdraaien
   // panel    ingrediënt waarvan de keuzes openstaan (Kies een product …)
-  let view = null, draft = null, skipped = [], ticks = new Map(), panel = null, openId = null, start = '', pasted = '';
+  let view = null, draft = null, skipped = [], ticks = new Map(), have = new Set(), gone = new Map(), panel = null, openId = null, start = '', pasted = '';
 
   const title = el('h2', { id: 'recipe-title' });
   const body = el('div', { class: 'dialog-form-body recipe-body' });
@@ -129,7 +134,7 @@ export function initRecipes({ getState, changed, save, showToast }) {
     }
     draft = { id: null, ...toRecipe(r, getState()) };
     skipped = r.skipped;
-    ticks = new Map(); panel = null;
+    ticks = new Map(); have = new Set(); gone = new Map(); panel = null;
     start = '';
     showCheck();
   }
@@ -137,33 +142,67 @@ export function initRecipes({ getState, changed, save, showToast }) {
   // ---------- Regels met vinkjes ----------
   // De ingrediënten van r, met alles wat het scherm nodig heeft. picked = de lijstregel als
   // dit ingrediënt al van dit recept op de lijst staat; basket = het ligt in je mandje.
+  // stock = kortgeleden gekocht (stockInfo): dan vragen we "nog in huis?". Alleen als je het
+  // recept nu op je lijst kunt zetten (dus niet bij Wijzigen), en niet als het product er al op
+  // staat of als je het vinkje bij dit recept altijd uit hebt.
   function rowsOf(r) {
     const s = getState();
     const list = m.listItems(s);
+    const asks = !draft?.id && !(r.id && m.recipeOnList(s, r.id));
     return recipeRows(s, r).map((row) => {
       const key = draft ? row.item : row.index;
       const mine = list.filter((i) => i.productId === row.product?.id);
       const isPart = (p) => p.recipeId === r.id && p.text === row.item.text;
       const picked = r.id ? mine.find((i) => i.parts?.some(isPart)) : null;
       const basket = mine.some((i) => i.checked) && !mine.some((i) => !i.checked);
-      return { ...row, picked, basket, isPart, on: ticks.get(key) ?? (row.on && !basket) };
+      const stock = asks && row.on && !row.item.doubt && !mine.length ? stockInfo(row.product) || gone.get(row.product?.id) || null : null;
+      return { ...row, picked, basket, stock, isPart, on: ticks.get(key) ?? (row.on && !basket) };
     });
   }
+  // "Nog in huis" aan of uit: het vinkje gaat eraf of weer erop, bij alle regels van dit product.
+  // Alleen voor deze keer: het recept onthoudt het niet.
+  function setHave(all, id, on) {
+    if (on) have.add(id); else have.delete(id);
+    for (const x of all) if (x.product?.id === id) ticks.set(draft ? x.item : x.index, !on);
+  }
+  // De vraag onder een ingrediënt. all = alle regels van het recept, redraw = scherm opnieuw tekenen.
+  function stockEl({ product, stock }, all, redraw) {
+    const { id, name } = product, mine = have.has(id);
+    const choose = (text, pressed, label, onclick) => {
+      const b = btn(text, onclick);
+      b.setAttribute('aria-label', label);
+      b.setAttribute('aria-pressed', String(pressed));
+      return b;
+    };
+    // Op hoort bij het product, niet bij het recept: Padvinker vraagt het niet meer tot je het
+    // weer koopt. Zolang dit venster open is, blijft de keuze staan: nog eens tikken draait hem
+    // terug. (Geen melding met Terugzetten: die is niet aan te tikken zolang een venster open is.)
+    const setOut = (on) => {
+      if (on) gone.set(id, stock); else gone.delete(id);
+      m.updateProduct(getState(), id, { out: on ? true : undefined });
+      changed();
+    };
+    const out = gone.has(id);
+    return el('div', { class: 'stock-row' }, el('span', {}, out ? 'Op, dus het komt op je lijst.' : stockText(stock.days)),
+      choose('Nog in huis', mine, `${name}: nog in huis`, () => { if (out) setOut(false); setHave(all, id, !mine); redraw(); }),
+      choose('Op', out, `${name}: op`, () => { setHave(all, id, false); setOut(!out); redraw(); }));
+  }
   // Eén regel op het scherm: een groep van groupRows (meestal één ingrediënt).
-  function rowEl({ rows, qty }, { checked, disabled = false, onTick, onMore }) {
+  function rowEl({ rows, qty }, { checked, disabled = false, onTick, onMore, stock = null }) {
     const row = rows[0], { item, home, basket, picked } = row;
     const name = (!item.doubt && row.product?.name) || item.name; // zoals het op je lijst komt
     const label = basket ? 'ligt in je mandje' : home ? 'In huis' : item.doubt ? 'zoals in het recept' : '';
     const box = el('input', { type: 'checkbox', checked, disabled, 'aria-label': name });
     box.addEventListener('change', () => onTick(box.checked));
-    return el('li', { class: 'recipe-row' },
+    return el('li', { class: stock ? 'recipe-row has-stock' : 'recipe-row' },
       el('label', { class: 'recipe-tick' }, box,
         el('span', { class: 'recipe-text' },
           el('span', { class: 'recipe-name' }, name, qty ? el('b', {}, ` ${qty}`) : null),
           item.doubt ? null : rows.map((x) => el('span', { class: 'recipe-line' }, x.item.text)),
           label ? el('span', { class: home && !basket ? 'recipe-tag home' : 'recipe-tag' }, label) : null,
           home && !basket && checked && !picked ? el('span', { class: 'recipe-line' }, 'Op? Dan komt het deze keer op je lijst.') : null)),
-      onMore ? el('button', { type: 'button', class: 'recipe-more', 'aria-label': `${item.name}: kiezen of weghalen`, 'aria-expanded': String(rows.some((x) => x.item === panel)), onclick: onMore }, '⋯') : null);
+      onMore ? el('button', { type: 'button', class: 'recipe-more', 'aria-label': `${item.name}: kiezen of weghalen`, 'aria-expanded': String(rows.some((x) => x.item === panel)), onclick: onMore }, '⋯') : null,
+      stock);
   }
 
   // ---------- Nakijken en wijzigen ----------
@@ -188,7 +227,8 @@ export function initRecipes({ getState, changed, save, showToast }) {
         const open = g.rows.some((x) => x.item === panel);
         return [rowEl(g, {
           checked: g.rows[0].on,
-          onTick: (on) => { for (const x of g.rows) ticks.set(x.item, on); showCheck(); },
+          onTick: (on) => { for (const x of g.rows) { ticks.set(x.item, on); if (on) have.delete(x.product?.id); } showCheck(); },
+          stock: g.rows[0].stock && stockEl(g.rows[0], rows, showCheck),
           onMore: () => { panel = open ? null : g.rows[0].item; showCheck(); },
         }), open ? panelEl(g.rows, rows) : null];
       })),
@@ -288,9 +328,9 @@ export function initRecipes({ getState, changed, save, showToast }) {
       if (yes) id = same.id;
     }
     const s = getState(); // tijdens de vraag kan er gesynchroniseerd zijn
-    // Vinkjes onthouden, behalve bij wat altijd in huis is: daar geldt "op" alleen deze keer.
+    // Vinkjes onthouden, behalve bij wat (misschien) in huis is: dat geldt alleen deze keer.
     const rows = rowsOf(draft);
-    const items = rows.map((row) => ({ ...row.item, on: row.home || row.basket ? row.item.on : row.on }));
+    const items = rows.map((row) => ({ ...row.item, on: row.home || row.basket || row.stock ? row.item.on : row.on }));
     const r = m.saveRecipe(s, { ...draft, id, name, items });
     if (toList) { putOn(r, rows.filter((x) => x.on).map((x) => x.index)); close(); return; }
     close();
@@ -310,14 +350,17 @@ export function initRecipes({ getState, changed, save, showToast }) {
   }
 
   // ---------- Een bewaard recept ----------
-  function showRecipe(id) {
+  // haveIds: deze producten staan meteen op "Nog in huis" (geopend via een suggestie).
+  function showRecipe(id, haveIds = []) {
     const s = getState();
     const r = s.recipes[id];
     if (!r || r.deleted) { close(); return; }
-    if (openId !== id || view !== 'recipe') ticks = new Map();
+    if (openId !== id || view !== 'recipe') { ticks = new Map(); have = new Set(); gone = new Map(); }
     openId = id;
     const onList = m.recipeOnList(s, id);
-    const rows = rowsOf(r);
+    let rows = rowsOf(r);
+    const known = new Set(rows.filter((x) => x.stock && haveIds.includes(x.product.id)).map((x) => x.product.id));
+    if (known.size) { for (const p of known) setHave(rows, p, true); rows = rowsOf(r); }
     const redraw = () => { changed(); showRecipe(id); };
     // Staat het recept op je lijst, dan zet een vinkje dat ene ingrediënt er meteen op of af.
     // Alles hieronder pakt getState() opnieuw: tijdens het kijken kan er gesynchroniseerd zijn.
@@ -337,7 +380,8 @@ export function initRecipes({ getState, changed, save, showToast }) {
     const tickLater = (rows, on) => {
       for (const row of rows) {
         ticks.set(row.index, on);
-        if (!row.basket && rememberTick(getState(), id, row.index, on)) save();
+        if (on) have.delete(row.product?.id);
+        if (!row.basket && !row.stock && rememberTick(getState(), id, row.index, on)) save();
       }
       showRecipe(id);
     };
@@ -349,7 +393,7 @@ export function initRecipes({ getState, changed, save, showToast }) {
       el('p', { class: 'hint' }, onList ? 'Dit recept staat op je lijst. Met een vinkje zet je een ingrediënt erop of eraf.' : 'Wat aangevinkt is, komt op je lijst.'),
       el('ul', { class: 'recipe-rows' }, groups.map((g) => (onList
         ? rowEl(g, { checked: !!g.rows[0].picked, disabled: !!g.rows[0].picked?.checked, onTick: (on) => tickOnList(g.rows, on) })
-        : rowEl(g, { checked: g.rows[0].on, onTick: (on) => tickLater(g.rows, on) })))),
+        : rowEl(g, { checked: g.rows[0].on, onTick: (on) => tickLater(g.rows, on), stock: g.rows[0].stock && stockEl(g.rows[0], rows, () => showRecipe(id)) })))),
     ], [], [onList ? btn('Van mijn lijst halen', () => {
       const undo = m.takeRecipeOff(getState(), id);
       close(); changed();
@@ -358,7 +402,7 @@ export function initRecipes({ getState, changed, save, showToast }) {
     }) : btn(`Op mijn lijst (${n})`, () => { close(); putOn(r, rows.filter((x) => x.on).map((x) => x.index)); }, 'primary'),
       el('div', { class: 'recipe-manage' },
         iconBtn('Wijzigen', '✎\uFE0E', () => {
-          draft = structuredClone(r); skipped = []; ticks = new Map(); panel = null;
+          draft = structuredClone(r); skipped = []; ticks = new Map(); have = new Set(); gone = new Map(); panel = null;
           start = snapshot();
           showCheck();
         }),
@@ -383,18 +427,30 @@ export function initRecipes({ getState, changed, save, showToast }) {
       on ? el('span', { class: 'tile-check', 'aria-hidden': 'true' }, '✓') : null,
       el('span', { class: 'recipe-count' }, countItems(countIngredients(getState(), r))));
   }
+  // Tegel van een suggestie (suggestions in stock.js): welke producten je misschien nog hebt, en
+  // hoeveel je nog nodig hebt. Een tik opent het recept met die producten op "Nog in huis".
+  function tipTile({ recipe, products, need }) {
+    const names = products.map((p) => p.name).join(', '), rest = need ? `nog ${need} nodig` : 'niets nodig';
+    return el('button', { type: 'button', class: 'tile recipe-tile tip-tile', onclick: () => showRecipe(recipe.id, products.map((p) => p.id)), 'aria-label': `Recept ${recipe.name}, met ${names}, ${rest}` },
+      el('span', { class: 'tile-text' }, recipe.name),
+      el('span', { class: 'recipe-count' }, el('b', {}, names), rest));
+  }
   function tiles(text = '') {
     const found = hits(text);
+    // Alleen zonder zoektekst, en alleen als er iets te melden is; anders ook geen kopjes.
+    const tips = text ? [] : suggestions(getState());
     return [
       text ? null : btn('+ Recept plakken', () => openPaste(), 'primary recipe-new'),
       !text && !found.length ? el('p', { class: 'hint recipe-empty' }, 'Bewaar hier je recepten. Plak een recept, kijk het na, en zet de ingrediënten met één tik op je lijst.') : null,
+      tips.length ? [el('h3', { class: 'recipe-sub' }, 'Met wat je kortgeleden kocht'), el('div', { class: 'tiles', id: 'recipe-tips' }, tips.map(tipTile)),
+        el('h3', { class: 'recipe-sub' }, 'Alle recepten')] : null,
       found.length ? el('div', { class: 'tiles' }, found.map(tile)) : null,
-    ].filter(Boolean);
+    ].flat().filter(Boolean);
   }
 
   function openPaste(text = '') {
     draft = null; skipOpen = false; pasted = text;
     if (text) read(text); else showPaste();
   }
-  return { openPaste, open: showRecipe, hits, tiles };
+  return { openPaste, open: (id, { have: haveIds = [] } = {}) => showRecipe(id, haveIds), hits, tiles };
 }

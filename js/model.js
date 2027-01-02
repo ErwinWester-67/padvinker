@@ -23,8 +23,15 @@
 //            Zonder gid is het een eigen product; dat heeft meestal een like.
 // bought     (optioneel, v1.20.0) aankooplogboek: de laatste 20 dagen waarop het product
 //            gekocht is, als 'JJJJ-MM-DD', oudste eerst, elke dag één keer. Producten met
-//            dezelfde dag zijn samen gekocht. Nog nergens te zien; bedoeld voor "vaak samen
-//            gekocht" en "nog in huis?". Oude versies laten het veld gewoon staan.
+//            dezelfde dag zijn samen gekocht. Gebruikt voor "nog in huis?" (stock.js), later
+//            voor "vaak samen gekocht". Oude versies laten het veld gewoon staan.
+// tipDays    (optioneel, v1.23.0) tot zoveel dagen na aankoop doet Padvinker suggesties met
+//            dit product, gekozen door de gebruiker. 0 = nooit. Ontbreekt het veld, dan geldt
+//            de schatting in stock.js. Het is een drempel, geen houdbaarheid.
+// out        (optioneel, v1.23.0) true = de gebruiker zei "Op": geen vraag en geen voorstel
+//            meer tot de volgende aankoop (finishShopping haalt het weg).
+// noTip      (optioneel, v1.23.0) true = voorstel in de strook weggetikt met ✕. Gaat weg zodra
+//            het product weer op de lijst komt (addToList).
 // home       (optioneel, v1.21.0) "Altijd in huis": true of false, gekozen door de gebruiker.
 //            Bij een recept staat het vinkje van zo'n product uit. Ontbreekt het veld, dan
 //            geldt de standaard: zout, peper, olie en water wel, de rest niet (recipe.js, isHome).
@@ -310,7 +317,8 @@ export function restoreProduct(state, id, itemIds = [], t = Date.now()) {
 //   vervalt de open regel van dropId (anders twee keer hetzelfde op de lijst);
 // - plekken per winkel: alleen voor winkels waar keepId nog geen plek heeft.
 // - recepten: ingrediënten van dropId wijzen voortaan naar keepId;
-// - home (altijd in huis): alleen als keepId daar zelf niets over heeft.
+// - home (altijd in huis) en tipDays: alleen als keepId daar zelf niets over heeft;
+// - out en noTip: van het product dat het laatst gekocht is, want daar gaan ze over.
 // add = true (knop Samenvoegen met…): staan beide op de lijst of beide in het mandje, dan
 // tellen de hoeveelheden op: 3 kg + 1 kg = 4 kg.
 // Geeft een record terug voor undoMerge (Terugzetten), of null.
@@ -363,10 +371,15 @@ export function mergeProducts(state, keepId, dropId, t = Date.now(), { add = fal
     // Nooit ouder maken dan het was: bij het omzetten (migrateGids) kan t in het verleden liggen.
     if (rec.recipes.some((x) => x.id === r.id)) r.updatedAt = Math.max((r.updatedAt || 0) + 1, t);
   }
-  const home = keep.home === undefined && drop.home !== undefined;
-  if (home) rec.keepBefore.home = undefined;
+  // Velden die van dropId overgaan. Alleen wat echt verandert, zodat er geen lege velden komen.
+  const over = {};
+  for (const f of ['home', 'tipDays']) if (keep[f] === undefined && drop[f] !== undefined) over[f] = drop[f];
+  if ((drop.bought?.at(-1) || '') > (keep.bought?.at(-1) || '')) {
+    for (const f of ['out', 'noTip']) if (!!keep[f] !== !!drop[f]) over[f] = drop[f] ? true : undefined;
+  }
+  for (const f of Object.keys(over)) rec.keepBefore[f] = keep[f];
   updateProduct(state, keepId, {
-    ...(home ? { home: drop.home } : {}),
+    ...over,
     useCount: (keep.useCount || 0) + (drop.useCount || 0),
     imageId: keep.imageId || drop.imageId || null,
     ...(days.length ? { bought: days } : {}),
@@ -691,6 +704,8 @@ export function addToList(state, productId, { qty = '', note = '' } = {}, t = Da
   const mine = live(state.list).filter((i) => i.productId === productId);
   const open = mine.find((i) => !i.checked);
   if (open) return open;
+  // Weer op de lijst: een weggetikt voorstel voor dit product mag later terugkomen.
+  if (state.products[productId]?.noTip) updateProduct(state, productId, { noTip: undefined }, t);
   // Ligt het nog in het mandje (vorige keer niet afgerond)? Dan komt diezelfde regel terug
   // bij Nog te halen: per product nooit twee regels (1.18.0).
   if (mine.length) return setChecked(state, mine[0].id, false, t);
@@ -957,7 +972,7 @@ export const TRIP_GAP = 4 * 60 * 60 * 1000;
 export function finishShopping(state, { learn = true, skipSpots = new Set() } = {}, t = Date.now()) {
   const picked = live(state.list).filter((i) => i.checked).sort((a, b) => (a.checkedAt || 0) - (b.checkedAt || 0) || (a.id < b.id ? -1 : 1));
   const open = live(state.list).length - picked.length;
-  const rec = { items: picked.map((i) => ({ ...i })), counted: [], days: [], places: new Map() };
+  const rec = { items: picked.map((i) => ({ ...i })), counted: [], days: [], outs: [], places: new Map() };
   const trips = [];
   for (const i of picked) {
     if (!state.stores[i.storeId] || state.stores[i.storeId].deleted) continue;
@@ -987,16 +1002,22 @@ export function finishShopping(state, { learn = true, skipSpots = new Set() } = 
       // De dag van afvinken, niet van Klaar: dat tik je soms pas een dag later aan.
       const log = logBought(state, i.productId, dayOf(i.checkedAt || t), t);
       if (log) rec.days.push(log);
+      // Opnieuw gekocht, dus niet meer "Op".
+      if (state.products[i.productId]?.out) {
+        updateProduct(state, i.productId, { out: undefined }, t);
+        rec.outs.push(i.productId);
+      }
     }
     removeItem(state, i.id, t);
   }
   return rec;
 }
 
-// Terugzetten na finishShopping: mandje, tellers, aankoopdagen, plekken en volgorde weer zoals ze waren.
+// Terugzetten na finishShopping: mandje, tellers, aankoopdagen, "Op", plekken en volgorde weer zoals ze waren.
 export function undoFinish(state, rec, t = Date.now()) {
   restoreItems(state, rec.items, t);
   for (const id of rec.counted) addCount(state, id, -1, t);
+  for (const id of rec.outs) updateProduct(state, id, { out: true }, t);
   for (const { id, day, dropped } of rec.days) {
     const p = state.products[id];
     if (p) updateProduct(state, id, { bought: joinDays((p.bought || []).filter((d) => d !== day), dropped ? [dropped] : []) }, t);

@@ -66,6 +66,12 @@
             <button type="button" id="basket-note-done" class="pill-sm">Klaar met boodschappen</button>
             <button type="button" id="basket-note-later" class="link-btn">Later</button>
           </div>
+          <!-- Voorstel (v1.23.0, renderSuggest in app.js): iets dat je kortgeleden kocht en een recept
+               waar het in zit. Alleen bij een leeg zoekveld, en alleen als er iets te melden is. -->
+          <div id="suggest" class="suggest" hidden>
+            <button type="button" id="suggest-open" class="suggest-open"><b id="suggest-title"></b><span id="suggest-text"></span></button>
+            <button type="button" id="suggest-close" class="suggest-close">✕&#xFE0E;</button>
+          </div>
           <!-- Boven de tegels, in het tegelpaneel zelf (v1.21.4): verschijnt of verdwijnt hier iets,
                dan blijven de strook links en het lijstje staan. Plakt onder het zoekveld bij scrollen.
                Leeg veld: "Vaak gekocht". Zoeken: "23 treffers". Een gekozen groep: zijn categorieën
@@ -511,6 +517,14 @@
         <span>Altijd in huis<small class="hint">Komt bij een recept niet vanzelf op je lijst.</small></span>
         <input id="edit-home" type="checkbox" role="switch">
       </label>
+      <!-- Suggestiedrempel (v1.23.0, product.tipDays). Leeg = de schatting uit stock.js, als grijze
+           tekst. Geen houdbaarheid: Padvinker weet niet hoe lang iets goed blijft. -->
+      <div class="tip-row" id="tip-row">
+        <label for="edit-tip">Suggesties tot</label>
+        <input id="edit-tip" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-describedby="tip-hint">
+        <span>dagen na aankoop</span>
+        <small class="hint" id="tip-hint">Zo lang vraagt Padvinker of je het nog in huis hebt. Het zegt niet hoelang iets goed blijft. 0 = nooit.</small>
+      </div>
       <!-- Geleerde volgorde per winkel (renderOrderRows in app.js). -->
       <div id="order-rows" class="order-rows"></div>
       <!-- Dubbel product (v1.21.1): samen één maken (ui-merge.js, m.mergeProducts). -->

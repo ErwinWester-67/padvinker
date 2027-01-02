@@ -133,7 +133,7 @@
       <p><b>Jouw producten.</b> Ga naar ⚙ → Producten. Daar staat onder <i>Vaak gekocht</i> wat je kocht, vaakst eerst, met hoe vaak. Typ in het zoekveld om in al je producten te zoeken, net als bij Lijst maken (ook op gidsnaam en <i>lijkt op</i>); dan vind je ook wat je nog nooit kocht, en producten die je aanpaste (<i>aangepast</i>) of zelf maakte (<i>eigen</i>). ✕ maakt het veld weer leeg. Tik op ✎ om te wijzigen. Bij een aangepast product uit de gids zet <i>Terug naar gids</i> de naam en het plaatje terug (je eigen foto wordt dan verwijderd). Een eigen product verwijder je met <i>Verwijderen</i>; onderin staat dan even <i>Terugzetten</i>.</p>
       <ul>
         <li><b>Verwijderen</b> kan ook in Wijzigen, met het rode prullenbakje links onderin. Het product verdwijnt meteen, ook van je lijstje en bij je gezin; met <i>Terugzetten</i> in de melding komt het terug.</li>
-        <li>Wijzigen gaat het snelst direct: houd bij Zoeken een tegel ingedrukt, of in Winkelen een product. Tik op <b>📷 Foto toevoegen</b> om een foto te maken of te kiezen (tik op de foto of het plaatje zelf om het groot te zien), kies per winkel de plek, en tik op <b>Bewaren</b>. ✕ sluit zonder iets te bewaren. Onder <b>▸ Meer</b> staan uit welk product van de Productgids het komt (of waar het op lijkt en de categorie), of je het <a href="#in-huis">altijd in huis</a> hebt, hoe vaak je het kocht, en de geleerde volgorde per winkel.</li>
+        <li>Wijzigen gaat het snelst direct: houd bij Zoeken een tegel ingedrukt, of in Winkelen een product. Tik op <b>📷 Foto toevoegen</b> om een foto te maken of te kiezen (tik op de foto of het plaatje zelf om het groot te zien), kies per winkel de plek, en tik op <b>Bewaren</b>. ✕ sluit zonder iets te bewaren. Onder <b>▸ Meer</b> staan uit welk product van de Productgids het komt (of waar het op lijkt en de categorie), of je het <a href="#in-huis">altijd in huis</a> hebt, <a href="#suggesties">hoelang Padvinker er suggesties mee doet</a>, hoe vaak je het kocht, en de geleerde volgorde per winkel.</li>
       </ul>
 
       <p id="samenvoegen"><b>Een product staat er dubbel in.</b> Bijvoorbeeld <i>Aardappels kruimig</i> en <i>Kruimige aardappelen</i>. Houd een van de twee ingedrukt → <b>▸ Meer</b> → <b>Samenvoegen met…</b>, kies het andere product en daarna welke naam blijft. Staan ze allebei op je lijst, dan tellen de hoeveelheden op. Aankopen, plekken en recepten gaan mee. Een vergissing? Tik op <i>Terugzetten</i>.</p>
@@ -174,6 +174,28 @@
         <li><b>Wijzigen of verwijderen</b> kan met de knoppen rechtsboven in het recept (op een telefoon ✎ en het prullenbakje). Bij verwijderen vraagt Padvinker het eerst; wat al op je lijst staat, blijft staan.</li>
       </ul>
       <p id="in-huis"><b>Altijd in huis.</b> Zout, peper, olie en water staan bij een recept uit, met het label <i>In huis</i>. Is het op, zet het vinkje dan aan: het komt deze keer op je lijst. Voor andere producten stel je dit zelf in: Wijzigen → <b>▸ Meer</b> → <b>Altijd in huis</b>.</p>
+      <!-- Suggesties op basis van de laatste aankoop (v1.23.0, js/stock.js). De dagen zijn een drempel
+           voor suggesties en geen houdbaarheid: zo ook overal beschrijven. -->
+      <p id="nog-in-huis"><b>Nog in huis?</b> Kocht je een ingrediënt kortgeleden, dan staat er bijvoorbeeld <i>2 dagen geleden gekocht, nog in huis?</i></p>
+      <ul>
+        <li><b>Nog in huis:</b> het vinkje gaat uit, alleen voor deze keer.</li>
+        <li><b>Op:</b> het vinkje blijft aan. Padvinker vraagt het niet meer tot je het product weer koopt. Vergist? Tik nog eens op <i>Op</i> zolang het recept open is.</li>
+        <li><b>Niets kiezen</b> mag ook: dan komt het gewoon op je lijst.</li>
+      </ul>
+      <p id="voorstel"><b>Een voorstel op Lijst maken.</b> Boven <i>Vaak gekocht</i> staat soms een voorstel, zoals <i>Spinazie nog in huis? Stamppot, nog 3 nodig</i>. Dat is een recept waarmee je kunt gebruiken wat je kortgeleden kocht. Tik erop om het recept te openen; spinazie staat dan al op <i>Nog in huis</i>. Met ✕ krijg je geen voorstel meer met spinazie, tot je het weer op je lijst zet. Dat geldt voor het hele gezin.</p>
+      <p id="alle-suggesties"><b>Zelf om suggesties vragen.</b> Tik op Lijst maken linksboven op <b>Recepten</b>. Bovenaan staat dan <i>Met wat je kortgeleden kocht</i>: hooguit zes recepten met producten die je misschien nog in huis hebt. Op de tegel zie je welke dat zijn en hoeveel je nog nodig hebt. Tik op een tegel om het recept te openen; die producten staan dan al op <i>Nog in huis</i>. Hier zie je ook wat je vandaag kocht, en wat je eerder met ✕ weghaalde. Staat het blokje er niet, dan is er nu geen suggestie.</p>
+      <p id="suggesties"><b>Hoelang doet Padvinker suggesties?</b> Padvinker weet niet wat er in je koelkast ligt. Hij kijkt alleen wanneer je iets voor het laatst kocht, en stopt na een aantal dagen met vragen. <b>Dat aantal zegt niet hoelang iets goed blijft;</b> kijk daarvoor altijd zelf naar het product en de verpakking. Padvinker gaat uit van:</p>
+      <ul>
+        <li>vlees en vis: 2 dagen;</li>
+        <li>brood, bladgroente, champignons, zacht fruit en verse kruiden: 3 dagen;</li>
+        <li>maaltijden, salades en vegetarisch: 4 dagen, vleeswaren: 5 dagen;</li>
+        <li>andere groente en fruit, en zuivel: 7 dagen;</li>
+        <li>kaas en eieren: 14 dagen;</li>
+        <li>aardappels, uien, wortels, pompoen en rode of witte kool: 21 dagen;</li>
+        <li>houdbare producten, drank en diepvries: 28 dagen, alleen als vraag bij een recept, niet als suggestie;</li>
+        <li>non-food: nooit.</li>
+      </ul>
+      <p>Het voorstel op Lijst maken komt in de laatste dagen van die periode, maar nooit op de dag dat je het kocht. Past een aantal niet bij jullie? Vul je eigen aantal in bij Wijzigen → <b>▸ Meer</b> → <b>Suggesties tot … dagen na aankoop</b>. Vul je <i>0</i> in, dan vraagt Padvinker er nooit naar. Maak je het veld leeg, dan geldt weer het aantal van Padvinker.</p>
       <p><b>Uit de app Paprika:</b></p>
       <ul>
         <li><b>iPhone of iPad:</b> open het recept, tik op de meest rechtse knop, dan op <i>Share</i> en <i>Recipe Text</i>, en kies <i>Kopieer</i>. Plak het daarna in Padvinker.</li>
@@ -480,6 +502,14 @@
     <section id="nieuw" class="panel">
       <h2>9. Wat is er nieuw?</h2>
 
+      <h3 id="v1-23-0">Versie 1.23.0</h3>
+      <ul>
+        <li><b>Nog in huis?</b> Bij een recept vraagt Padvinker dat als je een ingrediënt kortgeleden kocht. Zo koop je minder dubbel. Zie <a href="#nog-in-huis">Nog in huis?</a></li>
+        <li><b>Een voorstel op Lijst maken.</b> Boven <i>Vaak gekocht</i> staat soms een recept waarmee je kunt gebruiken wat je kortgeleden kocht. Is er niets te melden, dan staat er niets. Zie <a href="#voorstel">Een voorstel op Lijst maken</a>.</li>
+        <li><b>Alle suggesties bij Recepten.</b> Bovenaan, bij <i>Met wat je kortgeleden kocht</i>. Zie <a href="#alle-suggesties">Zelf om suggesties vragen</a>.</li>
+        <li><b>Hoelang Padvinker suggesties doet,</b> kies je zelf per product bij Wijzigen → Meer. Het zegt niet hoelang iets goed blijft. Zie <a href="#suggesties">Hoelang doet Padvinker suggesties?</a></li>
+      </ul>
+
       <h3 id="v1-22-0">Versie 1.22.0</h3>
       <ul>
         <li><b>Winkelen: zien wat uit een recept komt.</b> Bij de hoeveelheid staat dan een boekje, in het lijstje en bij de tegels. Tik erop om te zien wat je zelf invulde en wat uit welk recept komt. Tik je ernaast, dan vink je gewoon af.</li>
@@ -548,7 +578,7 @@
       </ul>
       <p><b>Je gegevens</b></p>
       <ul>
-        <li><b>Aankoopdagen.</b> Padvinker onthoudt per product de laatste 20 dagen waarop je het kocht. Je ziet er nog niets van; het is voor latere suggesties. <i>Op 0 zetten</i> bij Wijzigen wist ook deze dagen.</li>
+        <li><b>Aankoopdagen.</b> Padvinker onthoudt per product de laatste 20 dagen waarop je het kocht. Sinds versie 1.23.0 gebruikt hij ze voor <a href="#nog-in-huis">Nog in huis?</a> <i>Op 0 zetten</i> bij Wijzigen wist ook deze dagen.</li>
         <li><b>Wie kan dat zien?</b> De uitleg daarover is duidelijker geworden: zie <a href="#privacy">Wie kan jullie lijst zien?</a></li>
       </ul>
     </section>

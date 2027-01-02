@@ -22,6 +22,7 @@ import { initRecipes } from './ui-recipes.js';
 import { pickProduct } from './ui-merge.js';
 import { sumQty } from './qty.js';
 import { isHome, looksLikeRecipe } from './recipe.js';
+import { suggestion, tipLimit } from './stock.js';
 import { createSync, supabaseAdapter } from './sync.js';
 import { getBackend } from './settings.js';
 import { initOnboarding, onInstallAvailable, promptInstall } from './onboarding.js';
@@ -1145,6 +1146,35 @@ function renderBasketNote() {
 $('#basket-note-done').addEventListener('click', () => finishFlow(false));
 $('#basket-note-later').addEventListener('click', () => { noteLater = true; renderBasketNote(); });
 
+// ---------- Strook met een voorstel (v1.23.0, suggestion in stock.js) ----------
+// "Spinazie nog in huis? Stamppot, nog 3 nodig". Een tik opent het recept, met dat product al
+// op "Nog in huis". Het uitrekenen kan op een telefoon even duren, dus eerst komen de tegels en
+// daarna pas de strook; tot die tijd blijft het vorige voorstel staan.
+let tip = null, tipOn = false, tipTimer = null;
+function renderSuggest(on) {
+  tipOn = on;
+  clearTimeout(tipTimer);
+  $('#suggest').hidden = !on || !tip;
+  if (on) tipTimer = setTimeout(() => { tip = suggestion(state); drawSuggest(); }, 0);
+}
+function drawSuggest() {
+  $('#suggest').hidden = !tipOn || !tip;
+  if (!tip) return;
+  const { product, recipe, need } = tip;
+  $('#suggest-title').textContent = `${product.name} nog in huis?`;
+  $('#suggest-text').textContent = `${recipe.name}, ${need ? `nog ${need} nodig` : 'verder niets nodig'}`;
+  $('#suggest-close').setAttribute('aria-label', `Geen voorstel meer met ${product.name}`);
+}
+$('#suggest-open').addEventListener('click', () => { if (tip) recipes.open(tip.recipe.id, { have: [tip.product.id] }); });
+// ✕: geen voorstel meer met dit product, tot het weer op de lijst komt (addToList in model.js).
+$('#suggest-close').addEventListener('click', () => {
+  if (!tip) return;
+  const { id, name } = tip.product;
+  const set = (noTip) => { m.updateProduct(state, id, { noTip }); tip = null; changed(); };
+  set(true);
+  showToast(`Geen voorstel meer met ${name}, tot je het weer op je lijst zet.`, 'Terugzetten', () => set(undefined));
+});
+
 // Eén artikel op de lijst: eigen product, anders het gangbare artikel met
 // dezelfde naam (met zijn soort), anders nieuw met de beste gok (autoCat;
 // geen gok = 'anders'). De plek volgt uit producten die erop lijken (routeInfo).
@@ -1529,6 +1559,7 @@ function renderSearch() {
   renderBasketNote();
   $('#q-clear').hidden = !q.value;
   const r = searchAll(state, text, shopStoreId());
+  renderSuggest(!r && !filterGroup); // alleen op het begin: leeg zoekveld, geen groep
   // Groep Recepten (ui-recipes.js). Past er bij deze tekst geen recept, dan terug naar Alles.
   if (filterGroup === RECIPES && r && !recipes.hits(text).length) filterGroup = null;
   if (filterGroup === RECIPES) {
@@ -2450,6 +2481,7 @@ function renderDialogCat() {
     : known
     ? 'Staat in de Productgids; daar komt de categorie vandaan. Zo weet Padvinker beter waar het ligt.'
     : 'Kies op welk product uit de Productgids dit lijkt: dan neemt Padvinker de categorie over en weet hij beter waar het ligt.';
+  renderTipRow(); // de schatting hangt van naam en categorie af
 }
 
 // Keuzes uit de dialog: [{ storeId, value }]; value = spotId, 'new:Naam' of '' (automatisch).
@@ -2624,6 +2656,7 @@ async function editProduct(id) {
   form.elements.name.setCustomValidity('');
   form.elements.cat.value = category(p.cat).id;
   form.elements.like.value = p.like || '';
+  $('#edit-tip').value = p.tipDays ?? '';
   $('#cat-why').hidden = true; // uitleg (ⓘ) dicht bij openen
   $('#cat-why-btn').setAttribute('aria-expanded', 'false');
   renderDialogCat();
@@ -2644,6 +2677,17 @@ async function editProduct(id) {
   dlg.showModal();
 }
 
+// Suggesties tot … dagen na aankoop (product.tipDays). De schatting staat als grijze tekst in
+// het lege veld en hangt af van naam en categorie. Waar Padvinker niets over zegt (non-food),
+// is er geen veld.
+function renderTipRow() {
+  const guess = tipLimit({ name: form.elements.name.value, cat: form.elements.cat.value }, false);
+  $('#tip-row').hidden = !guess && !$('#edit-tip').value;
+  $('#edit-tip').placeholder = guess ? String(guess.days) : '';
+}
+$('#edit-tip').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); });
+const tipValue = () => { const v = $('#edit-tip').value; return v === '' ? undefined : Number(v); };
+
 // Teller "× gekocht": op 0 zetten gebeurt pas bij Bewaren.
 function showBought(n) {
   $('#bought-row').hidden = !n;
@@ -2660,7 +2704,7 @@ $('#bought-reset').addEventListener('click', () => {
 
 // Wat er in het venster staat, om wijzigingen te herkennen.
 function dialogValues() {
-  return JSON.stringify([form.elements.name.value, form.elements.cat.value, form.elements.like.value, $('#edit-home').checked, spotChoices()]);
+  return JSON.stringify([form.elements.name.value, form.elements.cat.value, form.elements.like.value, $('#edit-home').checked, $('#edit-tip').value, spotChoices()]);
 }
 function dialogChanged() {
   return !!editing && (editing.newBlob || editing.removed || editing.resetCount || editing.clearOrder.size > 0 || dialogValues() !== editing.snapshot);
@@ -2786,7 +2830,8 @@ async function saveEdit(ed, name) {
   // Altijd in huis: alleen vastleggen als het anders is dan nu (de standaard blijft leeg).
   const home = $('#edit-home').checked;
   const homeChange = home !== isHome(state.products[ed.id]) ? { home } : {};
-  m.updateProduct(state, ed.id, { ...homeChange, name, ...(isGids ? {} : { cat, like }), imageId, ...(ed.resetCount ? { useCount: 0, bought: [] } : {}) }); // Op 0 zetten: ook de aankoopdagen
+  const tipChange = tipValue() !== state.products[ed.id].tipDays ? { tipDays: tipValue() } : {};
+  m.updateProduct(state, ed.id, { ...homeChange, ...tipChange, name, ...(isGids ? {} : { cat, like }), imageId, ...(ed.resetCount ? { useCount: 0, bought: [], out: undefined, noTip: undefined } : {}) }); // Op 0 zetten: ook de aankoopdagen en wat daarbij hoort
   applySpotChoices(state, ed.id, choices);
   for (const storeId of ed.clearOrder) m.clearLearnedOne(state, storeId, ed.id); // ▸ Meer → Volgorde Wissen
   changed();

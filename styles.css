@@ -1214,6 +1214,13 @@ dialog.ask {
 }
 .basket-note[hidden] { display: none; }
 .basket-note .pill-sm { border-color: var(--shop-text); color: var(--shop-text); }
+/* Voorstel boven Vaak gekocht (v1.23.0): recept bij iets dat je kortgeleden kocht. */
+.suggest { display: flex; align-items: center; margin: 0 0 var(--gap); border: 1px solid var(--line); border-left: 4px solid var(--shop); border-radius: 10px; background: var(--card); }
+.suggest-open { flex: 1; min-width: 0; min-height: 48px; padding: 7px 0 7px 12px; border: 0; background: none; text-align: left; line-height: 1.3; }
+.suggest-open b, .suggest-open span { display: block; overflow-wrap: anywhere; }
+.suggest-open span { font-size: var(--fs-small); color: var(--muted); }
+.suggest-open span::after { content: " ›"; }
+.suggest-close { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); }
 .tile .basket-pill { color: var(--shop-text); cursor: inherit; }
 .visit-group h3.visit-spot { margin: 12px 0 4px; font-size: var(--fs-body); }
 .visit-group ul { list-style: none; margin: 0; padding: 0; }
@@ -1754,6 +1761,10 @@ button.part-name { padding: 0; text-align: left; font-size: inherit; }
 
 /* Wijzigen → Meer: Altijd in huis (v1.21.0). */
 .home-row small { display: block; font-weight: 400; }
+/* Wijzigen → Meer: Suggesties tot … dagen na aankoop (v1.23.0). */
+.tip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-body); }
+.tip-row input { width: 56px; min-height: 44px; box-sizing: border-box; padding: 6px; text-align: center; font: inherit; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
+.tip-row small { flex: 1 1 100%; }
 
 /* Recepten (v1.21.0, ui-recipes.js): tegels op Lijst maken. */
 .recipe-new { display: block; width: 100%; max-width: 420px; margin: 4px 0 14px; }
@@ -1761,6 +1772,11 @@ button.part-name { padding: 0; text-align: left; font-size: inherit; }
 .recipe-tile { font: inherit; text-align: left; color: var(--text); }
 .recipe-tile .tile-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; font-size: 15px; line-height: 1.25; hyphens: auto; }
 .recipe-count { position: absolute; left: 14px; bottom: 8px; font-size: var(--fs-small); color: var(--muted); }
+/* Suggesties bij Recepten (v1.23.0): kopjes, en op de tegel wat je misschien nog hebt. */
+.recipe-sub { margin: 14px 0 6px; font-size: var(--fs-body); color: var(--view-text); }
+.tip-tile .tile-text { -webkit-line-clamp: 2; }
+.tip-tile .recipe-count { right: 10px; line-height: 1.3; }
+.tip-tile .recipe-count b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--shop-text); }
 
 /* Receptvenster: plakken, nakijken, recept. De inhoud scrolt, de knoppen blijven staan. */
 #recipe-dialog { width: min(96vw, 560px); padding: 0; overflow: hidden; max-height: min(calc(var(--vvh, 100dvh) - env(safe-area-inset-top) - 16px), 900px); }
@@ -1785,6 +1801,13 @@ button.part-name { padding: 0; text-align: left; font-size: inherit; }
 .recipe-line { display: block; font-size: var(--fs-small); color: var(--muted); }
 .recipe-tag { display: block; width: fit-content; margin-top: 2px; padding: 1px 8px; border-radius: 99px; font-size: var(--fs-small); background: color-mix(in srgb, var(--brand) 12%, var(--card)); }
 .recipe-tag.home { background: color-mix(in srgb, var(--shop) 16%, var(--card)); }
+/* "2 dagen geleden gekocht, nog in huis?" met twee knoppen, onder de naam (v1.23.0). */
+.recipe-row.has-stock { flex-wrap: wrap; }
+.dialog-form .has-stock .recipe-tick { flex: 1 1 60%; }
+.stock-row { flex: 0 0 100%; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 0 10px 36px; }
+.stock-row span { flex: 1 1 100%; font-size: var(--fs-small); color: var(--muted); }
+.stock-row button { min-height: 44px; padding: 0 16px; font-size: var(--fs-small); font-weight: 600; border-radius: 99px; }
+.stock-row button[aria-pressed="true"] { background: color-mix(in srgb, var(--shop) 16%, var(--card)); border-color: var(--shop-text); color: var(--shop-text); }
 .recipe-more { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 20px; }
 .recipe-panel { padding: 8px 10px 10px; margin-bottom: 6px; border-radius: 10px; background: var(--bg); }
 .recipe-panel p { margin: 0 0 6px; }

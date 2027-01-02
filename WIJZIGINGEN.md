@@ -7,6 +7,14 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.23.0 (2 januari 2027)
+
+- Recept: kocht je een ingrediënt kortgeleden, dan staat er bijvoorbeeld "2 dagen geleden gekocht, nog in huis?". Met Nog in huis gaat het vinkje uit, alleen voor deze keer. Met Op vraagt Padvinker het niet meer, tot je het product weer koopt.
+- Lijst maken: boven Vaak gekocht staat soms een voorstel, zoals "Spinazie nog in huis? Stamppot, nog 3 nodig". Een tik opent het recept. Met ✕ krijg je geen voorstel meer met dat product, tot je het weer op je lijst zet. Alleen als er iets te melden is.
+- Recepten: bovenaan staat "Met wat je kortgeleden kocht", met hooguit zes recepten, wat je daarvan misschien nog hebt en hoeveel je nog nodig hebt. Alleen als er suggesties zijn.
+- Wijzigen → Meer: kies zelf tot hoeveel dagen na aankoop Padvinker suggesties met een product doet. Het is een drempel voor suggesties en zegt niet hoelang iets goed blijft. 0 is nooit, leeg is de schatting van Padvinker.
+- Handleiding: uitleg over Nog in huis, het voorstel en het aantal dagen.
+
 ## 1.22.0 (2 januari 2027)
 
 - Winkelen: komt een hoeveelheid (deels) uit een recept, dan staat er een boekje bij, in het lijstje en bij de tegels. Een tik erop laat zien wat je zelf invulde en wat uit welk recept komt. Ernaast tikken vinkt gewoon af.
