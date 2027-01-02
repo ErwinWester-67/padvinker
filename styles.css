@@ -1770,6 +1770,15 @@ button.part-name { padding: 0; text-align: left; font-size: inherit; }
 .tip-row input { width: 56px; min-height: 44px; box-sizing: border-box; padding: 6px; text-align: center; font: inherit; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
 .tip-row small { flex: 1 1 100%; }
 
+/* Ook bekend als (v1.24.0): andere namen van een product, in Wijzigen → Meer. */
+.aka-row { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-body); }
+.aka-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.aka-chips[hidden] { display: none; }
+.aka-chips .chip { max-width: 100%; min-height: 36px; overflow-wrap: anywhere; }
+.aka-add { display: flex; gap: 8px; }
+.aka-add input { flex: 1 1 auto; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 6px 10px; font: inherit; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
+.aka-add button { flex: none; min-height: 44px; }
+
 /* Recepten (v1.21.0, ui-recipes.js): tegels op Lijst maken. */
 .recipe-new { display: block; width: 100%; max-width: 420px; margin: 4px 0 14px; }
 .recipe-empty { margin: 0 0 12px; max-width: 420px; }
@@ -1812,6 +1821,12 @@ button.part-name { padding: 0; text-align: left; font-size: inherit; }
 .stock-row span { flex: 1 1 100%; font-size: var(--fs-small); color: var(--muted); }
 .stock-row button { min-height: 44px; padding: 0 16px; font-size: var(--fs-small); font-weight: 600; border-radius: 99px; }
 .stock-row button[aria-pressed="true"] { background: color-mix(in srgb, var(--shop) 16%, var(--card)); border-color: var(--shop-text); color: var(--shop-text); }
+/* "Is dit jouw …?" (v1.24.0): lange productnamen mogen afbreken; het antwoord staat op één regel. */
+.stock-row span b { color: var(--text); }
+.stock-row button { max-width: 100%; overflow-wrap: anywhere; }
+.stock-row.same-done { flex-wrap: nowrap; justify-content: space-between; padding-bottom: 4px; }
+.stock-row.same-done span { flex: 1 1 auto; }
+.stock-row.same-done button { flex: none; padding: 0 4px; }
 .recipe-more { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 20px; }
 .recipe-panel { padding: 8px 10px 10px; margin-bottom: 6px; border-radius: 10px; background: var(--bg); }
 .recipe-panel p { margin: 0 0 6px; }

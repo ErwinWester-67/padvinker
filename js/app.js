@@ -1541,7 +1541,8 @@ function renderHome(on) {
   const bought = m.boughtProducts(state);
   const names = new Set(bought.map((p) => m.norm(p.name)));
   const extra = bought.length >= 6 ? [] : START_PRODUCTS.filter((n) => !names.has(m.norm(n))).slice(0, 12 - bought.length)
-    .map((n) => m.findProductByName(state, n) || catalogItem(n) || { name: n, cat: autoCat(n) });
+    .map((n) => m.findProductByName(state, n) || catalogItem(n) || { name: n, cat: autoCat(n) })
+    .filter((x) => !bought.includes(x)); // staat er al, onder een eigen naam (aka)
   $('#often-title').textContent = bought.length ? 'Vaak gekocht' : 'Veel gekocht';
   const all = [...bought, ...extra];
   const shown = showAllFor === HOME_KEY ? all : all.slice(0, MAX_HITS);
@@ -2635,7 +2636,7 @@ $('#variant-add').addEventListener('click', async () => {
   const typed = await ask({ title: `Variant van ${p.gid}`, yes: 'Toevoegen', input: { label: 'Naam van de variant', value: `${p.gid} ` } });
   const name = (typed || '').trim();
   if (!name || m.compact(name) === m.compact(p.gid)) return;
-  if (m.findProductByName(state, name)) { tell('Die naam bestaat al', `Er is al een product "${name}".`); return; }
+  if (m.findProductByName(state, name)) { tell('Die naam bestaat al', `${name} hoort bij ${m.findProductByName(state, name).name}.`); return; }
   const item = catalogItem(p.gid) || { name: p.gid, cat: p.cat };
   const v = m.addVariant(state, item, name);
   editing = null;
@@ -2647,7 +2648,7 @@ $('#variant-add').addEventListener('click', async () => {
 async function editProduct(id) {
   const p = state.products[id];
   // clearOrder: winkels (storeId) waarvan de geleerde volgorde bij Bewaren gewist wordt.
-  editing = { id, imageId: p.imageId, newBlob: null, removed: false, resetCount: false, newSpots: {}, clearOrder: new Set() };
+  editing = { id, imageId: p.imageId, newBlob: null, removed: false, resetCount: false, newSpots: {}, clearOrder: new Set(), aka: [...(p.aka || [])] };
   // Foto-limiet: het aantal foto's alvast op de achtergrond ophalen, zodat een
   // tik op 📷 meteen kan melden dat de fotomap vol is (zie #photo-pick).
   if (getBackend()) { const ed = editing; fotoTelling().then((t) => { ed.telling = t; }); }
@@ -2657,6 +2658,8 @@ async function editProduct(id) {
   form.elements.cat.value = category(p.cat).id;
   form.elements.like.value = p.like || '';
   $('#edit-tip').value = p.tipDays ?? '';
+  $('#edit-aka').value = '';
+  renderAka();
   $('#cat-why').hidden = true; // uitleg (ⓘ) dicht bij openen
   $('#cat-why-btn').setAttribute('aria-expanded', 'false');
   renderDialogCat();
@@ -2688,6 +2691,39 @@ function renderTipRow() {
 $('#edit-tip').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); });
 const tipValue = () => { const v = $('#edit-tip').value; return v === '' ? undefined : Number(v); };
 
+// ---------- Ook bekend als (product.aka, v1.24.0) ----------
+// Andere namen voor dit product, om een recept of geplakte lijst te herkennen. editing.aka is de
+// lijst in het venster; pas bij Bewaren gaat hij naar het product (setAka in saveEdit).
+function renderAka(message = '') {
+  $('#aka-chips').hidden = !editing.aka.length;
+  $('#aka-chips').replaceChildren(...editing.aka.map((name) => h('button', {
+    type: 'button', class: 'chip', 'aria-label': `${name} weghalen`,
+    onclick: () => { editing.aka = editing.aka.filter((a) => a !== name); renderAka(); $('#edit-aka').focus({ preventScroll: true }); },
+  }, `${name} ✕`)));
+  $('#aka-msg').textContent = message;
+  $('#aka-msg').hidden = !message;
+}
+// Naam uit het veld erbij. Geeft false als hij al van een ander product is (met uitleg eronder).
+function takeAka() {
+  const name = m.capFirst($('#edit-aka').value.trim());
+  if (!name) { renderAka(); return true; }
+  const item = catalogMatch(name);
+  const other = m.findProductByName(state, name) || (item && m.findGidsProduct(state, item.name));
+  if (other && other.id !== editing.id) {
+    const where = m.compact(other.name) === m.compact(name) ? `Er is al een product ${other.name}.` : `${name} hoort al bij ${other.name}.`;
+    renderAka(`${where} Is dat hetzelfde als dit product? Gebruik dan Samenvoegen met…`);
+    return false;
+  }
+  const have = [form.elements.name.value, ...editing.aka].map(m.compact);
+  if (!have.includes(m.compact(name))) editing.aka.push(name);
+  $('#edit-aka').value = '';
+  renderAka();
+  return true;
+}
+$('#aka-add').addEventListener('click', () => { if (editing) { takeAka(); $('#edit-aka').focus({ preventScroll: true }); } });
+// Enter voegt de naam toe in plaats van het venster te bewaren.
+$('#edit-aka').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (editing) takeAka(); } });
+
 // Teller "× gekocht": op 0 zetten gebeurt pas bij Bewaren.
 function showBought(n) {
   $('#bought-row').hidden = !n;
@@ -2704,7 +2740,7 @@ $('#bought-reset').addEventListener('click', () => {
 
 // Wat er in het venster staat, om wijzigingen te herkennen.
 function dialogValues() {
-  return JSON.stringify([form.elements.name.value, form.elements.cat.value, form.elements.like.value, $('#edit-home').checked, $('#edit-tip').value, spotChoices()]);
+  return JSON.stringify([form.elements.name.value, form.elements.cat.value, form.elements.like.value, $('#edit-home').checked, $('#edit-tip').value, editing?.aka, $('#edit-aka').value.trim(), spotChoices()]);
 }
 function dialogChanged() {
   return !!editing && (editing.newBlob || editing.removed || editing.resetCount || editing.clearOrder.size > 0 || dialogValues() !== editing.snapshot);
@@ -2802,8 +2838,16 @@ form.addEventListener('submit', async (e) => {
   const other = m.findProductByName(state, name);
   if (!name || (other && other.id !== ed.id)) {
     e.preventDefault(); // dialoog blijft open
-    form.elements.name.setCustomValidity(name ? `Er bestaat al een product "${name}".` : 'Een naam is verplicht.');
+    form.elements.name.setCustomValidity(!name ? 'Een naam is verplicht.'
+      : m.compact(other.name) === m.compact(name) ? `Er bestaat al een product "${name}".` : `"${name}" hoort al bij ${other.name}.`);
     form.elements.name.reportValidity();
+    return;
+  }
+  // Nog een andere naam in het veld: die hoort er ook bij. Kan dat niet, dan blijft het venster open.
+  if (!takeAka()) {
+    e.preventDefault();
+    $('#edit-more').open = true;
+    $('#aka-msg').scrollIntoView({ block: 'nearest' });
     return;
   }
   editing = null;
@@ -2832,6 +2876,7 @@ async function saveEdit(ed, name) {
   const homeChange = home !== isHome(state.products[ed.id]) ? { home } : {};
   const tipChange = tipValue() !== state.products[ed.id].tipDays ? { tipDays: tipValue() } : {};
   m.updateProduct(state, ed.id, { ...homeChange, ...tipChange, name, ...(isGids ? {} : { cat, like }), imageId, ...(ed.resetCount ? { useCount: 0, bought: [], out: undefined, noTip: undefined } : {}) }); // Op 0 zetten: ook de aankoopdagen en wat daarbij hoort
+  m.setAka(state, ed.id, ed.aka);
   applySpotChoices(state, ed.id, choices);
   for (const storeId of ed.clearOrder) m.clearLearnedOne(state, storeId, ed.id); // ▸ Meer → Volgorde Wissen
   changed();

@@ -15,7 +15,7 @@
 //   tipDays  drempel die de gebruiker zelf koos (0 = nooit iets voorstellen)
 //   out      true = "Op": niets meer voorstellen tot de volgende aankoop
 //   noTip    true = voorstel in de strook weggetikt, tot het product weer op de lijst komt
-import { allRecipes, dayOf, fold, listItems, recipeOnList, wordKey } from './model.js';
+import { allRecipes, dayOf, findProductByName, fold, listItems, recipeOnList, wordKey } from './model.js';
 import { category } from './categories.js';
 import { isHome, recipeRows } from './recipe.js';
 
@@ -77,7 +77,7 @@ export function stockInfo(product, t = Date.now()) {
 // houdbare dingen (info.tip), altijd in huis, al op de lijst, en een vinkje dat bij dat recept
 // uit staat. Geeft { onList, found: [{ recipe, hits: [{ product, left }], rough(ids) }] }.
 // Gaat bij elke keer tekenen mee. Daarom hier alleen een snelle vergelijking (koppeling of
-// dezelfde woorden); het trage opzoeken (needOf) alleen voor wat echt op het scherm komt.
+// dezelfde woorden als de naam, gidsnaam of een andere naam); het trage opzoeken (needOf) alleen voor wat echt op het scherm komt.
 function matches(state, t, wants) {
   const onList = new Map(); // productId -> ligt alles ervan al in het mandje?
   for (const i of listItems(state)) onList.set(i.productId, !!i.checked && onList.get(i.productId) !== false);
@@ -88,6 +88,13 @@ function matches(state, t, wants) {
     if (!info?.tip || isHome(product) || !wants(product, info)) continue;
     soon.set(product.id, { product, left: info.left });
     byWords.set(wordKey(product.name), product.id);
+  }
+  // Ook op gidsnaam en andere namen (aka), zolang die naam niet van een ander product is.
+  for (const { product } of soon.values()) {
+    for (const name of [product.gid, ...(product.aka || [])].filter(Boolean)) {
+      const k = wordKey(name);
+      if (!byWords.has(k) && (findProductByName(state, name) || product).id === product.id) byWords.set(k, product.id);
+    }
   }
   for (const recipe of soon.size ? allRecipes(state) : []) {
     const ids = recipe.items.map((i) => {

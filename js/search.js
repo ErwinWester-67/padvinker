@@ -55,9 +55,10 @@ const ownProducts = (state) => m.searchProducts(state, '');
 // Namen waarmee een eigen product óók gevonden wordt (als alias): het gidsartikel
 // (gid) en zijn aliassen, en waar het op lijkt (like). Zo vind je "Sla van de markt"
 // (gid Slamix) met "slamix", en bij "slamix" ook de varianten ("Rucola-mix", lijkt op Slamix).
-const ownAliases = (p) => [p.gid, ...(p.gid ? catalogItem(p.gid)?.aliases || [] : []), p.like].filter(Boolean);
-// Gidsartikelen die je al als product hebt (op naam of gid): die toont de gids niet nog eens.
-const haveNames = (all) => new Set(all.flatMap((p) => [m.norm(p.name), p.gid ? m.norm(p.gid) : null]).filter(Boolean));
+// Andere namen (aka) tellen net zo: staat IJsbergsla bij "Ook bekend als", dan ook "ijsberg".
+const ownAliases = (p) => [...[p.gid, ...(p.aka || [])].filter(Boolean).flatMap((n) => [n, ...(catalogItem(n)?.aliases || [])]), p.like].filter(Boolean);
+// Gidsartikelen die je al als product hebt (op naam, gid of andere naam): die toont de gids niet nog eens.
+const haveNames = (all) => new Set(all.flatMap((p) => [m.norm(p.name), p.gid ? m.norm(p.gid) : null, ...(p.aka || []).map(m.norm)]).filter(Boolean));
 
 // Filter voor ⚙ → Producten ("Aangepast en eigen"): dezelfde zoekregels als Lijst maken
 // (naam, gidsnaam en aliassen, lijkt op, meervoud/verkleinwoord via rankMatches), maar

@@ -136,7 +136,9 @@
         <li>Wijzigen gaat het snelst direct: houd bij Zoeken een tegel ingedrukt, of in Winkelen een product. Tik op <b>📷 Foto toevoegen</b> om een foto te maken of te kiezen (tik op de foto of het plaatje zelf om het groot te zien), kies per winkel de plek, en tik op <b>Bewaren</b>. ✕ sluit zonder iets te bewaren. Onder <b>▸ Meer</b> staan uit welk product van de Productgids het komt (of waar het op lijkt en de categorie), of je het <a href="#in-huis">altijd in huis</a> hebt, <a href="#suggesties">hoelang Padvinker er suggesties mee doet</a>, hoe vaak je het kocht, en de geleerde volgorde per winkel.</li>
       </ul>
 
-      <p id="samenvoegen"><b>Een product staat er dubbel in.</b> Bijvoorbeeld <i>Aardappels kruimig</i> en <i>Kruimige aardappelen</i>. Houd een van de twee ingedrukt → <b>▸ Meer</b> → <b>Samenvoegen met…</b>, kies het andere product en daarna welke naam blijft. Staan ze allebei op je lijst, dan tellen de hoeveelheden op. Aankopen, plekken en recepten gaan mee. Een vergissing? Tik op <i>Terugzetten</i>.</p>
+      <p id="samenvoegen"><b>Een product staat er dubbel in.</b> Bijvoorbeeld <i>Aardappels kruimig</i> en <i>Kruimige aardappelen</i>. Houd een van de twee ingedrukt → <b>▸ Meer</b> → <b>Samenvoegen met…</b>, kies het andere product en daarna welke naam blijft. Staan ze allebei op je lijst, dan tellen de hoeveelheden op. Aankopen, plekken en recepten gaan mee. Padvinker onthoudt ook de naam die verdwijnt, zodat een volgend recept met die naam meteen goed gaat. Een vergissing? Tik op <i>Terugzetten</i>.</p>
+      <!-- Andere namen (v1.24.0, product.aka). -->
+      <p id="andere-namen"><b>Je eigen naam gebruiken.</b> Noem een product zoals jij wilt, bijvoorbeeld <i>IJsbergsla krop</i>. Andere namen voor hetzelfde product staan bij Wijzigen → <b>▸ Meer</b> → <b>Ook bekend als</b>. Staat daar <i>IJsbergsla</i>, dan herkent Padvinker jouw product ook in recepten, bij Lijst plakken en bij het zoeken. Typ een naam en tik op <b>Toevoegen</b>, of tik op een naam met ✕ om hem weg te halen. Het geldt zodra je op <b>Bewaren</b> tikt.</p>
 
       <h3 id="plakken">Je eigen lijst plakken</h3>
       <p>Heb je al een boodschappenlijst, bijvoorbeeld in een notitie, je to-do-app of OneNote? Ga naar ⚙ → Producten → <b>Lijst plakken…</b>. Plak je twee of meer regels in het zoekveld, dan opent hetzelfde venster vanzelf. Dat gaat in drie stappen:</p>
@@ -167,6 +169,7 @@
       </ol>
       <ul>
         <li><b>Zoals in het recept.</b> Weet Padvinker niet zeker welk product een regel bedoelt, zoals <i>1 rode, gele en groene paprika</i>, dan komt de regel letterlijk op je lijst. Liever een product? Tik op <b>⋯</b> en kies er een, of maak er een eigen product van.</li>
+        <li id="zelfde-naam"><b>Heet het bij jou anders?</b> Denkt Padvinker dat je een ingrediënt al onder je eigen naam hebt, dan vraagt hij bijvoorbeeld <i>Is dit jouw IJsbergsla krop?</i> Met <b>Ja</b> gebruikt hij jouw product, ook bij volgende recepten. Met <b>Nee</b> vraagt hij het niet meer. Kies je zelf een product met <b>⋯</b>, dan geldt dat voor dit recept; tik op <b>Voortaan altijd</b> om het voor alle recepten te onthouden. Later aanpassen kan bij <a href="#andere-namen">Ook bekend als</a>.</li>
         <li><b>Zelfde product.</b> Staat een product in meer regels, zoals <i>3 rijpe bananen</i> en <i>1 extra banaan</i>, dan zie je één regel: Bananen 4. Wil je er één overslaan, tik dan bij Nakijken of Wijzigen op <b>⋯</b> en op <i>Regels los maken</i>.</li>
         <li><b>Hoeveelheden.</b> Winkelmaten, zoals <i>500 gram</i>, komen op je lijst. Keukenmaten, zoals <i>2 el</i>, blijven in het recept. Padvinker rekent niet om naar een ander aantal personen.</li>
         <li><b>Optellen.</b> Staat er al <i>200 gram</i> kaas op je lijst en vraagt het recept <i>300 gram</i>, dan wordt het <i>500 gram</i>. Tik op de hoeveelheid om te zien waar die vandaan komt; met ✕ haal je een recept er weer af. In Winkelen kan dat ook: tik daar op de hoeveelheid met het boekje.</li>
@@ -501,6 +504,14 @@
          js/version.js) heeft de korte punten en linkt hierheen. Alleen versies met nieuws. -->
     <section id="nieuw" class="panel">
       <h2>9. Wat is er nieuw?</h2>
+
+      <h3 id="v1-24-0">Versie 1.24.0</h3>
+      <ul>
+        <li><b>Noem een product zoals jij wilt.</b> Heet het in een recept anders, dan vraagt Padvinker één keer of het hetzelfde is. Zie <a href="#zelfde-naam">Heet het bij jou anders?</a></li>
+        <li><b>Samenvoegen onthoudt de oude naam.</b> Een volgend recept met die naam gaat dan meteen goed. Zie <a href="#samenvoegen">Een product staat er dubbel in</a>.</li>
+        <li><b>Ook bekend als.</b> Bij Wijzigen → Meer bekijk je de andere namen van een product en voeg je er zelf een toe. Zie <a href="#andere-namen">Je eigen naam gebruiken</a>.</li>
+        <li><b>Opgelost:</b> het voorstel op Lijst maken miste soms een product dat je zelf een andere naam had gegeven.</li>
+      </ul>
 
       <h3 id="v1-23-0">Versie 1.23.0</h3>
       <ul>

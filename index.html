@@ -526,6 +526,16 @@
       </div>
       <!-- Geleerde volgorde per winkel (renderOrderRows in app.js). -->
       <div id="order-rows" class="order-rows"></div>
+      <!-- Andere namen (v1.24.0, product.aka): chips met ✕ en een veld erbij. Geldt pas bij Bewaren
+           (renderAka in app.js). -->
+      <div class="aka-row">
+        <label for="edit-aka">Ook bekend als</label>
+        <div id="aka-chips" class="chips aka-chips"></div>
+        <div class="aka-add"><input id="edit-aka" type="text" maxlength="60" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="Andere naam" aria-describedby="aka-hint">
+          <button type="button" id="aka-add" class="pill-sm">Toevoegen</button></div>
+        <p id="aka-msg" class="form-msg error" role="alert" hidden></p>
+        <small class="hint" id="aka-hint">Staat zo'n naam in een recept of op een geplakte lijst, dan weet Padvinker dat het dit product is.</small>
+      </div>
       <!-- Dubbel product (v1.21.1): samen één maken (ui-merge.js, m.mergeProducts). -->
       <div class="merge-row"><span>Staat dit product er dubbel in?</span>
         <button type="button" id="merge-open" class="pill-sm">Samenvoegen met…</button></div>

@@ -1,5 +1,5 @@
 // Versie van de app. Bij elke release samen met CACHE in sw.js ophogen.
-export const VERSION = '1.23.1';
+export const VERSION = '1.24.0';
 
 // "Nieuw in Padvinker": wat een gebruiker na een update één keer te zien krijgt
 // (app.js, maybeShowNews), en later bij ⚙ → "Wat is er nieuw?". Nieuwste versie bovenaan.
@@ -10,6 +10,15 @@ export const VERSION = '1.23.1';
 // Oudere versies blijven te lezen via "Vorige versie" onderaan de pagina (olderNews).
 // De tekst komt uit WIJZIGINGEN.md; die is uitgebreider.
 export const NEWS = [
+  {
+    version: '1.24.0',
+    points: [
+      'Noem een product zoals jij wilt. Noemt een recept het anders, dan vraagt Padvinker één keer of het hetzelfde is.',
+      'Product dubbel? Na samenvoegen herkent Padvinker ook de oude naam.',
+      'Andere namen bekijken of toevoegen: Wijzigen → Meer → Ook bekend als.',
+    ],
+    guide: '#v1-24-0',
+  },
   {
     version: '1.23.0',
     points: [

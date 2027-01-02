@@ -20,7 +20,7 @@
 // Waarom niet gewoon parseLine uit import.js? Een boodschappenlijst en een recept
 // zien er anders uit: breuken, keukenmaten en bijzinnen ("geschild en in blokjes").
 // parseLine blijft zoals hij is, zodat Lijst plakken niet verandert.
-import { capFirst, norm, compact, findProductByName, findProductByWords, findGidsProduct, addGidsProduct, addProduct, addLoose, findLoose, updateRecipeItem, wordKey } from './model.js';
+import { capFirst, norm, compact, findProductByName, findProductByWords, findGidsProduct, addGidsProduct, addProduct, addLoose, findLoose, updateRecipeItem, wordKey, looseKey, allProducts, isRefused } from './model.js';
 import { cleanLine } from './import.js';
 import { GLYPHS, toNumber, showNumber, sumQty } from './qty.js';
 import { catalogMatch, autoCat } from './catalog.js';
@@ -456,6 +456,30 @@ function lookup(state, i) {
   const own = findProductByWords(state, i.name);
   if (own) return { product: own };
   return item ? { item } : { like };
+}
+
+// ---------- Is dit hetzelfde product? (v1.24.0) ----------
+// De naam waaronder we een ingrediënt onthouden (product.aka): die uit de Productgids als het
+// daarin staat, anders zoals gelezen. null als er al een product bij hoort of bij twijfel.
+export function freeName(state, item) {
+  if (item.doubt) return null;
+  const found = lookup(state, item);
+  return found.product ? null : found.item?.name || item.name;
+}
+// Heb je dit ingrediënt misschien al onder een eigen naam? { name, options } of null.
+//   name     zie freeName ("IJsbergsla")
+//   options  hooguit 3 eigen producten: eerst met dezelfde woorden op de verpakking na
+//            ("IJsbergsla krop"), dan die op dit gidsartikel lijken; vaakst gekocht eerst
+// Padvinker koppelt dit nooit zelf: "Slamix Italiaans" lijkt op Slamix, maar is iets anders.
+export function akaQuestion(state, item) {
+  const name = freeName(state, item);
+  if (!name) return null;
+  const gids = catalogMatch(name), key = looseKey(name);
+  const options = allProducts(state).filter((p) => !p.gid && !isRefused(p, name))
+    .map((p) => ({ p, same: !!key && looseKey(p.name) === key }))
+    .filter((x) => x.same || (gids && x.p.like && compact(x.p.like) === compact(gids.name)))
+    .sort((a, b) => b.same - a.same || (b.p.useCount || 0) - (a.p.useCount || 0)).slice(0, 3).map((x) => x.p);
+  return options.length ? { name, options } : null;
 }
 
 // Altijd in huis? De keuze van de gebruiker (product.home) gaat voor; anders de standaard.

@@ -35,6 +35,12 @@
 // home       (optioneel, v1.21.0) "Altijd in huis": true of false, gekozen door de gebruiker.
 //            Bij een recept staat het vinkje van zo'n product uit. Ontbreekt het veld, dan
 //            geldt de standaard: zout, peper, olie en water wel, de rest niet (recipe.js, isHome).
+// aka        (optioneel, v1.24.0) "Ook bekend als": andere namen voor dit product, bijv.
+//            ['IJsbergsla'] bij "IJsbergsla krop". Zo mag de gebruiker zijn eigen naam houden en
+//            herkennen recepten, zoeken en Lijst plakken het toch. Een echte naam of gid van een
+//            ander product gaat altijd voor. Een naam hoort bij hooguit één product (setAka).
+// notAka     (optioneel, v1.24.0) namen waarvan de gebruiker zei dat het iets ánders is: bij een
+//            recept vraagt Padvinker dat dan niet nog eens (recipe.js, akaQuestion).
 // loose      (optioneel, v1.21.0) true = los item: een receptregel die letterlijk op de lijst
 //            staat ("1 rode, gele en groene paprika"). Doet gewoon mee met afvinken, route en
 //            sync, maar niet in zoeken, Vaak gekocht, ⚙ → Producten en de karretjes.
@@ -377,6 +383,13 @@ export function mergeProducts(state, keepId, dropId, t = Date.now(), { add = fal
   if ((drop.bought?.at(-1) || '') > (keep.bought?.at(-1) || '')) {
     for (const f of ['out', 'noTip']) if (!!keep[f] !== !!drop[f]) over[f] = drop[f] ? true : undefined;
   }
+  // Met de knop samengevoegd: onthoud de namen van het product dat verdwijnt, zodat een volgend
+  // recept met die naam meteen goed gaat. Niet bij het automatisch samenvoegen (migrateGids):
+  // dat moet op elk toestel hetzelfde uitrekenen, ook op een oudere versie.
+  if (add) {
+    const aka = cleanAka(keep, [...(keep.aka || []), ...(drop.loose ? [] : [drop.name, drop.gid]), ...(drop.aka || [])]);
+    if (aka.length !== (keep.aka || []).length) over.aka = aka;
+  }
   for (const f of Object.keys(over)) rec.keepBefore[f] = keep[f];
   updateProduct(state, keepId, {
     ...over,
@@ -423,10 +436,11 @@ export function allProducts(state) {
 // geen gid maar een like (het gidsartikel waar het op lijkt), bijv. varianten:
 // "Slamix Italiaans" lijkt op Slamix.
 
-// Het product dat bij dit gidsartikel hoort (of null).
+// Het product dat bij dit gidsartikel hoort (of null). Ook een eigen product dat de gidsnaam
+// als andere naam heeft (aka); dat krijgt daarmee geen gid en houdt zijn eigen categorie.
 export function findGidsProduct(state, gid) {
   const g = compact(gid);
-  return g ? live(state.products).find((p) => p.gid && compact(p.gid) === g) || null : null;
+  return g ? live(state.products).find((p) => p.gid && compact(p.gid) === g) || findByAka(state, gid) : null;
 }
 
 // Gidsproduct ophalen of maken voor een gidsartikel item ({ name, cat }).
@@ -538,9 +552,70 @@ export function migrateGids(s, gids) {
 // accenten, apostrofs, streepjes en spaties maken niet uit ("Crème fraîche" =
 // "creme fraiche", "WC-papier" = "wcpapier"). Meervoud telt hier NIET:
 // "Ui" en "Uien" blijven twee producten. Een los item uit een recept telt niet mee.
+// Heet er niets zo, dan het product dat deze naam als andere naam heeft (aka).
 export function findProductByName(state, name) {
   const n = compact(name);
-  return shown(state).find((p) => compact(p.name) === n) || null;
+  return shown(state).find((p) => compact(p.name) === n) || findByAka(state, name);
+}
+
+// ---------- Andere namen (product.aka, "Ook bekend als", v1.24.0) ----------
+// Het product met deze andere naam, of null. Kunnen er door een sync even twee zijn, dan het
+// vaakst gekochte (gelijk: kleinste id), zodat elk toestel hetzelfde kiest.
+export function findByAka(state, name) {
+  const n = compact(name);
+  if (!n) return null;
+  return shown(state).filter((p) => p.aka?.some((a) => compact(a) === n)).sort(mostBought)[0] || null;
+}
+const mostBought = (a, b) => (b.useCount || 0) - (a.useCount || 0) || (a.id < b.id ? -1 : 1);
+
+// Lijst met namen opschonen: geen lege of dubbele, en niet de naam of gid van het product zelf.
+function cleanAka(p, names) {
+  const seen = new Set([compact(p.name), compact(p.gid || '')]);
+  return names.map((a) => capFirst(a || '')).filter((a) => {
+    const k = compact(a);
+    return k && !seen.has(k) && seen.add(k);
+  });
+}
+
+// De andere namen van een product vastleggen (de hele lijst). Een naam die bij een ander product
+// stond, verhuist hierheen, en een eerder "Nee" voor die naam vervalt. Alleen wat echt
+// verandert krijgt een nieuwe updatedAt. Geeft een record voor undoAka.
+export function setAka(state, id, names, t = Date.now()) {
+  const p = state.products[id];
+  if (!p) return [];
+  const rec = [];
+  const set = (x, changes) => {
+    rec.push({ id: x.id, aka: x.aka, notAka: x.notAka });
+    updateProduct(state, x.id, changes, t);
+  };
+  const orNone = (list) => (list.length ? list : undefined); // geen lege velden bewaren
+  const aka = cleanAka(p, names), keys = new Set(aka.map(compact));
+  const notAka = (p.notAka || []).filter((a) => !keys.has(compact(a)));
+  if (JSON.stringify(aka) !== JSON.stringify(p.aka || []) || notAka.length !== (p.notAka || []).length) {
+    set(p, { aka: orNone(aka), notAka: orNone(notAka) });
+  }
+  for (const x of shown(state)) {
+    if (x.id === id || !x.aka?.some((a) => keys.has(compact(a)))) continue;
+    set(x, { aka: orNone(x.aka.filter((a) => !keys.has(compact(a)))) });
+  }
+  return rec;
+}
+// Eén naam erbij ("Ja, dat is hetzelfde").
+export const addAka = (state, id, name, t = Date.now()) => setAka(state, id, [...(state.products[id]?.aka || []), name], t);
+// "Nee, dat is iets anders": bij deze producten niet meer vragen of ze name zijn.
+export function refuseAka(state, ids, name, t = Date.now()) {
+  const rec = [];
+  for (const p of ids.map((id) => state.products[id]).filter(Boolean)) {
+    if (isRefused(p, name)) continue;
+    rec.push({ id: p.id, aka: p.aka, notAka: p.notAka });
+    updateProduct(state, p.id, { notAka: [...(p.notAka || []), name] }, t);
+  }
+  return rec;
+}
+export const isRefused = (p, name) => !!p.notAka?.some((a) => compact(a) === compact(name));
+// Terugdraaien na setAka, addAka of refuseAka.
+export function undoAka(state, rec, t = Date.now()) {
+  for (const { id, aka, notAka } of rec) updateProduct(state, id, { aka, notAka }, t);
 }
 
 // ---------- Zoeken ----------
@@ -633,12 +708,19 @@ export function wordKey(name) {
     .sort().join(' ');
 }
 // Eigen product met precies dezelfde woorden (wordKey), of null. Staat het er dubbel in, dan het
-// vaakst gekochte: liever een van de twee dan er nog een derde bij maken.
+// vaakst gekochte: liever een van de twee dan er nog een derde bij maken. Eerst op de naam zelf,
+// dan op de andere namen (aka).
 export function findProductByWords(state, name) {
   const key = wordKey(name);
-  const same = key ? shown(state).filter((p) => wordKey(p.name) === key) : [];
-  return same.sort((a, b) => (b.useCount || 0) - (a.useCount || 0) || (a.id < b.id ? -1 : 1))[0] || null;
+  if (!key) return null;
+  const pickBest = (fits) => shown(state).filter(fits).sort(mostBought)[0];
+  return pickBest((p) => wordKey(p.name) === key) || pickBest((p) => p.aka?.some((a) => wordKey(a) === key)) || null;
 }
+// Zelfde sleutel als wordKey, maar zonder vulwoorden en woorden voor hoe je het koopt: "IJsbergsla
+// krop" en "IJsbergsla" zijn dan gelijk. Te ruim om zelf op te koppelen ("Tomaten" en "Tomaten
+// tros"), dus alleen gebruiken om het te vragen.
+const PACK = new Set('krop kroppen stronk stronken struik struiken bos bosje bosjes tros trossen net netje'.split(' '));
+export const looseKey = (name) => wordKey(nameWords(name).filter((w) => !PACK.has(w)).join(' '));
 // Voorstellen voor "Samenvoegen met…": eerst producten met dezelfde woorden, dan producten
 // met minstens één woord gemeen (meeste woorden eerst, dan vaakst gekocht).
 export function similarProducts(state, id, max = 8) {

@@ -13,7 +13,7 @@
 //   recipes.hits(tekst)       recepten die bij de zoektekst passen ('' = alle)
 //   recipes.tiles(tekst)      de tegels voor Lijst maken
 import * as m from './model.js';
-import { parseRecipe, parseIngredient, toRecipe, recipeRows, groupRows, countIngredients, rememberTick, productFor } from './recipe.js';
+import { parseRecipe, parseIngredient, toRecipe, recipeRows, groupRows, countIngredients, rememberTick, productFor, akaQuestion, freeName } from './recipe.js';
 import { searchKnown, candidates } from './match.js';
 import { ask, askSave, tell } from './ask.js';
 import { stockInfo, suggestions } from './stock.js';
@@ -52,8 +52,10 @@ export function initRecipes({ getState, changed, save, showToast }) {
   //          een bewaard recept het rijnummer (na een sync zijn de objecten andere)
   // have     producten (id) waarbij "Nog in huis" gekozen is; alleen voor deze keer
   // gone     producten waarbij net "Op" gekozen is (id -> stockInfo), zodat je het nog kunt terugdraaien
+  // answers  antwoorden op "Is dit jouw …?" (v1.24.0), zelfde sleutel als ticks. { name, id, kind, rec }:
+  //          kind 'yes' of 'no' = onthouden (rec = terugdraaien), 'pick' = net zelf gekozen via ⋯
   // panel    ingrediënt waarvan de keuzes openstaan (Kies een product …)
-  let view = null, draft = null, skipped = [], ticks = new Map(), have = new Set(), gone = new Map(), panel = null, openId = null, start = '', pasted = '';
+  let view = null, draft = null, skipped = [], ticks = new Map(), have = new Set(), gone = new Map(), answers = new Map(), panel = null, openId = null, start = '', pasted = '';
 
   const title = el('h2', { id: 'recipe-title' });
   const body = el('div', { class: 'dialog-form-body recipe-body' });
@@ -134,7 +136,7 @@ export function initRecipes({ getState, changed, save, showToast }) {
     }
     draft = { id: null, ...toRecipe(r, getState()) };
     skipped = r.skipped;
-    ticks = new Map(); have = new Set(); gone = new Map(); panel = null;
+    ticks = new Map(); have = new Set(); gone = new Map(); answers = new Map(); panel = null;
     start = '';
     showCheck();
   }
@@ -156,7 +158,8 @@ export function initRecipes({ getState, changed, save, showToast }) {
       const picked = r.id ? mine.find((i) => i.parts?.some(isPart)) : null;
       const basket = mine.some((i) => i.checked) && !mine.some((i) => !i.checked);
       const stock = asks && row.on && !row.item.doubt && !mine.length ? stockInfo(row.product) || gone.get(row.product?.id) || null : null;
-      return { ...row, picked, basket, stock, isPart, on: ticks.get(key) ?? (row.on && !basket) };
+      const question = asks && row.on && !row.product && !answers.has(key) ? akaQuestion(s, row.item) : null;
+      return { ...row, picked, basket, stock, question, answer: answers.get(key) || null, isPart, on: ticks.get(key) ?? (row.on && !basket) };
     });
   }
   // "Nog in huis" aan of uit: het vinkje gaat eraf of weer erop, bij alle regels van dit product.
@@ -187,6 +190,40 @@ export function initRecipes({ getState, changed, save, showToast }) {
       choose('Nog in huis', mine, `${name}: nog in huis`, () => { if (out) setOut(false); setHave(all, id, !mine); redraw(); }),
       choose('Op', out, `${name}: op`, () => { setHave(all, id, false); setOut(!out); redraw(); }));
   }
+  // "Is dit jouw IJsbergsla krop?" onder een ingrediënt dat je misschien al onder een eigen naam
+  // hebt (v1.24.0). Het antwoord hoort bij het product, niet bij het recept: het wordt meteen
+  // onthouden en geldt ook voor volgende recepten. Zolang dit venster open is, kan het terug.
+  function sameEl(row, redraw) {
+    const { question, answer } = row, key = draft ? row.item : row.index;
+    const reply = (kind, name, id, rec) => { answers.set(key, { kind, name, id, rec }); changed(); redraw(); };
+    const yes = (name, p) => reply('yes', name, p.id, m.addAka(getState(), p.id, name));
+    if (answer) {
+      const p = getState().products[answer.id];
+      if (!p || p.deleted) return null;
+      if (answer.kind === 'pick') {
+        return el('div', { class: 'stock-row' }, el('span', {}, `Is ${answer.name} voortaan altijd ${p.name}?`),
+          btn('Voortaan altijd', () => yes(answer.name, p)));
+      }
+      return el('div', { class: 'stock-row same-done' },
+        el('span', {}, answer.kind === 'yes' ? `${answer.name} hoort nu bij ${p.name}.` : `Goed, ${answer.name} is iets anders.`),
+        btn('Ongedaan maken', () => { m.undoAka(getState(), answer.rec); answers.delete(key); changed(); redraw(); }, 'link-btn'));
+    }
+    if (!question) return null;
+    const { name, options } = question, one = options.length === 1;
+    return el('div', { class: 'stock-row' },
+      el('span', {}, one ? ['Is dit jouw ', el('b', {}, options[0].name), '?'] : 'Is dit een van jouw producten?'),
+      options.map((p) => {
+        const b = btn(one ? 'Ja' : p.name, () => yes(name, p));
+        b.setAttribute('aria-label', `${name} is mijn ${p.name}`);
+        return b;
+      }),
+      btn('Nee', () => reply('no', name, options[0].id, m.refuseAka(getState(), options.map((p) => p.id), name))));
+  }
+  // Alles onder een regel: eerst welk product het is, dan of je het nog in huis hebt.
+  const belowEl = (g, all, redraw) => {
+    const parts = [sameEl(g.rows.find((x) => x.answer) || g.rows[0], redraw), g.rows[0].stock && stockEl(g.rows[0], all, redraw)].filter(Boolean);
+    return parts.length ? parts : null;
+  };
   // Eén regel op het scherm: een groep van groupRows (meestal één ingrediënt).
   function rowEl({ rows, qty }, { checked, disabled = false, onTick, onMore, stock = null }) {
     const row = rows[0], { item, home, basket, picked } = row;
@@ -228,7 +265,7 @@ export function initRecipes({ getState, changed, save, showToast }) {
         return [rowEl(g, {
           checked: g.rows[0].on,
           onTick: (on) => { for (const x of g.rows) { ticks.set(x.item, on); if (on) have.delete(x.product?.id); } showCheck(); },
-          stock: g.rows[0].stock && stockEl(g.rows[0], rows, showCheck),
+          stock: belowEl(g, rows, showCheck),
           onMore: () => { panel = open ? null : g.rows[0].item; showCheck(); },
         }), open ? panelEl(g.rows, rows) : null];
       })),
@@ -271,6 +308,11 @@ export function initRecipes({ getState, changed, save, showToast }) {
       panel = null; showCheck();
     };
     const pick = (x) => { // x = eigen product ({ id }) of artikel uit de Productgids
+      // Koos je een eigen product voor een naam die nog van niemand is, dan geldt dat alleen voor
+      // dit recept. Onder de regel kun je het voor alle recepten laten onthouden.
+      const free = freeName(getState(), item);
+      answers.delete(item);
+      if (x.id && free && m.compact(free) !== m.compact(x.name)) answers.set(item, { kind: 'pick', name: free, id: x.id });
       // Was het een twijfelgeval, dan telt nu weer de hoeveelheid die er staat (als die klopt).
       for (const i of items) {
         const read = i.doubt ? parseIngredient(i.text)[0] : null;
@@ -355,7 +397,7 @@ export function initRecipes({ getState, changed, save, showToast }) {
     const s = getState();
     const r = s.recipes[id];
     if (!r || r.deleted) { close(); return; }
-    if (openId !== id || view !== 'recipe') { ticks = new Map(); have = new Set(); gone = new Map(); }
+    if (openId !== id || view !== 'recipe') { ticks = new Map(); have = new Set(); gone = new Map(); answers = new Map(); }
     openId = id;
     const onList = m.recipeOnList(s, id);
     let rows = rowsOf(r);
@@ -393,7 +435,7 @@ export function initRecipes({ getState, changed, save, showToast }) {
       el('p', { class: 'hint' }, onList ? 'Dit recept staat op je lijst. Met een vinkje zet je een ingrediënt erop of eraf.' : 'Wat aangevinkt is, komt op je lijst.'),
       el('ul', { class: 'recipe-rows' }, groups.map((g) => (onList
         ? rowEl(g, { checked: !!g.rows[0].picked, disabled: !!g.rows[0].picked?.checked, onTick: (on) => tickOnList(g.rows, on) })
-        : rowEl(g, { checked: g.rows[0].on, onTick: (on) => tickLater(g.rows, on), stock: g.rows[0].stock && stockEl(g.rows[0], rows, () => showRecipe(id)) })))),
+        : rowEl(g, { checked: g.rows[0].on, onTick: (on) => tickLater(g.rows, on), stock: belowEl(g, rows, () => showRecipe(id)) })))),
     ], [], [onList ? btn('Van mijn lijst halen', () => {
       const undo = m.takeRecipeOff(getState(), id);
       close(); changed();
@@ -402,7 +444,7 @@ export function initRecipes({ getState, changed, save, showToast }) {
     }) : btn(`Op mijn lijst (${n})`, () => { close(); putOn(r, rows.filter((x) => x.on).map((x) => x.index)); }, 'primary'),
       el('div', { class: 'recipe-manage' },
         iconBtn('Wijzigen', '✎\uFE0E', () => {
-          draft = structuredClone(r); skipped = []; ticks = new Map(); have = new Set(); gone = new Map(); panel = null;
+          draft = structuredClone(r); skipped = []; ticks = new Map(); have = new Set(); gone = new Map(); answers = new Map(); panel = null;
           start = snapshot();
           showCheck();
         }),

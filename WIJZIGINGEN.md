@@ -7,6 +7,16 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.24.0 (2 januari 2027)
+
+- Noem een product zoals jij wilt. Heet het in een recept anders, dan vraagt Padvinker bijvoorbeeld "Is dit jouw IJsbergsla krop?". Je antwoord geldt ook voor volgende recepten. Zolang het recept open is, kun je het ongedaan maken.
+- Recept, ⋯: kies je zelf een product, dan geldt dat voor dit recept. Met Voortaan altijd onthoudt Padvinker het voor alle recepten.
+- Samenvoegen met…: Padvinker onthoudt ook de naam van het product dat verdwijnt.
+- Wijzigen → Meer → Ook bekend als: andere namen van een product bekijken, toevoegen of weghalen.
+- Lijst maken en Lijst plakken vinden je product ook op een andere naam. Het product uit de Productgids staat er dan niet meer dubbel naast.
+- Opgelost: het voorstel op Lijst maken miste soms een product uit de Productgids dat je zelf een andere naam had gegeven.
+- Je gezin hoeft niet meteen te updaten. Een telefoon met een oudere versie kent de andere namen nog niet en kan nog een dubbel product maken.
+
 ## 1.23.1 (2 januari 2027)
 
 - Padvinker heeft een ondertitel: "van recept tot kassa". Je ziet hem klein onder de naam bovenaan, op de eerste pagina van de uitleg en op het welkomstscherm in de browser.
