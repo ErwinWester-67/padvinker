@@ -7,6 +7,10 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.23.1 (2 januari 2027)
+
+- Padvinker heeft een ondertitel: "van recept tot kassa". Je ziet hem klein onder de naam bovenaan, op de eerste pagina van de uitleg en op het welkomstscherm in de browser.
+
 ## 1.23.0 (2 januari 2027)
 
 - Recept: kocht je een ingrediënt kortgeleden, dan staat er bijvoorbeeld "2 dagen geleden gekocht, nog in huis?". Met Nog in huis gaat het vinkje uit, alleen voor deze keer. Met Op vraagt Padvinker het niet meer, tot je het product weer koopt.

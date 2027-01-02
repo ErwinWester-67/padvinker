@@ -70,9 +70,13 @@ html { scroll-padding-top: calc(var(--tb-h, 64px) + 8px); }
   color: #fff;
   padding: calc(env(safe-area-inset-top) + 8px) 10px 8px 14px;
 }
-.tagline { display: none; }
+.tagline { display: none; } /* alleen nog in handleiding.html */
 .topbar h1 { flex: none; min-width: 0; margin: 0 4px 0 0; font-size: var(--fs-title); display: flex; align-items: center; gap: 8px; }
 .topbar .logo { width: 30px; height: 30px; }
+/* Ondertitel heel klein onder de naam (Erwin, 1.23.1). Naam en ondertitel zijn samen lager dan
+   de knoppen, dus de balk wordt niet hoger. Valt de naam weg (smalle telefoon), dan de ondertitel ook. */
+.topbar .app-name { display: grid; line-height: 1.15; }
+.topbar .app-name small { font-size: 11px; font-weight: 400; line-height: 1.2; white-space: nowrap; opacity: .85; }
 .topbar-btn {
   position: relative; flex: none; margin-left: auto; width: 48px; height: 48px; padding: 0;
   border: 0; background: none; color: #fff; font-size: 34px; line-height: 48px; border-radius: 12px;
@@ -760,7 +764,6 @@ body.guide-open { overflow: hidden; }   /* de app eronder scrolt niet mee */
    onderaan ze nooit bedekt. Tijdens typen (body.typing)
    krijgt de pagina onderaan extra ruimte (--kb: wat het toetsenbord bedekt, uit
    placeBar in app.js), zodat ook de laatste treffer erboven te zien is. */
-body[data-view="compose"] .tagline { display: none; }
 /* Geen lege strook boven het zoekveld: het zit meteen vast, zodat veld, lipje en minilijst
    altijd op dezelfde hoogte staan, ook bij scrollen (--mini-top hieronder). */
 body[data-view="compose"] main { padding-top: 0; }
@@ -1698,6 +1701,7 @@ dialog.fullpage > * { width: 100%; max-width: 480px; }
 .fp-art { display: flex; justify-content: center; margin-bottom: 8px; }
 .fp-art svg, .fp-art img { width: min(60vw, 220px); height: auto; max-height: 30dvh; }
 .fp-title { margin: 0; font-size: 26px; line-height: 1.2; color: var(--text); }
+.fp-sub { margin: -8px 0 0; color: var(--muted); } /* ondertitel: dicht onder de kop */
 .fp-line { margin: 0; font-size: var(--fs-body); line-height: 1.45; color: var(--text); }
 .fp-list { margin: 4px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); line-height: 1.4; }
 .fp-foot { display: flex; flex-direction: column; align-items: center; gap: 4px; }

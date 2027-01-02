@@ -265,6 +265,7 @@ export async function runIntro({ again = false } = {}) {
       c = await showFullPage({
         dots, art: logo(),
         title: 'Welkom bij Padvinker',
+        sub: 'van recept tot kassa',
         lines: ['Padvinker zet je boodschappenlijst op de volgorde waarin je door je eigen winkel loopt. Geen heen-en-weer meer, niets vergeten.'],
         primary: 'Begin',
         secondary: 'Eerst in 20 seconden zien hoe het werkt',

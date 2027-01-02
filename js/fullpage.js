@@ -16,6 +16,7 @@
 //   dots:      [huidige index, aantal] of null (geen puntjes)
 //   art:       SVG-tekst of DOM-node voor het plaatje, of null
 //   title:     kop (tekst)
+//   sub:       ondertitel in grijs, vlak onder de kop, of weglaten
 //   lines:     array met regels tekst (elk een eigen alinea)
 //   list:      array met korte punten (wordt een lijstje), of null
 //   ordered:   true = genummerd lijstje (1. 2. 3.) in plaats van bolletjes
@@ -92,6 +93,7 @@ export function showFullPage(opts) {
     h.id = 'fp-title';
     h.tabIndex = -1; // focus komt op de kop (schermlezer leest hem voor; geen focusrand op een knop)
     body.append(h);
+    if (opts.sub) body.append(el('p', 'fp-sub', opts.sub));
     for (const line of opts.lines || []) body.append(el('p', 'fp-line', line));
     if (opts.list?.length) {
       const ul = el(opts.ordered ? 'ol' : 'ul', 'fp-list');
