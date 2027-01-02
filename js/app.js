@@ -833,6 +833,33 @@ const justSetEl = (item) => (item.checked && item.spotId ? h('span', { class: 't
 // "500 gram" blijft gelijk. Alleen voor het tonen; het bewaarde gegeven wijzigt niet.
 const lineQty = (qty) => (/^\d+$/.test(String(qty).trim()) ? `${String(qty).trim()}×` : qty);
 
+// Boekje: deze hoeveelheid komt (deels) uit een recept.
+function bookIcon() {
+  const t = document.createElement('template');
+  t.innerHTML = '<svg class="qty-book" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-2-1.6-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14"/></svg>';
+  return t.content.firstChild;
+}
+// De hoeveelheid in Winkelen, voor tegel en regel. cls = klassen van de pil, text = wat erin staat.
+// Gewoon product: alleen tekst, een tik erop vinkt af (of niets als er geen hoeveelheid is).
+// Doet er een recept mee (item.parts): boekje ervoor, en een tik opent Hoeveel, met daarin waar
+// de hoeveelheid vandaan komt. De knop is groter dan de pil die je ziet, zodat je niet snel misgrijpt.
+function shopQty(item, cls, text) {
+  if (!item.parts) return item.qty ? h('span', { class: cls }, text) : null;
+  const all = item.parts.every((p) => p.recipeId);
+  return h('button', {
+    type: 'button', class: 'qty-src',
+    'aria-label': `Hoeveel ${item.product.name}${item.qty ? `: ${item.qty}` : ''}, ${all ? '' : 'deels '}uit een recept`,
+    onclick: (e) => {
+      e.stopPropagation(); // niet ook afvinken
+      const row = e.currentTarget.closest('.shop-row');
+      if (row.dataset.long === '1') { row.dataset.long = ''; return; } // was lang indrukken
+      if (visit?.moving) { toggleInShop(item); return; } // Verplaatsen: kiezen, zoals de rest van de tegel
+      openQtyDialog(item, true);
+    },
+    onkeydown: (e) => e.stopPropagation(),
+  }, h('span', { class: `${cls} from-recipe` }, bookIcon(), item.qty ? h('span', { class: 'src-text' }, text) : null));
+}
+
 // Eén regel van het klassieke lijstje in Winkelen: rondje (✓ = in je mandje), miniatuur
 // (eigen foto, anders het gidsplaatje, anders lege ruimte), naam en direct daarachter de
 // hoeveelheid. Een tik op de miniatuur toont hem groot (openTilePhoto); de rest van de
@@ -844,9 +871,8 @@ function shopLine(item) {
   const line = h('li', attrs,
     h('span', { class: 'check', 'aria-hidden': 'true' }, showCheck ? '✓' : ''),
     photo,
-    h('span', { class: 'line-name' }, h('span', { class: 'name-text' }, item.product.name)),
-    item.qty ? h('span', { class: 'line-qty' }, lineQty(item.qty)) : null,
-    justSetEl(item));
+    h('span', { class: 'line-name' }, h('span', { class: 'name-text' }, item.product.name), justSetEl(item)),
+    shopQty(item, 'line-qty', lineQty(item.qty)));
   if (item.product.imageId) {
     imageUrl(item.product.imageId).then((url) => {
       if (url) { img.src = url; img.dataset.own = '1'; }
@@ -878,7 +904,7 @@ function shopRow(item) {
   photo,
   check,
   justSetEl(item),
-  item.qty ? h('span', { class: 'pill-sm qty-pill set' }, item.qty) : null);
+  shopQty(item, 'pill-sm qty-pill set', item.qty));
   longPress(tile, () => editProduct(item.productId));
   return tile;
 }
@@ -1264,15 +1290,21 @@ function productTile(x, on, ranks) {
 // Venster "Hoeveel Rucola?": vrije tekst en suggesties (eigen geschiedenis, dan
 // standaardwaarden). Een suggestie of Klaar/Enter bewaart en sluit.
 const qtyDlg = $('#qty-dialog');
+let qtyInShop = false; // geopend vanuit Winkelen
 let qtyRefocus = false; // stond het toetsenbord open vóór het venster? Dan na afloop terug in het zoekveld.
 // Hoeveelheid bewaren, venster dicht, zoektekst geselecteerd (selectQuery).
 function qtyDone(id, v) {
   m.setQty(state, id, v);
   qtyDlg.close();
   changed();
-  selectQuery(qtyRefocus);
+  if (!qtyInShop) selectQuery(qtyRefocus);
 }
-function openQtyDialog(item) {
+// inShop: vanuit Winkelen. Daar kijk je vooral, dus de titel krijgt de focus in plaats van het
+// veld; zo blijft het toetsenbord dicht tot je zelf in het veld tikt.
+function openQtyDialog(item, inShop = false) {
+  qtyInShop = inShop;
+  $('#qty-input').autofocus = !inShop;
+  $('#qty-title').autofocus = inShop;
   qtyRefocus = document.activeElement === q;
   $('#qty-title').textContent = `Hoeveel ${item.product.name}?`;
   const input = $('#qty-input');
@@ -1322,7 +1354,7 @@ let holdPage = () => {};
 // Onder de suggesties: waar de hoeveelheid vandaan komt (item.parts), alleen als er een recept
 // meedoet. "2 · zelf" en "3 · Kipcurry ✕" met de receptregel eronder. Met ✕ gaat dat deel
 // eraf; was het het laatste, dan gaat het product van de lijst. Typte je zelf iets anders dan
-// de som, dan zet "Terug naar 5" de som terug.
+// de som, dan zet "Terug naar 5" de som terug. Ligt het al in je mandje, dan geen ✕.
 function renderQtyParts(item) {
   const box = $('#qty-parts');
   box.hidden = !item.parts;
@@ -1345,7 +1377,7 @@ function renderQtyParts(item) {
           ? h('button', { type: 'button', class: 'link-btn part-name', onclick: () => { qtyDlg.close(); recipes.open(p.recipeId); } }, p.name)
           : h('span', { class: 'part-name' }, p.recipeId ? p.name : 'zelf'),
         p.text ? h('span', { class: 'part-line' }, p.text) : null),
-      p.recipeId ? h('button', { type: 'button', class: 'part-x', 'aria-label': `${p.name} eraf halen`, onclick: () => drop(i) }, '✕\uFE0E') : null))),
+      p.recipeId && !item.checked ? h('button', { type: 'button', class: 'part-x', 'aria-label': `${p.name} eraf halen`, onclick: () => drop(i) }, '✕\uFE0E') : null))),
     m.isTyped(item) && sum ? h('button', { type: 'button', class: 'link-btn part-back', onclick: () => qtyDone(item.id, sum) }, `Terug naar ${sum}`) : '');
 }
 // ✕ in het veld: leegmaken, en het toetsenbord blijft open. Pas Klaar bewaart. Leeg veld: geen ✕.

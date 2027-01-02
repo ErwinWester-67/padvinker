@@ -7,6 +7,11 @@ versienummer. Dit is de bron voor de GitHub Release en voor "Nieuw in Padvinker"
 
 (nog niets)
 
+## 1.22.0 (2 januari 2027)
+
+- Winkelen: komt een hoeveelheid (deels) uit een recept, dan staat er een boekje bij, in het lijstje en bij de tegels. Een tik erop laat zien wat je zelf invulde en wat uit welk recept komt. Ernaast tikken vinkt gewoon af.
+- Winkelen, opgelost: in het lijstje kon de naam van een product in je mandje heel smal worden. "Net vastgelegd" staat nu onder de naam.
+
 ## 1.21.9 (2 januari 2027)
 
 - Recept: de knoppen staan nu bovenaan, onder de titel. Links Op mijn lijst of Van mijn lijst halen, rechts Wijzigen en Verwijderen (op een telefoon ✎ en een prullenbakje). Ze blijven staan als je scrolt.
